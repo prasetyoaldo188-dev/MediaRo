@@ -58,4 +58,51 @@ class MediaFormatDetectorTest {
         assertEquals(MediaType.AUDIO, detected.mediaType)
         assertEquals(MediaFormat.UNKNOWN, detected.format)
     }
+
+    @Test
+    fun detectsMimeTypeQueryForExtensionlessUrl() {
+        val detected = detector.detect(
+            mimeType = null,
+            url = "https://v16-webapp.tiktok.com/video/tos/abc/?mime_type=video_mp4&token=abc",
+        )
+
+        assertEquals(MediaFormat.MP4, detected.format)
+        assertEquals(MediaType.VIDEO, detected.mediaType)
+        assertEquals("video/mp4", detected.mimeType)
+    }
+
+    @Test
+    fun detectsStandardMimeQueryWithoutExtension() {
+        val detected = detector.detect(
+            mimeType = null,
+            url = "https://cdn.example.com/media?mime=audio%2Fmpeg",
+        )
+
+        assertEquals(MediaFormat.MP3, detected.format)
+        assertEquals(MediaType.AUDIO, detected.mediaType)
+        assertEquals("audio/mpeg", detected.mimeType)
+    }
+
+    @Test
+    fun ignoresUnknownMimeTypeQuery() {
+        val detected = detector.detect(
+            mimeType = null,
+            url = "https://cdn.example.com/media?mime_type=application%2Foctet-stream",
+        )
+
+        assertEquals(MediaFormat.UNKNOWN, detected.format)
+        assertEquals(MediaType.UNKNOWN, detected.mediaType)
+        assertFalse(detected.isManifest)
+    }
+
+    @Test
+    fun explicitMimeTypeTakesPrecedenceOverQuery() {
+        val detected = detector.detect(
+            mimeType = "video/mp4",
+            url = "https://cdn.example.com/media?mime_type=video_webm",
+        )
+
+        assertEquals(MediaFormat.MP4, detected.format)
+        assertEquals(MediaType.VIDEO, detected.mediaType)
+    }
 }

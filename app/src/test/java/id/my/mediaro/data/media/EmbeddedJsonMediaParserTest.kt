@@ -44,6 +44,21 @@ class EmbeddedJsonMediaParserTest {
     }
 
     @Test
+    fun parsesFixtureWithRehydrationPayloadLargerThanLegacyBudget() {
+        val document = MediaTestSupport.document(MediaTestSupport.fixture("tiktok-large-payload"))
+
+        val collection = parser.collectScriptTexts(document)
+        assertEquals(1, collection.texts.size)
+        assertTrue(collection.texts.single().length > LEGACY_SCRIPT_BUDGET)
+
+        val roots = parser.parseJsonScripts(document)
+        assertEquals(1, roots.size)
+        val scope = parser.findObjectWithKey(roots.single(), "__DEFAULT_SCOPE__")
+        assertNotNull(scope)
+        assertNotNull(scope?.optJSONObject("__DEFAULT_SCOPE__")?.optJSONObject("webapp.video-detail"))
+    }
+
+    @Test
     fun largeNonTargetScriptBeforeTargetDoesNotHideIt() {
         val genericPayload = JSONObject().put("padding", "y".repeat(200_000)).toString()
         val targetPayload = tiktokPayload(paddingLength = 1_000)
