@@ -2,6 +2,27 @@
 
 Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Changelog dan versi mengikuti Semantic Versioning.
 
+## [Unreleased] - Phase 10: CDN request spoofing dan fallback URL
+
+### Added
+
+- `BrowserHeaderInterceptor` yang menambahkan `User-Agent`, `Accept`, `Accept-Language`, dan `Referer` hanya untuk host media TikTok/Instagram, terpasang pada `DownloadHttpClient` dan tidak menyentuh `Accept-Encoding: identity` atau `Range`.
+- Fallback URL pada `MediaCandidate`, `DownloadRequest`, dan `DownloadTask`, dikelompokkan dari kandidat media yang sama (jenis, format, platform, judul, durasi), maksimal empat URL.
+- `DownloadEngine` mencoba URL alternatif saat respons HTTP 401/403 sebelum menyerah, dengan validasi ulang HTTPS/DNS/redirect dan reset artefak parsial.
+- Kolom terenkripsi `encryptedFallbackUrls`, `fallbackUrlsIv`, dan `fallbackEncryptionVersion`, serta Room `MIGRATION_4_5`.
+- Aksi "Salin tautan" dan "Buka di browser" pada status `NEEDS_USER_ACTION`.
+
+### Changed
+
+- Room naik ke versi 5; fallback URL dienkripsi AES-GCM dengan `UrlCipher` dan dihapus saat selesai/batal.
+- Retry policy tetap tidak mengulang 401/403/404/410; fallback hanya terjadi di dalam eksekusi unduhan.
+- README mendokumentasikan header CDN, fallback, dan database v5.
+
+### Notes
+
+- Build dan test lokal tidak dapat dijalankan di Termux tanpa Android SDK; verifikasi kompilasi, unit test, lint, dan instrumented migration test menunggu GitHub Actions.
+- Header spoofing hanya untuk media publik. Tidak ada cookie, token, CAPTCHA, DRM, atau autentikasi yang dilewati.
+
 ## [0.2.0] - 2026-12-05 (Phase 9)
 
 ### Changed

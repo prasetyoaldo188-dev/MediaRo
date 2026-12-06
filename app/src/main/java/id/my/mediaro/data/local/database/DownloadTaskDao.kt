@@ -105,6 +105,9 @@ interface DownloadTaskDao {
             "encryptedSourceUrl = '', " +
             "urlIv = '', " +
             "encryptionVersion = 0, " +
+            "encryptedFallbackUrls = '', " +
+            "fallbackUrlsIv = '', " +
+            "fallbackEncryptionVersion = 0, " +
             "updatedAtEpochMillis = :completedAtEpochMillis, " +
             "completedAtEpochMillis = :completedAtEpochMillis " +
             "WHERE id = :id AND status = :fromStatus",
@@ -127,6 +130,9 @@ interface DownloadTaskDao {
             "encryptedSourceUrl = '', " +
             "urlIv = '', " +
             "encryptionVersion = 0, " +
+            "encryptedFallbackUrls = '', " +
+            "fallbackUrlsIv = '', " +
+            "fallbackEncryptionVersion = 0, " +
             "updatedAtEpochMillis = :updatedAtEpochMillis " +
             "WHERE id = :id",
     )

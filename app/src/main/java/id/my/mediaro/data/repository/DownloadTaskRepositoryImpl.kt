@@ -53,6 +53,19 @@ class DownloadTaskRepositoryImpl(
             format = request.format,
         )
         val encrypted = urlCipher.encrypt(request.sourceUrl)
+        val fallbackUrls = request.fallbackUrls
+            .asSequence()
+            .map(String::trim)
+            .filter { it.isNotEmpty() && it != request.sourceUrl }
+            .filter { !it.contains('\n') && !it.contains('\r') }
+            .distinct()
+            .take(MAX_FALLBACK_URLS)
+            .toList()
+        val encryptedFallbacks = if (fallbackUrls.isEmpty()) {
+            null
+        } else {
+            urlCipher.encrypt(fallbackUrls.joinToString(FALLBACK_SEPARATOR))
+        }
         val entity = DownloadTaskEntity(
             id = id,
             dedupKey = dedupKey,
@@ -64,6 +77,9 @@ class DownloadTaskRepositoryImpl(
             encryptedSourceUrl = encrypted.ciphertext,
             urlIv = encrypted.iv,
             encryptionVersion = encrypted.version,
+            encryptedFallbackUrls = encryptedFallbacks?.ciphertext.orEmpty(),
+            fallbackUrlsIv = encryptedFallbacks?.iv.orEmpty(),
+            fallbackEncryptionVersion = encryptedFallbacks?.version ?: 0,
             status = DownloadStatus.QUEUED.name,
             totalBytes = null,
             downloadedBytes = 0L,
@@ -218,6 +234,16 @@ private fun DownloadTaskEntity.toDomain(urlCipher: UrlCipher): DownloadTask {
         encryptedSourceUrl.isNotBlank() && decryptedUrl.isBlank() -> DownloadError.ENCRYPTION_ERROR
         else -> null
     }
+    val decryptedFallbacks = if (encryptedFallbackUrls.isBlank()) {
+        emptyList()
+    } else {
+        runCatching {
+            urlCipher.decrypt(encryptedFallbackUrls, fallbackUrlsIv, fallbackEncryptionVersion)
+                .split(FALLBACK_SEPARATOR)
+                .map(String::trim)
+                .filter { it.isNotEmpty() }
+        }.getOrDefault(emptyList())
+    }
 
     return DownloadTask(
         id = id,
@@ -240,5 +266,9 @@ private fun DownloadTaskEntity.toDomain(urlCipher: UrlCipher): DownloadTask {
         createdAtEpochMillis = createdAtEpochMillis,
         updatedAtEpochMillis = updatedAtEpochMillis,
         completedAtEpochMillis = completedAtEpochMillis,
+        fallbackUrls = decryptedFallbacks,
     )
 }
+
+private const val MAX_FALLBACK_URLS = 4
+private const val FALLBACK_SEPARATOR = "\n"

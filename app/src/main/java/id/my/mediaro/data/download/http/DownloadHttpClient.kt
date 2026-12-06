@@ -1,6 +1,7 @@
 package id.my.mediaro.data.download.http
 
 import id.my.mediaro.data.download.network.DownloadDns
+import id.my.mediaro.data.network.http.BrowserHeaderInterceptor
 import id.my.mediaro.data.network.http.HttpsOnlyInterceptor
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
@@ -23,5 +24,6 @@ object DownloadHttpClient {
         .proxy(Proxy.NO_PROXY)
         .dns(dns)
         .addInterceptor(HttpsOnlyInterceptor())
+        .addInterceptor(BrowserHeaderInterceptor())
         .build()
 }

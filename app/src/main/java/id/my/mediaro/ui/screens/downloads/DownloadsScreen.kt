@@ -1,5 +1,11 @@
 package id.my.mediaro.ui.screens.downloads
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +62,7 @@ import id.my.mediaro.ui.components.MediaRoSummaryTile
 import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
+import id.my.mediaro.util.ByteSizeFormatter
 import java.util.Locale
 
 private enum class DownloadFilter(@StringRes val labelRes: Int) {
@@ -270,6 +277,7 @@ private fun DownloadTaskCard(
     onCancel: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val context = LocalContext.current
     MediaRoCard(modifier = Modifier.testTag("download-task-${task.id}")) {
         Row(verticalAlignment = Alignment.Top) {
             MediaRoIconTile(
@@ -378,6 +386,41 @@ private fun DownloadTaskCard(
                 else -> Unit
             }
         }
+        if (task.status == DownloadStatus.NEEDS_USER_ACTION && task.isSourceUrlAvailable) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DownloadAction(
+                    textRes = R.string.download_action_copy_link,
+                    onClick = { copyDownloadLink(context, task.sourceUrl) },
+                )
+                DownloadAction(
+                    textRes = R.string.download_action_open_browser,
+                    onClick = { openDownloadInBrowser(context, task.sourceUrl) },
+                )
+            }
+        }
+    }
+}
+
+private fun copyDownloadLink(context: Context, url: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText("MediaRo", url))
+    Toast.makeText(context, R.string.download_link_copied, Toast.LENGTH_SHORT).show()
+}
+
+private fun openDownloadInBrowser(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (error: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.download_open_browser_failed, Toast.LENGTH_SHORT).show()
+    } catch (error: SecurityException) {
+        Toast.makeText(context, R.string.download_open_browser_failed, Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -491,22 +534,15 @@ private fun detailsText(task: DownloadTask): String {
     parts += task.format.storageValue.uppercase(Locale.ROOT)
     val totalBytes = task.totalBytes
     if (totalBytes != null) {
-        parts += "${formatBytes(task.downloadedBytes)} / ${formatBytes(totalBytes)}"
+        parts += "${ByteSizeFormatter.format(task.downloadedBytes)} / ${ByteSizeFormatter.format(totalBytes)}"
     } else if (task.downloadedBytes > 0L) {
-        parts += formatBytes(task.downloadedBytes)
+        parts += ByteSizeFormatter.format(task.downloadedBytes)
     }
     task.progressFraction?.let { fraction ->
         parts += "${(fraction * 100).toInt()}%"
     }
     task.sourceHost?.let(parts::add)
     return parts.joinToString(" · ")
-}
-
-private fun formatBytes(bytes: Long): String = when {
-    bytes >= 1_073_741_824L -> String.format(Locale.ROOT, "%.1f GB", bytes / 1_073_741_824.0)
-    bytes >= 1_048_576L -> String.format(Locale.ROOT, "%.1f MB", bytes / 1_048_576.0)
-    bytes >= 1_024L -> String.format(Locale.ROOT, "%.0f KB", bytes / 1_024.0)
-    else -> "$bytes B"
 }
 
 @Preview(name = "Unduhan Terang", showBackground = true, widthDp = 390, heightDp = 844)

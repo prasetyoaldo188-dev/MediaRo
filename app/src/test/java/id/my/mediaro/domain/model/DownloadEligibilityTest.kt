@@ -112,6 +112,25 @@ class DownloadEligibilityTest {
     }
 
     @Test
+    fun passesDistinctFallbackUrlsWithoutDuplicatingThePrimary() {
+        val request = DownloadEligibility.requestFor(
+            candidate().copy(
+                fallbackUrls = listOf(
+                    "https://cdn.example.com/video-alt.mp4",
+                    "https://cdn.example.com/video-alt.mp4",
+                    "https://cdn.example.com/video.mp4?token=abc",
+                    " ",
+                ),
+            ),
+        )
+
+        assertEquals(
+            listOf("https://cdn.example.com/video-alt.mp4"),
+            request?.fallbackUrls,
+        )
+    }
+
+    @Test
     fun requestIsNullForIneligibleCandidate() {
         assertNull(DownloadEligibility.requestFor(candidate(format = MediaFormat.HLS, isManifest = true)))
     }

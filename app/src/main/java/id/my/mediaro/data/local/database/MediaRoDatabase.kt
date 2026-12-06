@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DownloadHistoryEntity::class,
         DownloadTaskEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -104,6 +104,23 @@ abstract class MediaRoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE `download_tasks` ADD COLUMN " +
+                        "`encryptedFallbackUrls` TEXT NOT NULL DEFAULT ''",
+                )
+                database.execSQL(
+                    "ALTER TABLE `download_tasks` ADD COLUMN " +
+                        "`fallbackUrlsIv` TEXT NOT NULL DEFAULT ''",
+                )
+                database.execSQL(
+                    "ALTER TABLE `download_tasks` ADD COLUMN " +
+                        "`fallbackEncryptionVersion` INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+
         fun create(
             context: Context,
             name: String = DATABASE_NAME,
@@ -112,7 +129,7 @@ abstract class MediaRoDatabase : RoomDatabase() {
             MediaRoDatabase::class.java,
             name,
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
     }
 }

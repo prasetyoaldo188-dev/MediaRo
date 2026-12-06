@@ -49,6 +49,24 @@ class PlatformMediaExtractorsTest {
     }
 
     @Test
+    fun linksTikTokAlternateUrlsForDownloadFallback() {
+        val result = engine.extract(
+            document = MediaTestSupport.document(MediaTestSupport.fixture("tiktok-universal")),
+            baseUrl = "https://www.tiktok.com/@mediaro/video/1".toHttpUrl(),
+            platform = UrlPlatform.TIKTOK,
+            sourceUrl = "https://www.tiktok.com/@mediaro/video/1",
+        )
+
+        val play = result.candidates.first { it.url == "https://cdn.example.com/tiktok.mp4" }
+        assertTrue(play.fallbackUrls.contains("https://cdn.example.com/tiktok-dl.mp4"))
+        assertTrue(play.fallbackUrls.contains("https://cdn.example.com/tiktok-720.mp4"))
+
+        val request = DownloadEligibility.requestFor(play)
+        assertNotNull(request)
+        assertTrue(requireNotNull(request).fallbackUrls.contains("https://cdn.example.com/tiktok-dl.mp4"))
+    }
+
+    @Test
     fun extractsTikTokReflowVariant() {
         val result = engine.extract(
             document = MediaTestSupport.document(MediaTestSupport.fixture("tiktok-reflow")),

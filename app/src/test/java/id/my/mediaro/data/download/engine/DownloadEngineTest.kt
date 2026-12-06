@@ -83,6 +83,118 @@ class DownloadEngineTest {
     }
 
     @Test
+    fun fallsBackToAlternateUrlAfterForbidden() = runTest {
+        val alternateUrl = "https://cdn.example.com/video-alt.mp4"
+        val repository = FakeTaskRepository(task().copy(fallbackUrls = listOf(alternateUrl)))
+        val storage = FakeStorage()
+        val history = FakeHistoryRepository()
+        val transport = ScriptedTransport(
+            responses = mapOf(
+                sourceUrl to response(403, ByteArray(0), "text/plain"),
+                alternateUrl to response(200, mp4Bytes(), "video/mp4", url = alternateUrl),
+            ),
+            default = response(403, ByteArray(0), "text/plain"),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = history,
+            response = transport.default,
+            transport = transport,
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.COMPLETED, task.status)
+        assertEquals(listOf(sourceUrl, alternateUrl), transport.requestedUrls)
+        assertEquals(1, history.items.size)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
+    fun fallsBackToAlternateUrlAfterUnauthorized() = runTest {
+        val alternateUrl = "https://cdn.example.com/video-alt.mp4"
+        val repository = FakeTaskRepository(task().copy(fallbackUrls = listOf(alternateUrl)))
+        val transport = ScriptedTransport(
+            responses = mapOf(
+                sourceUrl to response(401, ByteArray(0), "text/plain"),
+                alternateUrl to response(200, mp4Bytes(), "video/mp4", url = alternateUrl),
+            ),
+            default = response(401, ByteArray(0), "text/plain"),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = FakeStorage(),
+            history = FakeHistoryRepository(),
+            response = transport.default,
+            transport = transport,
+        )
+
+        engine.execute(taskId)
+
+        assertEquals(DownloadStatus.COMPLETED, repository.tasks.getValue(taskId).status)
+        assertEquals(listOf(sourceUrl, alternateUrl), transport.requestedUrls)
+    }
+
+    @Test
+    fun requiresUserActionWhenAllFallbacksAreRestricted() = runTest {
+        val alternateUrl = "https://cdn.example.com/video-alt.mp4"
+        val repository = FakeTaskRepository(task().copy(fallbackUrls = listOf(alternateUrl)))
+        val transport = ScriptedTransport(
+            responses = mapOf(
+                sourceUrl to response(403, ByteArray(0), "text/plain"),
+                alternateUrl to response(403, ByteArray(0), "text/plain", url = alternateUrl),
+            ),
+            default = response(403, ByteArray(0), "text/plain"),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = FakeStorage(),
+            history = FakeHistoryRepository(),
+            response = transport.default,
+            transport = transport,
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.NEEDS_USER_ACTION, task.status)
+        assertEquals(DownloadError.ACCESS_RESTRICTED, task.error)
+        assertEquals(listOf(sourceUrl, alternateUrl), transport.requestedUrls)
+    }
+
+    @Test
+    fun skipsUnsafeFallbackUrls() = runTest {
+        val repository = FakeTaskRepository(
+            task().copy(
+                fallbackUrls = listOf(
+                    "http://cdn.example.com/video.mp4",
+                    "https://localhost/video.mp4",
+                ),
+            ),
+        )
+        val transport = ScriptedTransport(
+            responses = mapOf(
+                sourceUrl to response(403, ByteArray(0), "text/plain"),
+            ),
+            default = response(403, ByteArray(0), "text/plain"),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = FakeStorage(),
+            history = FakeHistoryRepository(),
+            response = transport.default,
+            transport = transport,
+        )
+
+        engine.execute(taskId)
+
+        assertEquals(DownloadStatus.NEEDS_USER_ACTION, repository.tasks.getValue(taskId).status)
+        assertEquals(listOf(sourceUrl), transport.requestedUrls)
+    }
+
+    @Test
     fun insufficientStorageStopsBeforeWriting() = runTest {
         val repository = FakeTaskRepository(task())
         val storage = FakeStorage(available = 10L)
@@ -749,9 +861,10 @@ class DownloadEngineTest {
         body: ByteArray,
         contentType: String,
         headers: Map<String, String> = emptyMap(),
+        url: String = sourceUrl,
     ): DownloadHttpResponse {
-        val url = sourceUrl.toHttpUrl()
-        val request = Request.Builder().url(url).build()
+        val requestUrl = url.toHttpUrl()
+        val request = Request.Builder().url(requestUrl).build()
         val builder = Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)
@@ -759,7 +872,7 @@ class DownloadEngineTest {
             .message("test")
             .body(body.toResponseBody(contentType.toMediaType()))
         headers.forEach { (name, value) -> builder.header(name, value) }
-        return DownloadHttpResponse(url, builder.build())
+        return DownloadHttpResponse(requestUrl, builder.build())
     }
 
     private fun unknownLengthResponse(
@@ -827,6 +940,23 @@ class DownloadEngineTest {
             callCount += 1
             lastRangeStart = rangeStart
             return response
+        }
+    }
+
+    private class ScriptedTransport(
+        private val responses: Map<String, DownloadHttpResponse>,
+        val default: DownloadHttpResponse,
+    ) : DownloadHttpTransport {
+        val requestedUrls = mutableListOf<String>()
+
+        override suspend fun execute(
+            url: okhttp3.HttpUrl,
+            rangeStart: Long?,
+            userAgent: String,
+        ): DownloadHttpResponse {
+            val value = url.toString()
+            requestedUrls += value
+            return responses[value] ?: default
         }
     }
 

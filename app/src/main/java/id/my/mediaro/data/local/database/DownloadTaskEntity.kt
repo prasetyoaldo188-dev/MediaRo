@@ -36,6 +36,12 @@ data class DownloadTaskEntity(
     val urlIv: String,
     @ColumnInfo(name = "encryptionVersion")
     val encryptionVersion: Int,
+    @ColumnInfo(name = "encryptedFallbackUrls")
+    val encryptedFallbackUrls: String,
+    @ColumnInfo(name = "fallbackUrlsIv")
+    val fallbackUrlsIv: String,
+    @ColumnInfo(name = "fallbackEncryptionVersion")
+    val fallbackEncryptionVersion: Int,
     @ColumnInfo(name = "status")
     val status: String,
     @ColumnInfo(name = "totalBytes")

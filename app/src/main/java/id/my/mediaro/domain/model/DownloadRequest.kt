@@ -7,6 +7,7 @@ data class DownloadRequest(
     val mediaType: MediaType,
     val format: MediaFormat,
     val mimeType: String?,
+    val fallbackUrls: List<String> = emptyList(),
 ) {
     init {
         require(sourceUrl.isNotBlank()) { "URL sumber tidak boleh kosong." }

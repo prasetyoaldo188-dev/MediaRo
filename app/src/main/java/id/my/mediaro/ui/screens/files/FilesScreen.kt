@@ -60,6 +60,7 @@ import id.my.mediaro.ui.components.MediaRoScreen
 import id.my.mediaro.ui.components.MediaRoStatusTag
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
+import id.my.mediaro.util.ByteSizeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -492,16 +493,9 @@ private fun mediaIcon(mediaType: MediaType): Int = when (mediaType) {
 private fun fileDetails(media: DownloadedMedia): String {
     val parts = mutableListOf<String>()
     media.mimeType?.let(parts::add)
-    media.sizeBytes?.let { parts += formatBytes(it) }
+    media.sizeBytes?.let { parts += ByteSizeFormatter.format(it) }
     media.sourceHost?.let(parts::add)
     return parts.joinToString(" · ")
-}
-
-private fun formatBytes(bytes: Long): String = when {
-    bytes >= 1_073_741_824L -> String.format(Locale.ROOT, "%.1f GB", bytes / 1_073_741_824.0)
-    bytes >= 1_048_576L -> String.format(Locale.ROOT, "%.1f MB", bytes / 1_048_576.0)
-    bytes >= 1_024L -> String.format(Locale.ROOT, "%.0f KB", bytes / 1_024.0)
-    else -> "$bytes B"
 }
 
 @Preview(name = "File Saya Terang", showBackground = true, widthDp = 390, heightDp = 844)
