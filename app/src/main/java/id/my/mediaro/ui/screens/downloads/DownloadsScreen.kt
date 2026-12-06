@@ -1,7 +1,14 @@
 package id.my.mediaro.ui.screens.downloads
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,15 +55,20 @@ import id.my.mediaro.ui.components.MediaRoEmptyState
 import id.my.mediaro.ui.components.MediaRoFilterChip
 import id.my.mediaro.ui.components.MediaRoFilterRow
 import id.my.mediaro.ui.components.MediaRoIconTile
-import id.my.mediaro.ui.components.MediaRoInfoRow
 import id.my.mediaro.ui.components.MediaRoScreen
 import id.my.mediaro.ui.components.MediaRoStatusTag
+import id.my.mediaro.ui.components.MediaRoStatusTone
+import id.my.mediaro.ui.components.MediaRoSummaryTile
+import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
+import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
+import id.my.mediaro.util.ByteSizeFormatter
 import java.util.Locale
 
 private enum class DownloadFilter(@StringRes val labelRes: Int) {
     ALL(R.string.downloads_filter_all),
     ACTIVE(R.string.downloads_filter_active),
+    QUEUED(R.string.downloads_filter_queued),
     PAUSED(R.string.downloads_filter_paused),
     COMPLETED(R.string.downloads_filter_completed),
     FAILED(R.string.downloads_filter_failed),
@@ -112,12 +126,14 @@ private fun DownloadsScreenContent(
     modifier: Modifier = Modifier,
 ) {
     var filterName by rememberSaveable { mutableStateOf(DownloadFilter.ALL.name) }
+    var pendingDelete by remember { mutableStateOf<DownloadTask?>(null) }
     val filter = DownloadFilter.entries.firstOrNull { it.name == filterName }
         ?: DownloadFilter.ALL
     val filtered = tasks.filter { task -> filter.matches(task.status) }
     val emptyTitle = when (filter) {
         DownloadFilter.ALL -> R.string.downloads_empty_all_title
         DownloadFilter.ACTIVE -> R.string.downloads_empty_active_title
+        DownloadFilter.QUEUED -> R.string.downloads_empty_queued_title
         DownloadFilter.PAUSED -> R.string.downloads_empty_paused_title
         DownloadFilter.COMPLETED -> R.string.downloads_empty_completed_title
         DownloadFilter.FAILED -> R.string.downloads_empty_failed_title
@@ -126,10 +142,34 @@ private fun DownloadsScreenContent(
     val emptyDescription = when (filter) {
         DownloadFilter.ALL -> R.string.downloads_empty_all_body
         DownloadFilter.ACTIVE -> R.string.downloads_empty_active_body
+        DownloadFilter.QUEUED -> R.string.downloads_empty_queued_body
         DownloadFilter.PAUSED -> R.string.downloads_empty_paused_body
         DownloadFilter.COMPLETED -> R.string.downloads_empty_completed_body
         DownloadFilter.FAILED -> R.string.downloads_empty_failed_body
         DownloadFilter.CANCELLED -> R.string.downloads_empty_cancelled_body
+    }
+
+    pendingDelete?.let { task ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.download_delete_title)) },
+            text = { Text(stringResource(R.string.download_delete_body, task.displayName)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDelete = null
+                        onDelete(task.id)
+                    },
+                ) {
+                    Text(stringResource(R.string.download_action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(R.string.dialog_close))
+                }
+            },
+        )
     }
 
     MediaRoScreen(modifier = modifier) {
@@ -139,14 +179,44 @@ private fun DownloadsScreenContent(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(modifier = Modifier.size(8.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
         Text(
             text = stringResource(R.string.downloads_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
+        ) {
+            MediaRoSummaryTile(
+                label = stringResource(R.string.downloads_summary_total),
+                value = tasks.size.toString(),
+                modifier = Modifier.weight(1f),
+            )
+            MediaRoSummaryTile(
+                label = stringResource(R.string.downloads_summary_active),
+                value = tasks.count { it.status.isActive }.toString(),
+                modifier = Modifier.weight(1f),
+                tone = MediaRoStatusTone.PRIMARY,
+            )
+            MediaRoSummaryTile(
+                label = stringResource(R.string.downloads_summary_completed),
+                value = tasks.count { it.status == DownloadStatus.COMPLETED }.toString(),
+                modifier = Modifier.weight(1f),
+                tone = MediaRoStatusTone.SUCCESS,
+            )
+            MediaRoSummaryTile(
+                label = stringResource(R.string.downloads_summary_failed),
+                value = tasks.count { it.status.isFailure }.toString(),
+                modifier = Modifier.weight(1f),
+                tone = MediaRoStatusTone.ERROR,
+            )
+        }
+
+        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
         MediaRoFilterRow {
             DownloadFilter.entries.forEach { item ->
                 MediaRoFilterChip(
@@ -157,17 +227,8 @@ private fun DownloadsScreenContent(
             }
         }
 
-        Spacer(modifier = Modifier.size(16.dp))
-        MediaRoCard {
-            MediaRoInfoRow(
-                iconRes = R.drawable.ic_shield,
-                title = stringResource(R.string.downloads_info_title),
-                description = stringResource(R.string.downloads_info_body),
-            )
-        }
-
         if (filtered.isEmpty()) {
-            Spacer(modifier = Modifier.size(8.dp))
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
             MediaRoEmptyState(
                 iconRes = R.drawable.ic_download,
                 title = stringResource(emptyTitle),
@@ -188,7 +249,7 @@ private fun DownloadsScreenContent(
                 },
             )
         } else {
-            Spacer(modifier = Modifier.size(12.dp))
+            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
             filtered.forEach { task ->
                 DownloadTaskCard(
                     task = task,
@@ -197,12 +258,12 @@ private fun DownloadsScreenContent(
                     onResume = { onResume(task.id) },
                     onRetry = { onRetry(task.id) },
                     onCancel = { onCancel(task.id) },
-                    onDelete = { onDelete(task.id) },
+                    onDelete = { pendingDelete = task },
                 )
                 Spacer(modifier = Modifier.size(10.dp))
             }
         }
-        Spacer(modifier = Modifier.size(8.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
     }
 }
 
@@ -216,10 +277,15 @@ private fun DownloadTaskCard(
     onCancel: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val context = LocalContext.current
     MediaRoCard(modifier = Modifier.testTag("download-task-${task.id}")) {
         Row(verticalAlignment = Alignment.Top) {
-            MediaRoIconTile(iconRes = mediaIcon(task.mediaType))
-            Spacer(modifier = Modifier.width(12.dp))
+            MediaRoIconTile(
+                iconRes = mediaIcon(task.mediaType),
+                containerColor = task.status.tone().containerColor(),
+                contentColor = task.status.tone().contentColor(),
+            )
+            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -232,16 +298,19 @@ private fun DownloadTaskCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    MediaRoStatusTag(text = stringResource(statusLabelRes(task.status)))
+                    MediaRoStatusTag(
+                        text = stringResource(statusLabelRes(task.status)),
+                        tone = task.status.tone(),
+                    )
                 }
-                Spacer(modifier = Modifier.size(4.dp))
+                Spacer(modifier = Modifier.size(3.dp))
                 Text(
                     text = detailsText(task),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 task.error?.let { error ->
-                    Spacer(modifier = Modifier.size(4.dp))
+                    Spacer(modifier = Modifier.size(3.dp))
                     Text(
                         text = stringResource(errorLabelRes(error)),
                         style = MaterialTheme.typography.bodySmall,
@@ -249,7 +318,7 @@ private fun DownloadTaskCard(
                     )
                 }
                 if (task.status == DownloadStatus.NEEDS_USER_ACTION) {
-                    Spacer(modifier = Modifier.size(4.dp))
+                    Spacer(modifier = Modifier.size(3.dp))
                     Text(
                         text = stringResource(R.string.download_needs_action_body),
                         style = MaterialTheme.typography.bodySmall,
@@ -260,7 +329,7 @@ private fun DownloadTaskCard(
         }
 
         if (task.status.isActive) {
-            Spacer(modifier = Modifier.size(12.dp))
+            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
             val progress = task.progressFraction
             if (progress != null && task.status == DownloadStatus.DOWNLOADING) {
                 LinearProgressIndicator(
@@ -272,7 +341,7 @@ private fun DownloadTaskCard(
             }
         }
 
-        Spacer(modifier = Modifier.size(8.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -297,10 +366,6 @@ private fun DownloadTaskCard(
                     DownloadAction(textRes = R.string.download_action_delete, onClick = onDelete)
                 }
 
-                task.status == DownloadStatus.FAILED -> {
-                    DownloadAction(textRes = R.string.download_action_delete, onClick = onDelete)
-                }
-
                 task.status.canRetry -> {
                     DownloadAction(textRes = R.string.download_action_delete, onClick = onDelete)
                 }
@@ -317,8 +382,45 @@ private fun DownloadTaskCard(
                 task.status == DownloadStatus.CANCELLED -> {
                     DownloadAction(textRes = R.string.download_action_delete, onClick = onDelete)
                 }
+
+                else -> Unit
             }
         }
+        if (task.status == DownloadStatus.NEEDS_USER_ACTION && task.isSourceUrlAvailable) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DownloadAction(
+                    textRes = R.string.download_action_copy_link,
+                    onClick = { copyDownloadLink(context, task.sourceUrl) },
+                )
+                DownloadAction(
+                    textRes = R.string.download_action_open_browser,
+                    onClick = { openDownloadInBrowser(context, task.sourceUrl) },
+                )
+            }
+        }
+    }
+}
+
+private fun copyDownloadLink(context: Context, url: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText("MediaRo", url))
+    Toast.makeText(context, R.string.download_link_copied, Toast.LENGTH_SHORT).show()
+}
+
+private fun openDownloadInBrowser(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (error: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.download_open_browser_failed, Toast.LENGTH_SHORT).show()
+    } catch (error: SecurityException) {
+        Toast.makeText(context, R.string.download_open_browser_failed, Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -335,13 +437,52 @@ private fun DownloadAction(@StringRes textRes: Int, onClick: () -> Unit) {
 private fun DownloadFilter.matches(status: DownloadStatus): Boolean = when (this) {
     DownloadFilter.ALL -> true
     DownloadFilter.ACTIVE -> status.isActive
+    DownloadFilter.QUEUED -> status == DownloadStatus.QUEUED
     DownloadFilter.PAUSED -> status == DownloadStatus.PAUSED
     DownloadFilter.COMPLETED -> status == DownloadStatus.COMPLETED
-    DownloadFilter.FAILED -> status == DownloadStatus.FAILED ||
-        status == DownloadStatus.NEEDS_USER_ACTION ||
-        status == DownloadStatus.INSUFFICIENT_STORAGE
-
+    DownloadFilter.FAILED -> status.isFailure
     DownloadFilter.CANCELLED -> status == DownloadStatus.CANCELLED
+}
+
+private val DownloadStatus.isFailure: Boolean
+    get() = this == DownloadStatus.FAILED ||
+        this == DownloadStatus.NEEDS_USER_ACTION ||
+        this == DownloadStatus.INSUFFICIENT_STORAGE
+
+private fun DownloadStatus.tone(): MediaRoStatusTone = when (this) {
+    DownloadStatus.COMPLETED -> MediaRoStatusTone.SUCCESS
+    DownloadStatus.FAILED,
+    DownloadStatus.NEEDS_USER_ACTION,
+    DownloadStatus.INSUFFICIENT_STORAGE -> MediaRoStatusTone.ERROR
+
+    DownloadStatus.CANCELLED,
+    DownloadStatus.PAUSED,
+    DownloadStatus.RETRY_WAIT,
+    DownloadStatus.WAITING_FOR_NETWORK -> MediaRoStatusTone.WARNING
+
+    DownloadStatus.QUEUED -> MediaRoStatusTone.NEUTRAL
+    DownloadStatus.VALIDATING -> MediaRoStatusTone.INFO
+    DownloadStatus.DOWNLOADING -> MediaRoStatusTone.PRIMARY
+}
+
+@Composable
+private fun MediaRoStatusTone.containerColor() = when (this) {
+    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
+    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
+    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.successContainer
+    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.warningContainer
+    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.errorContainer
+    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.infoContainer
+}
+
+@Composable
+private fun MediaRoStatusTone.contentColor() = when (this) {
+    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
+    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.onSuccessContainer
+    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.onWarningContainer
+    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.onErrorContainer
+    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.onInfoContainer
 }
 
 @StringRes
@@ -393,19 +534,15 @@ private fun detailsText(task: DownloadTask): String {
     parts += task.format.storageValue.uppercase(Locale.ROOT)
     val totalBytes = task.totalBytes
     if (totalBytes != null) {
-        parts += "${formatBytes(task.downloadedBytes)} / ${formatBytes(totalBytes)}"
+        parts += "${ByteSizeFormatter.format(task.downloadedBytes)} / ${ByteSizeFormatter.format(totalBytes)}"
     } else if (task.downloadedBytes > 0L) {
-        parts += formatBytes(task.downloadedBytes)
+        parts += ByteSizeFormatter.format(task.downloadedBytes)
+    }
+    task.progressFraction?.let { fraction ->
+        parts += "${(fraction * 100).toInt()}%"
     }
     task.sourceHost?.let(parts::add)
-    return parts.joinToString(" | ")
-}
-
-private fun formatBytes(bytes: Long): String = when {
-    bytes >= 1_073_741_824L -> String.format(Locale.ROOT, "%.1f GB", bytes / 1_073_741_824.0)
-    bytes >= 1_048_576L -> String.format(Locale.ROOT, "%.1f MB", bytes / 1_048_576.0)
-    bytes >= 1_024L -> String.format(Locale.ROOT, "%.0f KB", bytes / 1_024.0)
-    else -> "$bytes B"
+    return parts.joinToString(" · ")
 }
 
 @Preview(name = "Unduhan Terang", showBackground = true, widthDp = 390, heightDp = 844)

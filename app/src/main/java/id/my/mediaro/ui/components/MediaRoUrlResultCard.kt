@@ -2,14 +2,16 @@ package id.my.mediaro.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,7 +26,9 @@ import id.my.mediaro.R
 import id.my.mediaro.domain.model.DetectedUrl
 import id.my.mediaro.domain.model.UrlDetectionResult
 import id.my.mediaro.domain.model.UrlDetectionStatus
+import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MediaRoUrlResultCard(
     result: UrlDetectionResult,
@@ -32,10 +36,15 @@ fun MediaRoUrlResultCard(
     modifier: Modifier = Modifier,
 ) {
     val copy = detectionCopy(result.status)
+    val tone = detectionTone(result.status)
 
     MediaRoCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.Top) {
-            MediaRoIconTile(iconRes = copy.iconRes)
+            MediaRoIconTile(
+                iconRes = copy.iconRes,
+                containerColor = tone.containerColor(),
+                contentColor = tone.contentColor(),
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -47,7 +56,10 @@ fun MediaRoUrlResultCard(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    MediaRoStatusTag(text = stringResource(statusTagRes(result.status)))
+                    MediaRoStatusTag(
+                        text = stringResource(statusTagRes(result.status)),
+                        tone = tone,
+                    )
                 }
                 Spacer(modifier = Modifier.size(4.dp))
                 Text(
@@ -59,40 +71,19 @@ fun MediaRoUrlResultCard(
         }
 
         result.detectedUrl?.let { detectedUrl ->
-            Spacer(modifier = Modifier.size(14.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(modifier = Modifier.size(12.dp))
-            ResultDetail(
-                label = stringResource(R.string.url_result_platform),
-                value = stringResource(urlPlatformLabelRes(detectedUrl.platform)),
-            )
-            ResultDetail(
-                label = stringResource(R.string.url_result_kind),
-                value = stringResource(urlContentKindLabelRes(detectedUrl.contentKind)),
-            )
-            ResultDetail(
-                label = stringResource(R.string.url_result_host),
-                value = detectedUrl.host,
-            )
-            Text(
-                text = stringResource(R.string.url_result_link),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.size(2.dp))
-            Text(
-                text = detectedUrl.normalizedUrl,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ResultChip(stringResource(urlPlatformLabelRes(detectedUrl.platform)))
+                ResultChip(stringResource(urlContentKindLabelRes(detectedUrl.contentKind)))
+                ResultChip(detectedUrl.host)
+            }
         }
 
         if (result.status == UrlDetectionStatus.MULTIPLE_URLS && result.candidates.isNotEmpty()) {
             Spacer(modifier = Modifier.size(14.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.size(12.dp))
             Text(
                 text = stringResource(R.string.url_multiple_choose),
                 style = MaterialTheme.typography.labelMedium,
@@ -126,48 +117,49 @@ fun MediaRoUrlResultCard(
                 }
             }
         }
-
-        if (result.status.isRecognizedStatus()) {
-            Spacer(modifier = Modifier.size(12.dp))
-            Text(
-                text = stringResource(R.string.url_download_unavailable),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 
 @Composable
-private fun ResultDetail(
-    label: String,
-    value: String,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 6.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.width(88.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
+private fun ResultChip(text: String) {
+    MediaRoStatusTag(text = text, tone = MediaRoStatusTone.NEUTRAL)
 }
 
-private fun UrlDetectionStatus.isRecognizedStatus(): Boolean {
-    return this == UrlDetectionStatus.VALID ||
-        this == UrlDetectionStatus.RECOGNIZED ||
-        this == UrlDetectionStatus.SHORT_LINK_RECOGNIZED
+@Composable
+private fun MediaRoStatusTone.containerColor() = when (this) {
+    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
+    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.successContainer
+    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.warningContainer
+    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.errorContainer
+    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.infoContainer
+    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
+}
+
+@Composable
+private fun MediaRoStatusTone.contentColor() = when (this) {
+    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
+    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.onSuccessContainer
+    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.onWarningContainer
+    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.onErrorContainer
+    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.onInfoContainer
+    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+private fun detectionTone(status: UrlDetectionStatus): MediaRoStatusTone = when (status) {
+    UrlDetectionStatus.RECOGNIZED,
+    UrlDetectionStatus.VALID,
+    UrlDetectionStatus.SHORT_LINK_RECOGNIZED -> MediaRoStatusTone.SUCCESS
+
+    UrlDetectionStatus.MULTIPLE_URLS -> MediaRoStatusTone.INFO
+    UrlDetectionStatus.EMPTY,
+    UrlDetectionStatus.NO_URL_FOUND,
+    UrlDetectionStatus.INPUT_TOO_LONG -> MediaRoStatusTone.NEUTRAL
+
+    UrlDetectionStatus.UNSUPPORTED_DOMAIN,
+    UrlDetectionStatus.UNSUPPORTED_SCHEME -> MediaRoStatusTone.WARNING
+
+    UrlDetectionStatus.INVALID_FORMAT,
+    UrlDetectionStatus.UNSAFE_URL -> MediaRoStatusTone.ERROR
 }
 
 private data class DetectionCopy(

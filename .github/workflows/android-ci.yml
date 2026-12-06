@@ -3,7 +3,7 @@ name: Android CI
 on:
   push:
     branches:
-      - main
+      - "**"
   pull_request:
     branches:
       - main
@@ -50,7 +50,7 @@ jobs:
 
       - name: Export Room schema
         run: |
-          SCHEMA=app/schemas/id.my.mediaro.data.local.database.MediaRoDatabase/4.json
+          SCHEMA=app/schemas/id.my.mediaro.data.local.database.MediaRoDatabase/5.json
           if [ ! -f "$SCHEMA" ]; then
             ./gradlew --no-daemon :app:kspDebugKotlin --rerun-tasks
           fi

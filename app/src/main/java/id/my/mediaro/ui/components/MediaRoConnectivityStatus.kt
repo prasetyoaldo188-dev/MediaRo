@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -25,25 +24,34 @@ import id.my.mediaro.R
 import id.my.mediaro.domain.model.NetworkState
 import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.NetworkTransport
+import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 
 @Composable
 fun MediaRoConnectivityStatus(
     status: NetworkStatus,
     modifier: Modifier = Modifier,
+    onBrand: Boolean = false,
+    showDetail: Boolean = true,
 ) {
-    val appearance = statusAppearance(status.state)
-    val detail = connectivityDetail(status)
+    val appearance = statusAppearance(status.state, onBrand)
 
-    Column(modifier = modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Surface(
             shape = CircleShape,
             color = appearance.containerColor,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = if (onBrand) {
+                BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            },
         ) {
             Row(
                 modifier = Modifier
                     .heightIn(min = 32.dp)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -59,14 +67,21 @@ fun MediaRoConnectivityStatus(
                 )
             }
         }
-
-        if (detail != null) {
-            Spacer(modifier = Modifier.size(6.dp))
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (showDetail) {
+            val detail = connectivityDetail(status)
+            if (detail != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (onBrand) {
+                        Color.White.copy(alpha = 0.9f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -97,48 +112,74 @@ private fun transportLabelRes(transport: NetworkTransport): Int = when (transpor
 }
 
 @Composable
-private fun statusAppearance(state: NetworkState): ConnectivityAppearance = when (state) {
-    NetworkState.UNKNOWN -> ConnectivityAppearance(
-        labelRes = R.string.network_status_unknown,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        indicatorColor = MaterialTheme.colorScheme.outline,
-    )
+private fun statusAppearance(
+    state: NetworkState,
+    onBrand: Boolean,
+): ConnectivityAppearance {
+    if (onBrand) {
+        val ext = LocalMediaRoExtendedColors.current
+        return ConnectivityAppearance(
+            labelRes = when (state) {
+                NetworkState.UNKNOWN -> R.string.network_status_unknown
+                NetworkState.OFFLINE -> R.string.network_status_offline
+                NetworkState.LOCAL_ONLY -> R.string.network_status_local_only
+                NetworkState.INTERNET_UNVERIFIED -> R.string.network_status_unverified
+                NetworkState.CAPTIVE_PORTAL -> R.string.network_status_captive_portal
+                NetworkState.ONLINE -> R.string.network_status_online
+            },
+            containerColor = Color.Black.copy(alpha = 0.18f),
+            contentColor = Color.White,
+            indicatorColor = when (state) {
+                NetworkState.ONLINE -> ext.heroGlow
+                NetworkState.OFFLINE -> ext.heroHighlight
+                else -> Color.White
+            },
+        )
+    }
 
-    NetworkState.OFFLINE -> ConnectivityAppearance(
-        labelRes = R.string.network_status_offline,
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        indicatorColor = MaterialTheme.colorScheme.error,
-    )
+    return when (state) {
+        NetworkState.UNKNOWN -> ConnectivityAppearance(
+            labelRes = R.string.network_status_unknown,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            indicatorColor = MaterialTheme.colorScheme.outline,
+        )
 
-    NetworkState.LOCAL_ONLY -> ConnectivityAppearance(
-        labelRes = R.string.network_status_local_only,
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        indicatorColor = MaterialTheme.colorScheme.secondary,
-    )
+        NetworkState.OFFLINE -> ConnectivityAppearance(
+            labelRes = R.string.network_status_offline,
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            indicatorColor = MaterialTheme.colorScheme.error,
+        )
 
-    NetworkState.INTERNET_UNVERIFIED -> ConnectivityAppearance(
-        labelRes = R.string.network_status_unverified,
-        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        indicatorColor = MaterialTheme.colorScheme.tertiary,
-    )
+        NetworkState.LOCAL_ONLY -> ConnectivityAppearance(
+            labelRes = R.string.network_status_local_only,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            indicatorColor = MaterialTheme.colorScheme.secondary,
+        )
 
-    NetworkState.CAPTIVE_PORTAL -> ConnectivityAppearance(
-        labelRes = R.string.network_status_captive_portal,
-        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        indicatorColor = MaterialTheme.colorScheme.tertiary,
-    )
+        NetworkState.INTERNET_UNVERIFIED -> ConnectivityAppearance(
+            labelRes = R.string.network_status_unverified,
+            containerColor = LocalMediaRoExtendedColors.current.warningContainer,
+            contentColor = LocalMediaRoExtendedColors.current.onWarningContainer,
+            indicatorColor = LocalMediaRoExtendedColors.current.warning,
+        )
 
-    NetworkState.ONLINE -> ConnectivityAppearance(
-        labelRes = R.string.network_status_online,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        indicatorColor = MaterialTheme.colorScheme.primary,
-    )
+        NetworkState.CAPTIVE_PORTAL -> ConnectivityAppearance(
+            labelRes = R.string.network_status_captive_portal,
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            indicatorColor = MaterialTheme.colorScheme.tertiary,
+        )
+
+        NetworkState.ONLINE -> ConnectivityAppearance(
+            labelRes = R.string.network_status_online,
+            containerColor = LocalMediaRoExtendedColors.current.successContainer,
+            contentColor = LocalMediaRoExtendedColors.current.onSuccessContainer,
+            indicatorColor = LocalMediaRoExtendedColors.current.success,
+        )
+    }
 }
 
 private data class ConnectivityAppearance(

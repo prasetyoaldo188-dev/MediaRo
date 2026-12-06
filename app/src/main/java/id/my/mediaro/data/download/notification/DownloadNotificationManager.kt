@@ -18,6 +18,7 @@ import id.my.mediaro.R
 import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadTask
 import id.my.mediaro.ui.navigation.MediaRoDestination
+import id.my.mediaro.util.ByteSizeFormatter
 
 class DownloadNotificationManager(
     private val context: Context,
@@ -134,8 +135,8 @@ class DownloadNotificationManager(
             if (totalBytes != null) {
                 context.getString(
                     R.string.download_notification_progress,
-                    formatBytes(task.downloadedBytes),
-                    formatBytes(totalBytes),
+                    ByteSizeFormatter.format(task.downloadedBytes),
+                    ByteSizeFormatter.format(totalBytes),
                 )
             } else {
                 context.getString(R.string.download_status_running_unknown)
@@ -193,28 +194,6 @@ class DownloadNotificationManager(
         }
         val systemManager = context.getSystemService(NotificationManager::class.java)
         systemManager?.createNotificationChannel(channel)
-    }
-
-    private fun formatBytes(bytes: Long): String = when {
-        bytes >= 1_073_741_824L -> String.format(
-            java.util.Locale.ROOT,
-            "%.1f GB",
-            bytes / 1_073_741_824.0,
-        )
-
-        bytes >= 1_048_576L -> String.format(
-            java.util.Locale.ROOT,
-            "%.1f MB",
-            bytes / 1_048_576.0,
-        )
-
-        bytes >= 1_024L -> String.format(
-            java.util.Locale.ROOT,
-            "%.0f KB",
-            bytes / 1_024.0,
-        )
-
-        else -> "$bytes B"
     }
 
     companion object {

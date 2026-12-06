@@ -1,7 +1,14 @@
 package id.my.mediaro.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,14 +16,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -29,6 +41,7 @@ import id.my.mediaro.domain.model.MediaExtractionSource
 import id.my.mediaro.domain.model.MediaExtractionStatus
 import id.my.mediaro.domain.model.MediaFormat
 import id.my.mediaro.domain.model.MediaType
+import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 import java.util.Locale
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -40,27 +53,37 @@ fun MediaRoMediaCandidatesSection(
 ) {
     val copy = mediaStatusCopy(result.status)
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(copy.titleRes),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(modifier = Modifier.size(4.dp))
-        Text(
-            text = stringResource(copy.bodyRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MediaRoIconTile(
+                iconRes = R.drawable.ic_video,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(copy.titleRes),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Spacer(modifier = Modifier.size(3.dp))
+                Text(
+                    text = stringResource(copy.bodyRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         if (result.candidates.isNotEmpty()) {
-            Spacer(modifier = Modifier.size(8.dp))
+            Spacer(modifier = Modifier.size(14.dp))
             Text(
                 text = stringResource(R.string.media_section_unverified),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.size(4.dp))
+            Spacer(modifier = Modifier.size(8.dp))
             MediaGroups(result.candidates, onDownload)
         }
     }
@@ -83,29 +106,39 @@ private fun MediaGroups(
     val previews = candidates.filter { it.isPreview && !it.isManifest }
     val manifests = candidates.filter { it.isManifest }
 
-    MediaGroup(R.string.media_section_video, videos, onDownload)
-    MediaGroup(R.string.media_section_audio, audios, onDownload)
-    MediaGroup(R.string.media_section_image, images, onDownload)
-    MediaGroup(R.string.media_section_preview, previews, onDownload)
-    MediaGroup(R.string.media_section_manifest, manifests, onDownload)
+    MediaGroup(R.string.media_section_video, MediaType.VIDEO, videos, onDownload)
+    MediaGroup(R.string.media_section_audio, MediaType.AUDIO, audios, onDownload)
+    MediaGroup(R.string.media_section_image, MediaType.IMAGE, images, onDownload)
+    MediaGroup(R.string.media_section_preview, MediaType.VIDEO, previews, onDownload)
+    MediaGroup(R.string.media_section_manifest, MediaType.VIDEO, manifests, onDownload)
 }
 
 @Composable
 private fun MediaGroup(
     @StringRes labelRes: Int,
+    mediaType: MediaType,
     candidates: List<MediaCandidate>,
     onDownload: (MediaCandidate) -> Unit,
 ) {
     if (candidates.isEmpty()) return
+    Spacer(modifier = Modifier.size(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(typeAccent(mediaType), CircleShape),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "${stringResource(labelRes)} (${candidates.size})",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
     Spacer(modifier = Modifier.size(8.dp))
-    Text(
-        text = "${stringResource(labelRes)} (${candidates.size})",
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
     candidates.take(MAX_CANDIDATES_PER_GROUP).forEach { candidate ->
-        MediaCandidateRow(candidate, onDownload)
+        MediaCandidateCard(candidate, onDownload)
+        Spacer(modifier = Modifier.size(10.dp))
     }
     if (candidates.size > MAX_CANDIDATES_PER_GROUP) {
         Text(
@@ -115,68 +148,170 @@ private fun MediaGroup(
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MediaCandidateCard(
+    candidate: MediaCandidate,
+    onDownload: (MediaCandidate) -> Unit,
+) {
+    val eligible = DownloadEligibility.isEligible(candidate)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                MediaRoIconTile(
+                    iconRes = mediaTypeIcon(candidate.mediaType),
+                    containerColor = typeContainer(candidate.mediaType),
+                    contentColor = typeContent(candidate.mediaType),
+                    size = 42.dp,
+                    iconSize = 20.dp,
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = candidate.title
+                                ?: defaultTitle(candidate),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        candidateTagRes(candidate)?.let { tagRes ->
+                            Spacer(modifier = Modifier.width(8.dp))
+                            MediaRoStatusTag(
+                                text = stringResource(tagRes),
+                                tone = if (candidate.availabilityStatus ==
+                                    MediaAvailabilityStatus.DRM_PROTECTED
+                                ) {
+                                    MediaRoStatusTone.ERROR
+                                } else {
+                                    MediaRoStatusTone.WARNING
+                                },
+                            )
+                        }
+                    }
+                    candidate.url.toHttpUrlOrNull()?.host?.let { host ->
+                        Spacer(modifier = Modifier.size(2.dp))
+                        Text(
+                            text = host,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            val details = candidateDetails(candidate)
+            if (details.isNotEmpty()) {
+                Spacer(modifier = Modifier.size(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    details.forEach { detail ->
+                        MediaRoDetailChip(detail)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.size(10.dp))
+            if (eligible) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Button(
+                        onClick = { onDownload(candidate) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("media-download-${candidate.id}"),
+                        shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.media_section_download),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = stringResource(R.string.media_section_not_downloadable),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaRoDetailChip(text: String) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun MediaCandidateRow(
-    candidate: MediaCandidate,
-    onDownload: (MediaCandidate) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = candidate.title
-                    ?: stringResource(mediaTypeLabelRes(candidate.mediaType)),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            candidateTagRes(candidate)?.let { tagRes ->
-                Spacer(modifier = Modifier.width(8.dp))
-                MediaRoStatusTag(text = stringResource(tagRes))
-            }
-        }
-        if (DownloadEligibility.isEligible(candidate)) {
-            TextButton(
-                onClick = { onDownload(candidate) },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("media-download-${candidate.id}"),
-            ) {
-                Text(stringResource(R.string.media_section_download))
-            }
-        }
-        val host = candidate.url.toHttpUrlOrNull()?.host
-        val details = candidateDetails(candidate)
-        if (host != null || details.isNotEmpty()) {
-            Spacer(modifier = Modifier.size(2.dp))
-            Text(
-                text = listOfNotNull(host, details.takeIf { it.isNotEmpty() }).joinToString(" | "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+private fun typeAccent(mediaType: MediaType) = when (mediaType) {
+    MediaType.AUDIO -> LocalMediaRoExtendedColors.current.info
+    MediaType.IMAGE -> LocalMediaRoExtendedColors.current.accentCyan
+    else -> MaterialTheme.colorScheme.primary
 }
 
 @Composable
-private fun candidateDetails(candidate: MediaCandidate): String {
+private fun typeContainer(mediaType: MediaType) = when (mediaType) {
+    MediaType.AUDIO -> LocalMediaRoExtendedColors.current.infoContainer
+    MediaType.IMAGE -> LocalMediaRoExtendedColors.current.accentCyanContainer
+    else -> MaterialTheme.colorScheme.primaryContainer
+}
+
+@Composable
+private fun typeContent(mediaType: MediaType) = when (mediaType) {
+    MediaType.AUDIO -> LocalMediaRoExtendedColors.current.onInfoContainer
+    MediaType.IMAGE -> LocalMediaRoExtendedColors.current.onAccentCyanContainer
+    else -> MaterialTheme.colorScheme.onPrimaryContainer
+}
+
+@Composable
+private fun defaultTitle(candidate: MediaCandidate): String {
+    val type = stringResource(mediaTypeLabelRes(candidate.mediaType))
+    val quality = candidate.qualityLabel
+    return if (quality.isNullOrBlank()) type else "$type · $quality"
+}
+
+@Composable
+private fun candidateDetails(candidate: MediaCandidate): List<String> {
     val parts = mutableListOf<String>()
     parts += formatLabel(candidate.format)
-    candidate.qualityLabel?.let(parts::add)
+    candidate.qualityLabel?.takeIf { it.isNotBlank() }?.let(parts::add)
     if (candidate.width != null && candidate.height != null) {
-        parts += "${candidate.width}x${candidate.height}"
+        parts += "${candidate.width}×${candidate.height}"
     }
     candidate.durationSeconds?.let { seconds ->
         parts += formatDuration(seconds)
@@ -184,7 +319,7 @@ private fun candidateDetails(candidate: MediaCandidate): String {
     candidate.bitrateKbps?.let { parts += "$it kbps" }
     candidate.fileSizeBytes?.let { bytes -> parts += formatFileSize(bytes) }
     parts += stringResource(sourceLabelRes(candidate.source))
-    return parts.joinToString(" | ")
+    return parts
 }
 
 @Composable
@@ -211,6 +346,14 @@ private fun formatFileSize(bytes: Long): String = when {
     bytes >= 1_048_576 -> String.format(Locale.ROOT, "%.1f MB", bytes / 1_048_576.0)
     bytes >= 1_024 -> String.format(Locale.ROOT, "%.0f KB", bytes / 1_024.0)
     else -> "$bytes B"
+}
+
+@DrawableRes
+private fun mediaTypeIcon(mediaType: MediaType): Int = when (mediaType) {
+    MediaType.VIDEO -> R.drawable.ic_video
+    MediaType.AUDIO -> R.drawable.ic_audio
+    MediaType.IMAGE -> R.drawable.ic_image
+    else -> R.drawable.ic_download
 }
 
 @StringRes

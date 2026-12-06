@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="id">
+<head><title>Multiple embedded JSON scripts</title></head>
+<body>
+<script type="application/json">{"data":{"value":"one"}}</script>
+<script type="application/json">{"data":{"value":"two"}}</script>
+<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">
+{
+  "__DEFAULT_SCOPE__": {
+    "webapp.video-detail": {
+      "itemInfo": {
+        "itemStruct": {
+          "desc": "Synthetic multiple-scripts fixture",
+          "video": {
+            "duration": 8,
+            "width": 720,
+            "height": 1280,
+            "playAddr": "https://cdn.example.com/multi-play.mp4",
+            "downloadAddr": "https://cdn.example.com/multi-download.mp4"
+          }
+        }
+      }
+    }
+  }
+}
+</script>
+<script type="application/json">{"data":{"value":"three"}}</script>
+</body>
+</html>

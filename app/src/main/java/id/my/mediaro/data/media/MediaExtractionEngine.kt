@@ -5,6 +5,7 @@ import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.MediaExtractionError
 import id.my.mediaro.domain.model.MediaExtractionResult
 import id.my.mediaro.domain.model.MediaExtractionStatus
+import id.my.mediaro.domain.model.MediaUrlSecurityStatus
 import id.my.mediaro.domain.model.UrlPlatform
 import okhttp3.HttpUrl
 import org.jsoup.nodes.Document
@@ -88,15 +89,16 @@ class MediaExtractionEngine(
         }
 
         val deduplicated = deduplicator.deduplicate(candidates)
-        val hasDrmProtectedCandidate = deduplicated.candidates.any {
+        val linkedCandidates = linkFallbackUrls(deduplicated.candidates)
+        val hasDrmProtectedCandidate = linkedCandidates.any {
             it.availabilityStatus == MediaAvailabilityStatus.DRM_PROTECTED
         }
         val status = when {
-            deduplicated.candidates.isEmpty() && unsafeCount > 0 -> MediaExtractionStatus.UNSAFE_MEDIA_URL
-            deduplicated.candidates.isEmpty() && invalidCount > 0 -> MediaExtractionStatus.INVALID_MEDIA_URL
-            deduplicated.candidates.isEmpty() -> MediaExtractionStatus.UNSUPPORTED_MEDIA
+            linkedCandidates.isEmpty() && unsafeCount > 0 -> MediaExtractionStatus.UNSAFE_MEDIA_URL
+            linkedCandidates.isEmpty() && invalidCount > 0 -> MediaExtractionStatus.INVALID_MEDIA_URL
+            linkedCandidates.isEmpty() -> MediaExtractionStatus.UNSUPPORTED_MEDIA
             hasDrmProtectedCandidate -> MediaExtractionStatus.DRM_PROTECTED
-            deduplicated.candidates.all {
+            linkedCandidates.all {
                 it.isPreview || it.isManifest ||
                     it.availabilityStatus == MediaAvailabilityStatus.MANIFEST_REFERENCE
             } -> MediaExtractionStatus.PARTIAL_SUCCESS
@@ -108,13 +110,44 @@ class MediaExtractionEngine(
             status = status,
             sourceUrl = sourceUrl,
             platform = platform,
-            candidates = deduplicated.candidates,
+            candidates = linkedCandidates,
             duplicateCount = deduplicated.duplicateCount,
             unsupportedCount = invalidCount + unsafeCount + unsupportedCount,
         )
     }
 
+    private fun linkFallbackUrls(candidates: List<MediaCandidate>): List<MediaCandidate> {
+        if (candidates.size < 2) return candidates
+        return candidates.map { candidate ->
+            val fallbacks = candidates.asSequence()
+                .filter { other -> other.url != candidate.url }
+                .filter { other -> sameMediaItem(candidate, other) }
+                .filter { other -> !other.isManifest && !other.isPreview }
+                .filter {
+                    it.availabilityStatus == MediaAvailabilityStatus.AVAILABLE_REFERENCE
+                }
+                .filter { it.securityStatus != MediaUrlSecurityStatus.REJECTED_UNSAFE_URL }
+                .map { it.url }
+                .distinct()
+                .take(MAX_FALLBACK_URLS)
+                .toList()
+            if (fallbacks.isEmpty()) candidate else candidate.copy(fallbackUrls = fallbacks)
+        }
+    }
+
+    private fun sameMediaItem(left: MediaCandidate, right: MediaCandidate): Boolean {
+        if (left.mediaType != right.mediaType) return false
+        if (left.format != right.format) return false
+        if (left.platform != right.platform) return false
+        val leftTitle = left.title?.trim().orEmpty()
+        if (leftTitle.isEmpty() || !leftTitle.equals(right.title?.trim().orEmpty(), ignoreCase = true)) {
+            return false
+        }
+        return left.durationSeconds == right.durationSeconds
+    }
+
     private companion object {
         const val MAX_CANDIDATES = 50
+        const val MAX_FALLBACK_URLS = 4
     }
 }

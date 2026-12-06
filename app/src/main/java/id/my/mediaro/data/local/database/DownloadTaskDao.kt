@@ -91,6 +91,22 @@ interface DownloadTaskDao {
 
     @Query(
         "UPDATE download_tasks SET " +
+            "encryptedFallbackUrls = :encryptedFallbackUrls, " +
+            "fallbackUrlsIv = :fallbackUrlsIv, " +
+            "fallbackEncryptionVersion = :fallbackEncryptionVersion, " +
+            "updatedAtEpochMillis = :updatedAtEpochMillis " +
+            "WHERE id = :id",
+    )
+    suspend fun updateFallbackUrls(
+        id: String,
+        encryptedFallbackUrls: String,
+        fallbackUrlsIv: String,
+        fallbackEncryptionVersion: Int,
+        updatedAtEpochMillis: Long,
+    ): Int
+
+    @Query(
+        "UPDATE download_tasks SET " +
             "destinationUri = :destinationUri, " +
             "displayName = :displayName, " +
             "partialPath = NULL, " +
@@ -105,6 +121,9 @@ interface DownloadTaskDao {
             "encryptedSourceUrl = '', " +
             "urlIv = '', " +
             "encryptionVersion = 0, " +
+            "encryptedFallbackUrls = '', " +
+            "fallbackUrlsIv = '', " +
+            "fallbackEncryptionVersion = 0, " +
             "updatedAtEpochMillis = :completedAtEpochMillis, " +
             "completedAtEpochMillis = :completedAtEpochMillis " +
             "WHERE id = :id AND status = :fromStatus",
@@ -127,6 +146,9 @@ interface DownloadTaskDao {
             "encryptedSourceUrl = '', " +
             "urlIv = '', " +
             "encryptionVersion = 0, " +
+            "encryptedFallbackUrls = '', " +
+            "fallbackUrlsIv = '', " +
+            "fallbackEncryptionVersion = 0, " +
             "updatedAtEpochMillis = :updatedAtEpochMillis " +
             "WHERE id = :id",
     )

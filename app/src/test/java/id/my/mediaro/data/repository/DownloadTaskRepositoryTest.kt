@@ -61,12 +61,76 @@ class DownloadTaskRepositoryTest {
     }
 
     @Test
+    fun createEncryptsFallbackUrlsAndRestoresThem() = runTest {
+        val fallbackUrl = "https://cdn.example.com/video-alt.mp4?token=alt"
+        val request = request().copy(fallbackUrls = listOf(fallbackUrl))
+
+        val task = repository.create(request)
+        val stored = database.downloadTaskDao().getById(task.id)
+
+        assertNotNull(stored)
+        assertTrue(stored!!.encryptedFallbackUrls.isNotBlank())
+        assertFalse(stored.encryptedFallbackUrls.contains("token"))
+        assertFalse(stored.encryptedFallbackUrls.contains("video-alt"))
+        assertEquals(1, stored.fallbackEncryptionVersion)
+        assertEquals(listOf(fallbackUrl), task.fallbackUrls)
+    }
+
+    @Test
     fun duplicateCreateReturnsExistingTask() = runTest {
         val first = repository.create(request())
         val second = repository.create(request())
 
         assertEquals(first.id, second.id)
         assertEquals(1, repository.observeAll().first().size)
+    }
+
+    @Test
+    fun duplicateCreateMergesNewFallbackUrlsIntoExistingTask() = runTest {
+        val firstFallback = "https://cdn.example.com/video-alt-1.mp4?token=one"
+        val secondFallback = "https://cdn.example.com/video-alt-2.mp4?token=two"
+        val first = repository.create(request().copy(fallbackUrls = listOf(firstFallback)))
+
+        val duplicate = repository.createIfAbsent(
+            request().copy(fallbackUrls = listOf(secondFallback, firstFallback)),
+        )
+
+        assertEquals(first.id, duplicate.task.id)
+        assertFalse(duplicate.created)
+        assertEquals(listOf(firstFallback, secondFallback), duplicate.task.fallbackUrls)
+        assertEquals(
+            listOf(firstFallback, secondFallback),
+            repository.getById(first.id)?.fallbackUrls,
+        )
+    }
+
+    @Test
+    fun duplicateWithoutFallbacksKeepsExistingFallbacks() = runTest {
+        val fallback = "https://cdn.example.com/video-alt-1.mp4?token=one"
+        val first = repository.create(request().copy(fallbackUrls = listOf(fallback)))
+
+        val duplicate = repository.createIfAbsent(request())
+
+        assertEquals(first.id, duplicate.task.id)
+        assertEquals(listOf(fallback), duplicate.task.fallbackUrls)
+        assertEquals(listOf(fallback), repository.getById(first.id)?.fallbackUrls)
+    }
+
+    @Test
+    fun duplicateMergeExcludesSourceUrlAndRespectsLimit() = runTest {
+        val existing = "https://cdn.example.com/existing.mp4"
+        val first = repository.create(request().copy(fallbackUrls = listOf(existing)))
+
+        val extra = (1..6).map { "https://cdn.example.com/extra-$it.mp4" }
+        val duplicate = repository.createIfAbsent(
+            request(
+                url = "https://cdn.example.com/video.mp4?token=abc",
+            ).copy(fallbackUrls = listOf(request().sourceUrl) + extra),
+        )
+
+        assertEquals(first.id, duplicate.task.id)
+        assertEquals(listOf(existing) + extra.take(3), duplicate.task.fallbackUrls)
+        assertFalse(duplicate.task.fallbackUrls.contains(request().sourceUrl))
     }
 
     @Test
@@ -113,7 +177,9 @@ class DownloadTaskRepositoryTest {
 
     @Test
     fun completeClearsSourceUrlAndStoresDestination() = runTest {
-        val task = repository.create(request())
+        val task = repository.create(
+            request().copy(fallbackUrls = listOf("https://cdn.example.com/alt.mp4")),
+        )
         assertTrue(
             repository.updateStatus(
                 id = task.id,
@@ -140,6 +206,7 @@ class DownloadTaskRepositoryTest {
         assertNotNull(stored)
         assertEquals(DownloadStatus.COMPLETED, stored!!.status)
         assertEquals("", stored.sourceUrl)
+        assertTrue(stored.fallbackUrls.isEmpty())
         assertEquals("content://media/external/downloads/1", stored.destinationUri)
         assertEquals(4_096L, stored.downloadedBytes)
         assertEquals(99L, stored.completedAtEpochMillis)
@@ -164,17 +231,23 @@ class DownloadTaskRepositoryTest {
 
     @Test
     fun clearSourceUrlRemovesEncryptedPayload() = runTest {
-        val task = repository.create(request())
+        val task = repository.create(
+            request().copy(fallbackUrls = listOf("https://cdn.example.com/alt.mp4")),
+        )
 
         assertTrue(repository.clearSourceUrl(task.id, updatedAtEpochMillis = 10L))
 
         val stored = repository.getById(task.id)
         assertNotNull(stored)
         assertEquals("", stored!!.sourceUrl)
+        assertTrue(stored.fallbackUrls.isEmpty())
         val entity = database.downloadTaskDao().getById(task.id)
         assertEquals("", entity!!.encryptedSourceUrl)
         assertEquals("", entity.urlIv)
         assertEquals(0, entity.encryptionVersion)
+        assertEquals("", entity.encryptedFallbackUrls)
+        assertEquals("", entity.fallbackUrlsIv)
+        assertEquals(0, entity.fallbackEncryptionVersion)
     }
 
     @Test

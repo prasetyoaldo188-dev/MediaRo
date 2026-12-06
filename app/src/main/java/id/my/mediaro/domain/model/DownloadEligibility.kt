@@ -61,6 +61,16 @@ object DownloadEligibility {
                 mediaType = candidate.mediaType,
                 format = candidate.format,
                 mimeType = candidate.mimeType?.takeIf { it.isNotBlank() },
+                fallbackUrls = candidate.fallbackUrls
+                    .asSequence()
+                    .map(String::trim)
+                    .filter { it.isNotEmpty() && it != candidate.url }
+                    .filter { !it.contains('\n') && !it.contains('\r') }
+                    .distinct()
+                    .take(MAX_FALLBACK_URLS)
+                    .toList(),
+                platform = candidate.platform,
+                pageUrl = candidate.pageUrl,
             )
         }.getOrNull()
     }
@@ -74,4 +84,6 @@ object DownloadEligibility {
         }
         return "MediaRo-$type.${format.storageValue}"
     }
+
+    private const val MAX_FALLBACK_URLS = 4
 }

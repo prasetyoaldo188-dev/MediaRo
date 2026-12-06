@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -15,79 +16,79 @@ import androidx.core.view.WindowCompat
 import id.my.mediaro.domain.model.ThemeMode
 
 private val LightColorScheme = lightColorScheme(
-    primary = MediaRoTeal,
+    primary = MediaRoViolet,
     onPrimary = Color.White,
-    primaryContainer = MediaRoTealContainerLight,
-    onPrimaryContainer = MediaRoTealInk,
-    secondary = MediaRoSlate,
+    primaryContainer = Color(0xFFE9E3FF),
+    onPrimaryContainer = Color(0xFF231A52),
+    secondary = Color(0xFF3A2E7E),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD8E8E7),
-    onSecondaryContainer = Color(0xFF10201F),
-    tertiary = MediaRoBlue,
+    secondaryContainer = Color(0xFFE5DEFF),
+    onSecondaryContainer = MediaRoDeepIndigo,
+    tertiary = Color(0xFFB23A2A),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFDCE6F5),
-    onTertiaryContainer = Color(0xFF0B1D31),
-    error = Color(0xFFBA1A1A),
+    tertiaryContainer = Color(0xFFFFE0D9),
+    onTertiaryContainer = Color(0xFF3D0D06),
+    error = Color(0xFFB3261E),
     onError = Color.White,
     errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-    background = MediaRoSurfaceLight,
-    onBackground = MediaRoInk,
-    surface = MediaRoSurfaceLight,
-    onSurface = MediaRoInk,
-    surfaceVariant = Color(0xFFDDE8E7),
-    onSurfaceVariant = MediaRoInkMuted,
-    outline = Color(0xFF6F7979),
-    outlineVariant = Color(0xFFC3CFCE),
+    onErrorContainer = Color(0xFF410E0B),
+    background = MediaRoWarmWhite,
+    onBackground = Color(0xFF15122A),
+    surface = MediaRoWarmWhite,
+    onSurface = Color(0xFF15122A),
+    surfaceVariant = Color(0xFFE8E2F4),
+    onSurfaceVariant = Color(0xFF4B4560),
+    outline = Color(0xFF776F8C),
+    outlineVariant = Color(0xFFDCD5EA),
     scrim = Color.Black,
-    inverseSurface = Color(0xFF2B3231),
-    inverseOnSurface = Color(0xFFECF2F1),
-    inversePrimary = MediaRoTealBright,
-    surfaceDim = Color(0xFFD6DEDD),
-    surfaceBright = MediaRoSurfaceLight,
+    inverseSurface = Color(0xFF2E2946),
+    inverseOnSurface = Color(0xFFF3EFFB),
+    inversePrimary = Color(0xFFC8BEFF),
+    surfaceDim = Color(0xFFDED9EC),
+    surfaceBright = Color.White,
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color.White,
-    surfaceContainer = Color(0xFFF0F5F4),
-    surfaceContainerHigh = Color(0xFFEAF0EF),
-    surfaceContainerHighest = Color(0xFFE4EBEA),
+    surfaceContainer = Color(0xFFF4F1FC),
+    surfaceContainerHigh = Color(0xFFEDE8FA),
+    surfaceContainerHighest = Color(0xFFE5DFF3),
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = MediaRoTealBright,
-    onPrimary = Color(0xFF003738),
-    primaryContainer = MediaRoTealContainerDark,
-    onPrimaryContainer = MediaRoTealContainerLight,
-    secondary = Color(0xFFB0CCCB),
-    onSecondary = Color(0xFF1B3534),
-    secondaryContainer = Color(0xFF324B4B),
-    onSecondaryContainer = Color(0xFFCCE8E7),
-    tertiary = Color(0xFFB3C8E8),
-    onTertiary = Color(0xFF1C314B),
-    tertiaryContainer = Color(0xFF334863),
-    onTertiaryContainer = Color(0xFFD3E4FF),
+    primary = Color(0xFFC9BEFF),
+    onPrimary = Color(0xFF2E1F73),
+    primaryContainer = Color(0xFF4B35C0),
+    onPrimaryContainer = Color(0xFFE9E3FF),
+    secondary = Color(0xFFCFC6FF),
+    onSecondary = Color(0xFF2A2158),
+    secondaryContainer = Color(0xFF3B2F7E),
+    onSecondaryContainer = Color(0xFFE6E0FF),
+    tertiary = Color(0xFFFFB4A3),
+    onTertiary = Color(0xFF5B1507),
+    tertiaryContainer = Color(0xFF7E2918),
+    onTertiaryContainer = Color(0xFFFFDAD2),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
-    background = MediaRoSurfaceDark,
-    onBackground = MediaRoTextDark,
-    surface = MediaRoSurfaceDark,
-    onSurface = MediaRoTextDark,
-    surfaceVariant = Color(0xFF3F4949),
-    onSurfaceVariant = MediaRoTextMutedDark,
-    outline = Color(0xFF889392),
-    outlineVariant = Color(0xFF3F4949),
+    background = MediaRoMidnight,
+    onBackground = Color(0xFFECE7FA),
+    surface = MediaRoMidnight,
+    onSurface = Color(0xFFECE7FA),
+    surfaceVariant = Color(0xFF2A2444),
+    onSurfaceVariant = Color(0xFFC9C3DD),
+    outline = Color(0xFF958EAF),
+    outlineVariant = Color(0xFF3C3658),
     scrim = Color.Black,
-    inverseSurface = MediaRoTextDark,
-    inverseOnSurface = Color(0xFF2B3231),
-    inversePrimary = MediaRoTeal,
-    surfaceDim = MediaRoSurfaceDark,
-    surfaceBright = Color(0xFF343D3C),
-    surfaceContainerLowest = Color(0xFF090F0F),
-    surfaceContainerLow = Color(0xFF141C1B),
-    surfaceContainer = Color(0xFF182221),
-    surfaceContainerHigh = Color(0xFF222C2B),
-    surfaceContainerHighest = Color(0xFF2D3736),
+    inverseSurface = Color(0xFFECE7FA),
+    inverseOnSurface = Color(0xFF2E2946),
+    inversePrimary = MediaRoViolet,
+    surfaceDim = MediaRoMidnight,
+    surfaceBright = Color(0xFF39344F),
+    surfaceContainerLowest = Color(0xFF0B0C1D),
+    surfaceContainerLow = Color(0xFF171630),
+    surfaceContainer = Color(0xFF1C1A38),
+    surfaceContainerHigh = Color(0xFF252143),
+    surfaceContainerHighest = Color(0xFF2E2A4E),
 )
 
 @Composable
@@ -114,12 +115,20 @@ fun MediaRoTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-        typography = MediaRoTypography,
-        shapes = MediaRoShapes,
-        content = content,
-    )
+    CompositionLocalProvider(
+        LocalMediaRoExtendedColors provides if (darkTheme) {
+            DarkExtendedColors
+        } else {
+            LightExtendedColors
+        },
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            typography = MediaRoTypography,
+            shapes = MediaRoShapes,
+            content = content,
+        )
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

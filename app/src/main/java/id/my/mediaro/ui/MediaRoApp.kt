@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,7 +44,6 @@ import id.my.mediaro.domain.repository.ScraperRepository
 import id.my.mediaro.domain.repository.SettingsRepository
 import id.my.mediaro.domain.repository.UrlDetectionRepository
 import id.my.mediaro.ui.components.MediaRoBottomBar
-import id.my.mediaro.ui.components.MediaRoTopBar
 import id.my.mediaro.ui.navigation.MediaRoDestination
 import id.my.mediaro.ui.screens.downloads.DownloadsScreen
 import id.my.mediaro.ui.screens.files.FilesScreen
@@ -82,6 +82,12 @@ fun MediaRoApp(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val openChooserLabel = stringResource(R.string.files_open_chooser)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val downloadStartedMessage = stringResource(R.string.download_started)
+    val downloadStartFailedMessage = stringResource(R.string.download_start_failed)
+    val downloadNotEligibleMessage = stringResource(R.string.download_not_eligible)
+    val notificationDeniedMessage = stringResource(R.string.download_notification_denied)
+    val openFailedMessage = stringResource(R.string.files_open_failed)
     var pendingDownload by remember { mutableStateOf<MediaCandidate?>(null) }
 
     fun openContent(uriValue: String?, mimeType: String?) {
@@ -94,26 +100,26 @@ fun MediaRoApp(
         try {
             context.startActivity(Intent.createChooser(intent, openChooserLabel))
         } catch (error: ActivityNotFoundException) {
-            Toast.makeText(context, R.string.files_open_failed, Toast.LENGTH_SHORT).show()
+            scope.launch { snackbarHostState.showSnackbar(openFailedMessage) }
         } catch (error: SecurityException) {
-            Toast.makeText(context, R.string.files_open_failed, Toast.LENGTH_SHORT).show()
+            scope.launch { snackbarHostState.showSnackbar(openFailedMessage) }
         }
     }
 
     fun startDownload(candidate: MediaCandidate) {
         val request = DownloadEligibility.requestFor(candidate)
         if (request == null) {
-            Toast.makeText(context, R.string.download_not_eligible, Toast.LENGTH_SHORT).show()
+            scope.launch { snackbarHostState.showSnackbar(downloadNotEligibleMessage) }
             return
         }
         scope.launch {
             runCatching { downloadCoordinator.start(request) }
                 .onSuccess {
-                    Toast.makeText(context, R.string.download_started, Toast.LENGTH_SHORT).show()
                     destinationName = MediaRoDestination.DOWNLOADS.name
+                    snackbarHostState.showSnackbar(downloadStartedMessage)
                 }
                 .onFailure {
-                    Toast.makeText(context, R.string.download_start_failed, Toast.LENGTH_LONG).show()
+                    snackbarHostState.showSnackbar(downloadStartFailedMessage)
                 }
         }
     }
@@ -124,11 +130,7 @@ fun MediaRoApp(
         val candidate = pendingDownload
         pendingDownload = null
         if (!granted) {
-            Toast.makeText(
-                context,
-                R.string.download_notification_denied,
-                Toast.LENGTH_LONG,
-            ).show()
+            scope.launch { snackbarHostState.showSnackbar(notificationDeniedMessage) }
         }
         candidate?.let(::startDownload)
     }
@@ -172,13 +174,13 @@ fun MediaRoApp(
         }
 
         Scaffold(
-            topBar = { MediaRoTopBar() },
             bottomBar = {
                 MediaRoBottomBar(
                     selected = destination,
                     onSelect = { destinationName = it.name },
                 )
             },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             containerColor = MaterialTheme.colorScheme.background,
         ) { innerPadding ->
             Box(

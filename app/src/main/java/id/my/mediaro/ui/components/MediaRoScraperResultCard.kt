@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,15 +21,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.my.mediaro.R
 import id.my.mediaro.domain.model.MediaCandidate
-import id.my.mediaro.domain.model.ScraperMetadata
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
 import id.my.mediaro.ui.screens.home.ScraperUiState
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 
 @Composable
 fun MediaRoScraperResultCard(
@@ -47,7 +43,7 @@ fun MediaRoScraperResultCard(
     }
 
     state.result?.let { result ->
-        ScraperResultCard(
+        ScraperResultContent(
             result = result,
             onRetry = onRetry,
             modifier = modifier,
@@ -63,8 +59,12 @@ private fun ScraperLoadingCard(
 ) {
     val loadingTitle = stringResource(R.string.scraper_loading_title)
     MediaRoCard(modifier = modifier.testTag("scraper-loading")) {
-        Row(verticalAlignment = Alignment.Top) {
-            MediaRoIconTile(iconRes = R.drawable.ic_link)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MediaRoIconTile(
+                iconRes = R.drawable.ic_search,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -73,7 +73,7 @@ private fun ScraperLoadingCard(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(modifier = Modifier.size(4.dp))
+                Spacer(modifier = Modifier.size(3.dp))
                 Text(
                     text = stringResource(R.string.scraper_loading_body),
                     style = MaterialTheme.typography.bodySmall,
@@ -81,13 +81,15 @@ private fun ScraperLoadingCard(
                 )
             }
         }
-        Spacer(modifier = Modifier.size(14.dp))
+        Spacer(modifier = Modifier.size(16.dp))
         LinearProgressIndicator(
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { contentDescription = loadingTitle },
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.primaryContainer,
         )
-        Spacer(modifier = Modifier.size(8.dp))
+        Spacer(modifier = Modifier.size(6.dp))
         TextButton(
             onClick = onCancel,
             modifier = Modifier
@@ -100,18 +102,30 @@ private fun ScraperLoadingCard(
 }
 
 @Composable
-private fun ScraperResultCard(
+private fun ScraperResultContent(
     result: ScraperResult,
     onRetry: () -> Unit,
     modifier: Modifier,
     onDownloadCandidate: (MediaCandidate) -> Unit,
 ) {
-    val copy = scraperStatusCopy(result.status)
-    val metadata = result.metadata
+    val media = result.mediaExtraction
+    if (media != null && media.candidates.isNotEmpty()) {
+        MediaRoMediaCandidatesSection(
+            result = media,
+            modifier = modifier.testTag("scraper-result"),
+            onDownload = onDownloadCandidate,
+        )
+        return
+    }
 
+    val copy = scraperStatusCopy(result.status)
     MediaRoCard(modifier = modifier.testTag("scraper-result")) {
         Row(verticalAlignment = Alignment.Top) {
-            MediaRoIconTile(iconRes = copy.iconRes)
+            MediaRoIconTile(
+                iconRes = copy.iconRes,
+                containerColor = copy.tone.containerColor(),
+                contentColor = copy.tone.contentColor(),
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -123,7 +137,10 @@ private fun ScraperResultCard(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    MediaRoStatusTag(text = stringResource(scraperTagRes(result.status)))
+                    MediaRoStatusTag(
+                        text = stringResource(scraperTagRes(result.status)),
+                        tone = copy.tone,
+                    )
                 }
                 Spacer(modifier = Modifier.size(4.dp))
                 Text(
@@ -134,64 +151,8 @@ private fun ScraperResultCard(
             }
         }
 
-        if (result.status == ScraperStatus.SUCCESS || result.status == ScraperStatus.PARTIAL_SUCCESS) {
-            Spacer(modifier = Modifier.size(14.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.size(12.dp))
-            ScraperDetail(
-                label = stringResource(R.string.scraper_result_platform),
-                value = stringResource(urlPlatformLabelRes(result.platform)),
-            )
-            ScraperDetail(
-                label = stringResource(R.string.scraper_result_kind),
-                value = stringResource(urlContentKindLabelRes(result.contentKind)),
-            )
-            result.resolvedUrl?.toHttpUrlOrNull()?.host?.let { host ->
-                ScraperDetail(
-                    label = stringResource(R.string.scraper_result_domain),
-                    value = host,
-                )
-            }
-            if (result.isShortLink) {
-                ScraperDetail(
-                    label = stringResource(R.string.scraper_result_short_link),
-                    value = stringResource(R.string.scraper_result_short_link_value),
-                )
-            }
-            if (!metadata.hasAnyMetadata) {
-                Spacer(modifier = Modifier.size(4.dp))
-                Text(
-                    text = stringResource(R.string.scraper_result_empty_metadata),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            MetadataRows(metadata = metadata)
-            result.mediaExtraction?.let { media ->
-                Spacer(modifier = Modifier.size(10.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(modifier = Modifier.size(10.dp))
-                MediaRoMediaCandidatesSection(
-                    result = media,
-                    onDownload = onDownloadCandidate,
-                )
-            }
-            Spacer(modifier = Modifier.size(10.dp))
-            Text(
-                text = stringResource(
-                    if ((result.mediaExtraction?.candidateCount ?: 0) > 0) {
-                        R.string.scraper_result_media_available
-                    } else {
-                        R.string.scraper_result_metadata_only
-                    },
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
         if (result.canRetry) {
-            Spacer(modifier = Modifier.size(10.dp))
+            Spacer(modifier = Modifier.size(12.dp))
             TextButton(
                 onClick = onRetry,
                 modifier = Modifier
@@ -205,80 +166,30 @@ private fun ScraperResultCard(
 }
 
 @Composable
-private fun MetadataRows(metadata: ScraperMetadata) {
-    metadata.title?.let { value ->
-        ScraperDetail(
-            label = stringResource(R.string.scraper_result_title),
-            value = value,
-            maxLines = 4,
-        )
-    }
-    metadata.description?.let { value ->
-        ScraperDetail(
-            label = stringResource(R.string.scraper_result_description),
-            value = value,
-            maxLines = 6,
-        )
-    }
-    metadata.siteName?.let { value ->
-        ScraperDetail(
-            label = stringResource(R.string.scraper_result_site),
-            value = value,
-        )
-    }
-    metadata.author?.let { value ->
-        ScraperDetail(
-            label = stringResource(R.string.scraper_result_author),
-            value = value,
-        )
-    }
-    metadata.canonicalUrl?.toHttpUrlOrNull()?.host?.let { host ->
-        ScraperDetail(
-            label = stringResource(R.string.scraper_result_canonical),
-            value = host,
-        )
-    }
-    metadata.previewImageUrl?.toHttpUrlOrNull()?.host?.let { host ->
-        ScraperDetail(
-            label = stringResource(R.string.scraper_result_preview),
-            value = host,
-        )
-    }
+private fun MediaRoStatusTone.containerColor() = when (this) {
+    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
+    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.successContainer
+    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.warningContainer
+    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.errorContainer
+    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.infoContainer
+    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
 }
 
 @Composable
-private fun ScraperDetail(
-    label: String,
-    value: String,
-    maxLines: Int = 2,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 6.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.width(96.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+private fun MediaRoStatusTone.contentColor() = when (this) {
+    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
+    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.onSuccessContainer
+    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.onWarningContainer
+    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.onErrorContainer
+    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.onInfoContainer
+    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 private data class ScraperCopy(
     @StringRes val titleRes: Int,
     @StringRes val bodyRes: Int,
     @DrawableRes val iconRes: Int,
+    val tone: MediaRoStatusTone,
 )
 
 private fun scraperStatusCopy(status: ScraperStatus): ScraperCopy = when (status) {
@@ -286,108 +197,126 @@ private fun scraperStatusCopy(status: ScraperStatus): ScraperCopy = when (status
         titleRes = R.string.scraper_idle_title,
         bodyRes = R.string.scraper_idle_body,
         iconRes = R.drawable.ic_link,
+        tone = MediaRoStatusTone.NEUTRAL,
     )
 
     ScraperStatus.FETCHING -> ScraperCopy(
         titleRes = R.string.scraper_loading_title,
         bodyRes = R.string.scraper_loading_body,
-        iconRes = R.drawable.ic_link,
+        iconRes = R.drawable.ic_search,
+        tone = MediaRoStatusTone.PRIMARY,
     )
 
     ScraperStatus.SUCCESS -> ScraperCopy(
         titleRes = R.string.scraper_success_title,
         bodyRes = R.string.scraper_success_body,
         iconRes = R.drawable.ic_check,
+        tone = MediaRoStatusTone.SUCCESS,
     )
 
     ScraperStatus.PARTIAL_SUCCESS -> ScraperCopy(
         titleRes = R.string.scraper_partial_title,
         bodyRes = R.string.scraper_partial_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.WARNING,
     )
 
     ScraperStatus.UNSUPPORTED_PLATFORM -> ScraperCopy(
         titleRes = R.string.scraper_unsupported_platform_title,
         bodyRes = R.string.scraper_unsupported_platform_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.WARNING,
     )
 
     ScraperStatus.UNSUPPORTED_DOMAIN -> ScraperCopy(
         titleRes = R.string.scraper_unsupported_domain_title,
         bodyRes = R.string.scraper_unsupported_domain_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.WARNING,
     )
 
     ScraperStatus.UNSUPPORTED_CONTENT_TYPE -> ScraperCopy(
         titleRes = R.string.scraper_content_type_title,
         bodyRes = R.string.scraper_content_type_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.WARNING,
     )
 
     ScraperStatus.INVALID_URL -> ScraperCopy(
         titleRes = R.string.scraper_invalid_url_title,
         bodyRes = R.string.scraper_invalid_url_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.ERROR,
     )
 
     ScraperStatus.UNSAFE_URL -> ScraperCopy(
         titleRes = R.string.scraper_unsafe_url_title,
         bodyRes = R.string.scraper_unsafe_url_body,
         iconRes = R.drawable.ic_shield,
+        tone = MediaRoStatusTone.ERROR,
     )
 
     ScraperStatus.DNS_REJECTED -> ScraperCopy(
         titleRes = R.string.scraper_dns_title,
         bodyRes = R.string.scraper_dns_body,
         iconRes = R.drawable.ic_shield,
+        tone = MediaRoStatusTone.ERROR,
     )
 
     ScraperStatus.REDIRECT_REJECTED -> ScraperCopy(
         titleRes = R.string.scraper_redirect_title,
         bodyRes = R.string.scraper_redirect_body,
         iconRes = R.drawable.ic_shield,
+        tone = MediaRoStatusTone.ERROR,
     )
 
     ScraperStatus.HTTP_ERROR -> ScraperCopy(
         titleRes = R.string.scraper_http_title,
         bodyRes = R.string.scraper_http_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.ERROR,
     )
 
     ScraperStatus.NETWORK_ERROR -> ScraperCopy(
         titleRes = R.string.scraper_network_title,
         bodyRes = R.string.scraper_network_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.ERROR,
     )
 
     ScraperStatus.TIMEOUT -> ScraperCopy(
         titleRes = R.string.scraper_timeout_title,
         bodyRes = R.string.scraper_timeout_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.WARNING,
     )
 
     ScraperStatus.RESPONSE_TOO_LARGE -> ScraperCopy(
         titleRes = R.string.scraper_too_large_title,
         bodyRes = R.string.scraper_too_large_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.WARNING,
     )
 
     ScraperStatus.ACCESS_RESTRICTED -> ScraperCopy(
         titleRes = R.string.scraper_restricted_title,
         bodyRes = R.string.scraper_restricted_body,
         iconRes = R.drawable.ic_shield,
+        tone = MediaRoStatusTone.WARNING,
     )
 
     ScraperStatus.PARSE_ERROR -> ScraperCopy(
         titleRes = R.string.scraper_parse_title,
         bodyRes = R.string.scraper_parse_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.ERROR,
     )
 
     ScraperStatus.CANCELLED -> ScraperCopy(
         titleRes = R.string.scraper_cancelled_title,
         bodyRes = R.string.scraper_cancelled_body,
         iconRes = R.drawable.ic_info,
+        tone = MediaRoStatusTone.NEUTRAL,
     )
 }
 

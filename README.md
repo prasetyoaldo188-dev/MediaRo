@@ -19,6 +19,8 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 8 - Download manager: implemented. Media yang eligible dapat diunduh dengan validasi ulang URL/DNS/pengalihan, progres nyata, jeda/lanjutkan/coba lagi/batalkan, notifikasi, penyimpanan MediaStore/SAF, dan riwayat lokal. URL sumber aktif dienkripsi dengan Android Keystore.
 - Pasca-Phase 8 - Repository hardening: implemented pada branch `maintenance/full-repository-hardening`. Kapasitas penyimpanan tidak lagi diabaikan saat pemeriksaan gagal, pemeriksaan kapasitas untuk panjang tidak diketahui dan perhitungan byte yang aman dari overflow ditambahkan, finalisasi MediaStore memverifikasi ukuran sebelum publikasi, penyimpanan riwayat menjadi bagian dari jalur sukses, status ekstraksi platform tidak lagi menelan error, dan Facebook/Pinterest secara eksplisit memakai jalur generik. Detail: [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md).
 - Phase 9 - MediaRo rebranding dan arsitektur: implemented pada branch `feature/phase-9-mediaro`. Identitas aplikasi menjadi MediaRo dengan applicationId/namespace `id.my.mediaro`, seluruh paket, kelas, resource, path unduhan, kanal notifikasi, kunci Keystore, schema Room, CI, dan dokumentasi diselaraskan. Ekstraksi dan unduhan tetap modular dan local-first. Keputusan arsitektur dicatat pada ADR. Detail: [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md).
+- Phase 10 - CDN request spoofing dan fallback URL: implemented secara kode pada branch `feature/ssstik-provider-integration`; build, unit test, lint, dan Room schema terverifikasi di GitHub Actions; live test dan device test belum dijalankan. Unduhan ke CDN TikTok/Instagram memakai header browser selayaknya permintaan media publik. Jika URL utama ditolak 401/403, engine mencoba URL alternatif dari kandidat yang sama sebelum menyerah. Fallback disimpan terenkripsi di Room v5; aksi pengguna tersedia saat semua URL ditolak.
+- Phase 11 - Provider ssstik.io untuk TikTok: implemented secara kode pada branch `feature/ssstik-provider-integration`; build, unit test, lint, dan APK debug terverifikasi di GitHub Actions; live HTTP provider terverifikasi; device test belum dijalankan. Untuk kandidat TikTok, `DownloadCoordinator` meminta tautan unduhan tanpa watermark ke ssstik.io memakai token sesi dan cookie in-memory, lalu menyimpan URL asli sebagai fallback. Pengaturan memuat disclaimer layanan pihak ketiga. Detail: [docs/adr/0004-ssstik-provider-adopted.md](docs/adr/0004-ssstik-provider-adopted.md).
 
 Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, tombol metadata aktif setelah tautan valid, dan tombol Unduh hanya tampil untuk kandidat yang eligible. Kandidat media tetap ditandai sebagai referensi yang belum diverifikasi jaringan sampai proses unduhan memvalidasi ulang tautan, DNS, pengalihan, tipe konten, dan tanda tangan file.
 
@@ -51,12 +53,14 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 - Deduplikasi: URL ternormalisasi + format + jenis media menghasilkan key unik; permintaan identik memakai task yang ada, dan key dilepas setelah selesai atau dibatalkan.
 - Retry: maksimal tiga kali untuk error sementara, status `RETRY_WAIT`, backoff eksponensial 1/2/4 detik dengan batas 30 detik, serta `Retry-After` maksimal 60 detik. Error akses 401/403/tautan hilang dan ketidakcocokan tanda tangan tidak diulang otomatis.
 - Penyimpanan: Android 10+ memakai `MediaStore.Downloads` di `Download/MediaRo/` dengan `IS_PENDING`; Android 8-9 memakai `getExternalFilesDir(DIRECTORY_DOWNLOADS)/MediaRo` dan FileProvider. File sementara memakai `.part`. Kapasitas dicek dengan margin 64 MB untuk panjang yang diketahui maupun tidak diketahui, diperiksa ulang secara berkala berdasarkan byte aktual, dan error `ENOSPC` dipetakan ke `INSUFFICIENT_STORAGE`. Jika pemeriksaan kapasitas gagal, unduhan dihentikan dan tidak ditulis. Ukuran file MediaStore diverifikasi sebelum `IS_PENDING` dilepas; item yang ukurannya tidak cocok atau tidak dapat diverifikasi dihapus. `IS_PENDING` menjadi penanda commit MediaStore, sedangkan pada Android 8-9 file tujuan akhir dicadangkan saat prepare dan file `.part` baru dihapus setelah penyalinan serta verifikasi ukuran berhasil. Bila finalisasi berhasil tetapi status/riwayat gagal disimpan atau proses mati, eksekusi berikutnya memverifikasi file akhir (ukuran + signature) lalu menyelesaikan unduhan tanpa mengunduh ulang; artefak akhir yang rusak dihapus dan diunduh ulang. Pause mempertahankan artefak yang dapat dilanjutkan, sedangkan cancel menghapus file, riwayat, tujuan, dan URL sumber. Niat pembersihan disimpan lebih dulu di outbox Room `download_cleanup`; penghapusan file, riwayat, dan task diverifikasi sebelum referensi dikosongkan, lalu outbox diproses ulang saat aplikasi dibuka. Tidak ada batas ukuran unduhan arbitrer; pengamanan mengikuti kapasitas perangkat.
-- Tindakan pengguna: tautan kedaluwarsa atau akses yang dibatasi server menjadi `NEEDS_USER_ACTION`; MediaRo tidak mengambil kredensial, cookie, atau melewati DRM/paywall.
+- Tindakan pengguna: tautan kedaluwarsa atau akses yang dibatasi server menjadi `NEEDS_USER_ACTION`; layar Unduhan menyediakan aksi Salin tautan dan Buka di browser. MediaRo tidak mengambil kredensial, cookie, atau melewati DRM/paywall.
 - Privasi: URL sumber aktif dienkripsi AES-GCM 256-bit dengan kunci Android Keystore `mediaro_download_url_key_v1`. URL dihapus dari basis data setelah selesai atau dibatalkan; URL lengkap tidak ditulis ke log.
 - Riwayat: penyimpanan riwayat adalah bagian dari jalur sukses. Insert yang gagal, update yang mengembalikan `false`, dan update yang melempar exception semuanya membuat unduhan ditandai gagal, file hasil dihapus, dan pengguna dapat mencoba lagi; kegagalan tidak lagi diabaikan diam-diam.
 - Latar belakang: Android 14+ memakai JobScheduler user-initiated data transfer; Android 8-13 memakai foreground service `dataSync` saat diperlukan.
 - Notifikasi: kanal `mediaro_downloads`, progres byte, aksi pause/resume/retry/cancel, dan tap untuk membuka layar Unduhan. Izin `POST_NOTIFICATIONS` diminta saat runtime pada Android 13+.
-- Database: Room versi 4 dengan migrasi non-destruktif `MIGRATION_1_2`, `MIGRATION_2_3`, dan `MIGRATION_3_4`; data lama, `download_history`, preferensi, serta outbox pembersihan tetap dipertahankan.
+- Database: Room versi 5 dengan migrasi non-destruktif `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, dan `MIGRATION_4_5`; data lama, `download_history`, preferensi, serta outbox pembersihan tetap dipertahankan.
+- Header CDN: `User-Agent`, `Accept`, `Accept-Language`, dan `Referer` browser hanya dipasang pada `DownloadHttpClient` untuk host media TikTok/Instagram yang dikenal. Request metadata dan scraper tidak memakai header ini, dan `Accept-Encoding: identity` serta `Range` tidak diubah agar resume tetap aman.
+- Fallback: HTTP 401/403 pada URL utama memicu percobaan URL alternatif dari kandidat media yang sama (jenis, format, platform, judul, durasi), maksimal empat URL. Setiap URL divalidasi ulang dengan aturan HTTPS/DNS/redirect yang sama; URL tidak aman dilewati. Fallback disimpan terenkripsi di kolom Room v5 dan dikosongkan saat selesai/batal. Jika semua URL ditolak, status `NEEDS_USER_ACTION` menampilkan aksi Salin tautan dan Buka di browser.
 
 Batas yang disengaja: tidak ada backend, akun, cloud, telemetry, proxy, cookie extraction, DRM bypass, paywall/CAPTCHA/anti-bot bypass, atau penggabungan HLS/DASH. Unduhan langsung hanya untuk referensi media tunggal yang lolos validasi.
 
@@ -133,6 +137,21 @@ Perilaku navigasi:
 Detail keputusan desain ada di [docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md](docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md).
 
 ## Struktur project
+
+Semua kode produksi berada di `app/src/main/java/id/my/mediaro/` dan dipisahkan per tanggung jawab:
+
+| Paket | Tanggung jawab |
+|---|---|
+| `ui/` | Compose screen, komponen, navigasi, tema. Tidak memuat logika jaringan atau scraping. |
+| `domain/` | Model dan kontrak repository. Tidak bergantung pada Android framework. |
+| `data/` | Implementasi repository, Room, DataStore, HTTP, scraper, ekstraksi media, dan engine unduhan. |
+| `di/` | `AppContainer` sebagai composition root manual (tanpa framework DI tambahan). |
+| `util/` | Helper stateless lintas layer yang benar-benar dipakai bersama, misalnya `ByteSizeFormatter`. |
+| `MainActivity.kt`, `MediaRoApplication.kt` | Entry point aplikasi. |
+
+Aturan arah dependensi: `ui → domain ← data`, dengan `di` merangkai keduanya. `util` tidak boleh bergantung pada `ui`, `data`, atau `domain`. Alur unduhan lengkap dijaga di `data/download/` dan hanya diekspos ke UI melalui kontrak `domain/`.
+
+Struktur direktori ringkas:
 
 ```text
 MediaRo/
@@ -224,9 +243,14 @@ MediaRo/
 │   ├── PHASE-8-DOWNLOAD-MANAGER.md
 │   ├── PHASE-9-MEDIARO.md
 │   ├── PHASE-9-QA-REPORT.md
+│   ├── PHASE-1-EMBEDDED-JSON-PARSER.md
+│   ├── TIKTOK-EXTRACTION-AUDIT.md
+│   ├── SSSTIK-FEASIBILITY.md
 │   └── adr/
 │       ├── 0001-kotlin-only-core.md
-│       └── 0002-no-third-party-extractor.md
+│       ├── 0002-no-third-party-extractor.md
+│       ├── 0003-ssstik-provider-no-go.md
+│       └── 0004-ssstik-provider-adopted.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -270,7 +294,7 @@ Untuk menjalankan instrumented test diperlukan emulator atau perangkat fisik:
 
 ## CI
 
-Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request ke branch `main`. Workflow tersebut:
+Workflow `.github/workflows/android-ci.yml` berjalan pada push ke semua branch dan pada pull request yang menargetkan `main`. Workflow tersebut:
 
 1. Checkout repository.
 2. Menyiapkan JDK 17.
@@ -301,8 +325,13 @@ Workflow `.github/workflows/android-release.yml` adalah jalur manual untuk signe
 - [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md)
 - [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md)
 - [docs/PHASE-9-QA-REPORT.md](docs/PHASE-9-QA-REPORT.md)
+- [docs/PHASE-1-EMBEDDED-JSON-PARSER.md](docs/PHASE-1-EMBEDDED-JSON-PARSER.md)
+- [docs/TIKTOK-EXTRACTION-AUDIT.md](docs/TIKTOK-EXTRACTION-AUDIT.md)
+- [docs/SSSTIK-FEASIBILITY.md](docs/SSSTIK-FEASIBILITY.md)
 - [docs/adr/0001-kotlin-only-core.md](docs/adr/0001-kotlin-only-core.md)
 - [docs/adr/0002-no-third-party-extractor.md](docs/adr/0002-no-third-party-extractor.md)
+- [docs/adr/0003-ssstik-provider-no-go.md](docs/adr/0003-ssstik-provider-no-go.md)
+- [docs/adr/0004-ssstik-provider-adopted.md](docs/adr/0004-ssstik-provider-adopted.md)
 - [docs/RELEASE-SIGNING.md](docs/RELEASE-SIGNING.md)
 
 Dokumen Phase 1 sampai Phase 8 adalah arsip historis. Nama dan applicationId lama pada dokumen tersebut sengaja dipertahankan untuk merekam kondisi saat fase itu dikerjakan. Identitas yang berlaku saat ini adalah MediaRo `id.my.mediaro`.

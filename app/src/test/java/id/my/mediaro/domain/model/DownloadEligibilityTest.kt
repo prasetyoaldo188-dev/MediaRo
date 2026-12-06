@@ -93,10 +93,41 @@ class DownloadEligibilityTest {
     }
 
     @Test
+    fun acceptsExtensionlessVideoWithDetectedMimeType() {
+        val candidate = candidate(
+            url = "https://cdn.example.com/video/tos/abc/?mime_type=video_mp4&token=abc",
+            mimeType = "video/mp4",
+        )
+
+        assertNull(DownloadEligibility.rejectionFor(candidate))
+        assertTrue(DownloadEligibility.isEligible(candidate))
+        assertEquals("video/mp4", DownloadEligibility.requestFor(candidate)?.mimeType)
+    }
+
+    @Test
     fun buildsDefaultDisplayNameWhenTitleMissing() {
         val request = DownloadEligibility.requestFor(candidate(title = null))
 
         assertEquals("MediaRo-video.mp4", request?.displayName)
+    }
+
+    @Test
+    fun passesDistinctFallbackUrlsWithoutDuplicatingThePrimary() {
+        val request = DownloadEligibility.requestFor(
+            candidate().copy(
+                fallbackUrls = listOf(
+                    "https://cdn.example.com/video-alt.mp4",
+                    "https://cdn.example.com/video-alt.mp4",
+                    "https://cdn.example.com/video.mp4?token=abc",
+                    " ",
+                ),
+            ),
+        )
+
+        assertEquals(
+            listOf("https://cdn.example.com/video-alt.mp4"),
+            request?.fallbackUrls,
+        )
     }
 
     @Test
@@ -112,11 +143,14 @@ class DownloadEligibilityTest {
         isManifest: Boolean = false,
         securityStatus: MediaUrlSecurityStatus = MediaUrlSecurityStatus.SYNTAX_VALID_UNVERIFIED_HOST,
         availabilityStatus: MediaAvailabilityStatus = MediaAvailabilityStatus.AVAILABLE_REFERENCE,
+        url: String = "https://cdn.example.com/video.mp4?token=abc",
+        mimeType: String? = null,
     ) = MediaCandidate(
         id = "candidate",
-        url = "https://cdn.example.com/video.mp4?token=abc",
+        url = url,
         mediaType = mediaType,
         format = format,
+        mimeType = mimeType,
         platform = UrlPlatform.YOUTUBE,
         source = MediaExtractionSource.OPEN_GRAPH,
         title = title,

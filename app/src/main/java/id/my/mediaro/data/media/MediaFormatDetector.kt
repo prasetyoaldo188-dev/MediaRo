@@ -3,6 +3,7 @@ package id.my.mediaro.data.media
 import id.my.mediaro.domain.model.MediaFormat
 import id.my.mediaro.domain.model.MediaType
 import java.util.Locale
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 data class DetectedMediaFormat(
     val mediaType: MediaType,
@@ -18,11 +19,15 @@ class MediaFormatDetector {
         declaredFormat: String? = null,
         mediaTypeHint: MediaType? = null,
     ): DetectedMediaFormat {
-        val normalizedMime = mimeType
-            ?.substringBefore(';')
-            ?.trim()
-            ?.lowercase(Locale.ROOT)
-            ?.takeIf { it.isNotEmpty() }
+        val explicitMime = normalizeMime(mimeType)
+        val queryMime = mimeTypeFromQuery(url)
+        val normalizedMime = when {
+            explicitMime != null && formatForToken(explicitMime) != MediaFormat.UNKNOWN ->
+                explicitMime
+
+            queryMime != null -> queryMime
+            else -> explicitMime
+        }
         val mimeFormat = formatForToken(normalizedMime)
         val declared = formatForToken(declaredFormat)
         val extensionFormat = formatForToken(extensionOf(url))
@@ -53,6 +58,23 @@ class MediaFormatDetector {
             mimeType = normalizedMime,
             isManifest = isManifest,
         )
+    }
+
+    private fun normalizeMime(value: String?): String? = value
+        ?.substringBefore(';')
+        ?.trim()
+        ?.lowercase(Locale.ROOT)
+        ?.takeIf { it.isNotEmpty() }
+
+    private fun mimeTypeFromQuery(url: String?): String? {
+        val httpUrl = url?.toHttpUrlOrNull() ?: return null
+        val raw = httpUrl.queryParameter("mime_type")
+            ?: httpUrl.queryParameter("mime")
+            ?: return null
+        val value = raw.substringBefore(';').trim().lowercase(Locale.ROOT)
+        if (value.isEmpty()) return null
+        val normalized = if ('/' in value) value else value.replaceFirst('_', '/')
+        return normalized.takeIf { formatForToken(it) != MediaFormat.UNKNOWN }
     }
 
     private fun extensionOf(url: String?): String? {

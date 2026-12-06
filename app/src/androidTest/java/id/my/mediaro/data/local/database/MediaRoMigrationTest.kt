@@ -159,9 +159,70 @@ class MediaRoMigrationTest {
         database.close()
     }
 
+    @Test
+    fun migratesVersionFourToFiveAndAddsFallbackColumns() {
+        helper.createDatabase(DATABASE_V4, 4).apply {
+            execSQL(
+                "INSERT INTO download_tasks (" +
+                    "id, dedupKey, displayName, sourceHost, mediaType, format, mimeType, " +
+                    "encryptedSourceUrl, urlIv, encryptionVersion, status, totalBytes, " +
+                    "downloadedBytes, destinationUri, partialPath, etag, lastModified, " +
+                    "contentType, error, retryCount, createdAtEpochMillis, " +
+                    "updatedAtEpochMillis, completedAtEpochMillis" +
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                arrayOf<Any?>(
+                    "legacy-v4",
+                    null,
+                    "video.mp4",
+                    "example.com",
+                    "VIDEO",
+                    "MP4",
+                    "video/mp4",
+                    "cipher",
+                    "iv",
+                    1,
+                    "DOWNLOADING",
+                    null,
+                    10L,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    0,
+                    1L,
+                    2L,
+                    null,
+                ),
+            )
+            close()
+        }
+
+        val database = helper.runMigrationsAndValidate(
+            DATABASE_V4,
+            5,
+            true,
+            MediaRoDatabase.MIGRATION_4_5,
+        )
+
+        database.query(
+            "SELECT encryptedFallbackUrls, fallbackUrlsIv, fallbackEncryptionVersion " +
+                "FROM download_tasks WHERE id = ?",
+            arrayOf("legacy-v4"),
+        ).use { cursor ->
+            cursor.moveToFirst()
+            assertEquals("", cursor.getString(0))
+            assertEquals("", cursor.getString(1))
+            assertEquals(0, cursor.getInt(2))
+        }
+        database.close()
+    }
+
     private companion object {
         const val DATABASE_V1 = "migration-v1.db"
         const val DATABASE_V2 = "migration-v2.db"
         const val DATABASE_V3 = "migration-v3.db"
+        const val DATABASE_V4 = "migration-v4.db"
     }
 }

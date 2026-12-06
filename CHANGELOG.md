@@ -2,6 +2,54 @@
 
 Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Changelog dan versi mengikuti Semantic Versioning.
 
+## [Unreleased] - Phase 11: Provider ssstik.io untuk TikTok
+
+### Added
+
+- `SsstikProvider` (`data/provider/SsstikProvider.kt`) yang mengambil token `s_tt`, POST ke `/abc?url=dl`, memparse HTML dengan Jsoup, dan mengembalikan URL video tanpa watermark serta audio.
+- `CookieJar` in-memory agar sesi ssstik.io tetap valid selama proses; tidak ada token yang ditulis ke disk.
+- `MediaCandidate.pageUrl` dan `DownloadRequest.platform`/`pageUrl` agar tautan halaman TikTok tersedia di lapisan unduhan.
+- `DownloadCoordinator` memprioritaskan URL ssstik untuk kandidat TikTok dan menyimpan URL asli sebagai fallback.
+- `DownloadDeduplicationKey` memakai `pageUrl` TikTok agar task yang sama tidak terduplikasi ketika URL provider berubah.
+- Unit test `SsstikProviderTest` dengan MockWebServer HTTPS: token script, token input tersembunyi, cookie sesi, rate limit, token hilang, dan input non-TikTok.
+- Disclaimer layanan pihak ketiga di layar Pengaturan.
+- ADR 0004 yang menggantikan NO-GO ADR 0003.
+
+### Notes
+
+- Build dan unit test lokal tidak dapat dijalankan tanpa Android SDK. GitHub Actions run `47598857438` lulus: unit test, compile instrumented test, export/upload Room schema, lint, build debug APK, dan verifikasi identitas APK.
+- Live HTTP 2026-12-06: halaman ssstik merespons `200`, POST mengembalikan `ssssuccess_videoandmp3`, dan URL video hasil provider merespons `206` dengan payload MP4 (`ftyp isom`, sekitar 2,08 MB). Device test belum dijalankan.
+- Keterbatasan: `pageUrl` TikTok belum dipersistensi, sehingga retry setelah proses atau aplikasi berhenti memakai URL tersimpan yang dapat kedaluwarsa.
+- Tidak ada bypass autentikasi, CAPTCHA, atau DRM. Hanya media publik.
+
+## [Unreleased] - Phase 10: CDN request spoofing dan fallback URL
+
+### Added
+
+- `BrowserHeaderInterceptor` yang menambahkan `User-Agent`, `Accept`, `Accept-Language`, dan `Referer` hanya untuk host media TikTok/Instagram, terpasang pada `DownloadHttpClient` dan tidak menyentuh `Accept-Encoding: identity` atau `Range`.
+- Fallback URL pada `MediaCandidate`, `DownloadRequest`, dan `DownloadTask`, dikelompokkan dari kandidat media yang sama (jenis, format, platform, judul, durasi), maksimal empat URL.
+- `DownloadEngine` mencoba URL alternatif saat respons HTTP 401/403 sebelum menyerah, dengan validasi ulang HTTPS/DNS/redirect dan reset artefak parsial.
+- Kolom terenkripsi `encryptedFallbackUrls`, `fallbackUrlsIv`, dan `fallbackEncryptionVersion`, serta Room `MIGRATION_4_5`.
+- Aksi "Salin tautan" dan "Buka di browser" pada status `NEEDS_USER_ACTION`.
+
+### Changed
+
+- Room naik ke versi 5; fallback URL dienkripsi AES-GCM dengan `UrlCipher` dan dihapus saat selesai/batal.
+- Retry policy tetap tidak mengulang 401/403/404/410; fallback hanya terjadi di dalam eksekusi unduhan.
+- README mendokumentasikan header CDN, fallback, dan database v5.
+
+### Fixed
+
+- Permintaan unduhan duplikat kini menggabungkan fallback URL baru ke task yang sudah ada, alih-alih mengabaikannya.
+- Schema Room `5.json` ditambahkan dari artifact CI agar migration test perangkat memiliki schema tujuan yang benar.
+- Pemeriksaan schema di workflow CI diperbarui dari `4.json` ke `5.json`.
+- Checklist uji perangkat Phase 3 ditambahkan di `docs/PHASE-3-TESTING.md`.
+
+### Notes
+
+- Build dan test lokal tidak dapat dijalankan di Termux tanpa Android SDK. GitHub Actions run `47591540886` lulus: kompilasi, unit test, lint, export/upload Room schema, dan build debug APK.
+- Header spoofing hanya untuk media publik. Tidak ada cookie, token, CAPTCHA, DRM, atau autentikasi yang dilewati.
+
 ## [0.2.0] - 2026-12-05 (Phase 9)
 
 ### Changed

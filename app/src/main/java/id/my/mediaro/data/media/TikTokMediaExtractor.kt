@@ -4,7 +4,9 @@ import id.my.mediaro.domain.model.MediaExtractionConfidence
 import id.my.mediaro.domain.model.MediaExtractionSource
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.UrlPlatform
+import java.util.Locale
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.nodes.Document
@@ -22,33 +24,36 @@ class TikTokMediaExtractor(
             .mapNotNull { it.optJSONObject("__DEFAULT_SCOPE__") }
             .firstOrNull()
             ?: return output
-        val item = scope
-            .optJSONObject("webapp.video-detail")
-            ?.optJSONObject("itemInfo")
-            ?.optJSONObject("itemStruct")
-            ?: return output
+        val item = videoItem(scope) ?: return output
 
         val title = embedded.string(item.opt("desc"))
         val video = item.optJSONObject("video")
+        val videoFormat = embedded.string(video?.opt("format"))
         val duration = embedded.long(video?.opt("duration"))
         val width = embedded.int(video?.opt("width"))
         val height = embedded.int(video?.opt("height"))
 
+        val playAddr = embedded.string(video?.opt("playAddr"))
         addUrl(
-            url = embedded.string(video?.opt("playAddr")),
+            url = playAddr,
             title = title,
             duration = duration,
             width = width,
             height = height,
+            formatHint = videoFormat,
+            mimeType = queryMimeType(playAddr),
             confidence = MediaExtractionConfidence.HIGH,
             output = output,
         )
+        val downloadAddr = embedded.string(video?.opt("downloadAddr"))
         addUrl(
-            url = embedded.string(video?.opt("downloadAddr")),
+            url = downloadAddr,
             title = title,
             duration = duration,
             width = width,
             height = height,
+            formatHint = videoFormat,
+            mimeType = queryMimeType(downloadAddr),
             confidence = MediaExtractionConfidence.MEDIUM,
             output = output,
         )
@@ -57,9 +62,9 @@ class TikTokMediaExtractor(
         if (bitrateInfo != null) {
             for (index in 0 until bitrateInfo.length()) {
                 val info = bitrateInfo.optJSONObject(index) ?: continue
-                val playAddr = info.opt("PlayAddr")
+                val playAddr = firstUrl(info.opt("PlayAddr"))
                 addUrl(
-                    url = firstUrl(playAddr),
+                    url = playAddr,
                     title = title,
                     duration = duration,
                     width = embedded.int(info.opt("Width")) ?: width,
@@ -70,7 +75,11 @@ class TikTokMediaExtractor(
                         embedded.string(info.opt("Quality")),
                         embedded.string(info.opt("CodecType")),
                     ),
-                    formatHint = embedded.string(info.opt("Format")),
+                    formatHint = embedded.firstNonBlank(
+                        embedded.string(info.opt("Format")),
+                        videoFormat,
+                    ),
+                    mimeType = queryMimeType(playAddr),
                     confidence = MediaExtractionConfidence.HIGH,
                     output = output,
                 )
@@ -120,6 +129,7 @@ class TikTokMediaExtractor(
         fileSizeBytes: Long? = null,
         qualityLabel: String? = null,
         formatHint: String? = null,
+        mimeType: String? = null,
         confidence: MediaExtractionConfidence,
         output: MutableList<RawMediaCandidate>,
     ) {
@@ -128,6 +138,7 @@ class TikTokMediaExtractor(
             url = url,
             mediaTypeHint = MediaType.VIDEO,
             formatHint = formatHint,
+            mimeType = mimeType,
             source = MediaExtractionSource.PLATFORM_METADATA,
             title = title,
             width = width,
@@ -138,6 +149,20 @@ class TikTokMediaExtractor(
             qualityLabel = qualityLabel,
             confidence = confidence,
         )
+    }
+
+    private fun videoItem(scope: JSONObject): JSONObject? =
+        itemStruct(scope.optJSONObject("webapp.video-detail"))
+            ?: itemStruct(scope.optJSONObject("webapp.reflow.video.detail"))
+
+    private fun itemStruct(detail: JSONObject?): JSONObject? =
+        detail?.optJSONObject("itemInfo")?.optJSONObject("itemStruct")
+
+    private fun queryMimeType(url: String?): String? {
+        val raw = url?.toHttpUrlOrNull()?.queryParameter("mime_type") ?: return null
+        val normalized = raw.substringBefore(';').trim().lowercase(Locale.ROOT)
+        if (normalized.isEmpty()) return null
+        return if ('/' in normalized) normalized else normalized.replaceFirst('_', '/')
     }
 
     private fun firstUrl(value: Any?): String? = when (value) {

@@ -13,24 +13,17 @@
     <string name="dialog_close">Tutup</string>
 
     <string name="home_title">Simpan media sosial, tetap di perangkatmu.</string>
-    <string name="home_subtitle">Satu tempat untuk menyiapkan video, audio, dan gambar dari tautan publik. Tanpa akun, tanpa cloud.</string>
-    <string name="home_url_label">Tautan media sosial</string>
+    <string name="home_subtitle">Tempel satu tautan publik. MediaRo mengenali platform, membaca referensi media, lalu menyiapkan unduhan tanpa akun dan tanpa cloud.</string>
+    <string name="home_input_title">Tempel tautan</string>
+    <string name="home_input_body">Tautan diperiksa di perangkat, lalu media yang tersedia langsung dimuat.</string>
+    <string name="home_hero_pill_local">Local-first</string>
+    <string name="home_hero_pill_account">Tanpa akun</string>
     <string name="home_url_placeholder">https://...</string>
     <string name="home_paste">Tempel dari papan klip</string>
     <string name="home_clear">Bersihkan tautan</string>
-    <string name="home_input_helper">MediaRo memeriksa tautan di perangkat tanpa membukanya.</string>
     <string name="home_analyze">Periksa tautan</string>
-    <string name="home_analyze_unavailable">Ambil metadata untuk melihat pilihan media yang bisa diunduh.</string>
     <string name="home_privacy_title">Tetap lokal</string>
-    <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.</string>
-    <string name="home_preparing_title">Cara kerja unduhan</string>
-    <string name="home_preparing_desc">Pilih media, MediaRo memvalidasi tautan dan pengalihan, lalu menyimpan file ke perangkat.</string>
-    <string name="home_feature_format_title">Pilih format</string>
-    <string name="home_feature_format_body">Video, audio, atau gambar sesuai sumber.</string>
-    <string name="home_feature_save_title">Simpan ke perangkat</string>
-    <string name="home_feature_save_body">File disimpan langsung di perangkat.</string>
-    <string name="home_feature_history_title">Riwayat lokal</string>
-    <string name="home_feature_history_body">Unduhan selesai tampil di File Saya.</string>
+    <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu memeriksa tautan, MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.</string>
     <string name="home_version">MediaRo %1$s</string>
 
     <string name="url_result_platform">Platform</string>
@@ -39,7 +32,7 @@
     <string name="url_result_link">Tautan</string>
     <string name="url_multiple_choose">Pilih satu tautan untuk diperiksa:</string>
     <string name="url_multiple_select">Pilih</string>
-    <string name="url_download_unavailable">Ambil metadata untuk melihat referensi media yang bisa diunduh.</string>
+    <string name="url_download_unavailable">Periksa tautan untuk melihat referensi media yang bisa diunduh.</string>
 
     <string name="url_platform_tiktok">TikTok</string>
     <string name="url_platform_instagram">Instagram</string>
@@ -89,10 +82,8 @@
     <string name="url_status_unsafe_title">Tautan tidak aman</string>
     <string name="url_status_unsafe_body">MediaRo menolak alamat lokal, IP, kredensial, atau port yang tidak aman.</string>
 
-    <string name="home_metadata_action">Ambil metadata</string>
-    <string name="home_metadata_helper">MediaRo membuka halaman publik langsung dari perangkat. Tanpa akun dan tanpa server MediaRo.</string>
 
-    <string name="scraper_loading_title">Mengambil metadata</string>
+    <string name="scraper_loading_title">Mencari media</string>
     <string name="scraper_loading_body">MediaRo membaca halaman publik langsung dari perangkat.</string>
     <string name="scraper_cancel">Batalkan</string>
     <string name="scraper_retry">Coba lagi</string>
@@ -104,14 +95,14 @@
     <string name="scraper_tag_idle">Siap</string>
     <string name="scraper_tag_failed">Gagal</string>
 
-    <string name="scraper_idle_title">Belum ada metadata</string>
-    <string name="scraper_idle_body">Minta metadata setelah tautan dikenali.</string>
-    <string name="scraper_success_title">Metadata ditemukan</string>
-    <string name="scraper_success_body">Judul dan deskripsi publik berhasil dibaca.</string>
-    <string name="scraper_partial_title">Metadata terbatas</string>
-    <string name="scraper_partial_body">Sebagian metadata publik tersedia, tetapi tidak semuanya.</string>
+    <string name="scraper_idle_title">Belum ada media</string>
+    <string name="scraper_idle_body">Periksa tautan untuk memuat referensi media.</string>
+    <string name="scraper_success_title">Pemeriksaan selesai</string>
+    <string name="scraper_success_body">Referensi media berhasil dibaca dari halaman publik.</string>
+    <string name="scraper_partial_title">Sebagian media ditemukan</string>
+    <string name="scraper_partial_body">Hanya sebagian referensi media yang bisa ditampilkan.</string>
     <string name="scraper_unsupported_platform_title">Platform belum didukung</string>
-    <string name="scraper_unsupported_platform_body">MediaRo belum memiliki pembaca metadata untuk platform ini.</string>
+    <string name="scraper_unsupported_platform_body">MediaRo belum memiliki pembaca media untuk platform ini.</string>
     <string name="scraper_unsupported_domain_title">Domain belum didukung</string>
     <string name="scraper_unsupported_domain_body">Domain ini tidak ada di katalog MediaRo.</string>
     <string name="scraper_content_type_title">Bukan halaman HTML</string>
@@ -134,9 +125,9 @@
     <string name="scraper_too_large_body">Ukuran halaman melewati batas aman MediaRo.</string>
     <string name="scraper_restricted_title">Akses halaman dibatasi</string>
     <string name="scraper_restricted_body">Halaman ini meminta login atau membatasi akses publik.</string>
-    <string name="scraper_parse_title">Metadata tidak terbaca</string>
-    <string name="scraper_parse_body">Halaman berhasil diambil, tetapi metadata publiknya tidak dapat dibaca.</string>
-    <string name="scraper_cancelled_title">Pengambilan dibatalkan</string>
+    <string name="scraper_parse_title">Media tidak terbaca</string>
+    <string name="scraper_parse_body">Halaman berhasil diambil, tetapi referensi medianya tidak dapat dibaca.</string>
+    <string name="scraper_cancelled_title">Pemeriksaan dibatalkan</string>
     <string name="scraper_cancelled_body">Tidak ada permintaan yang dilanjutkan.</string>
 
     <string name="scraper_result_platform">Platform</string>
@@ -220,12 +211,21 @@
     <string name="downloads_action_failed">Tindakan unduhan tidak dapat dijalankan. Coba lagi.</string>
     <string name="downloads_filter_all">Semua</string>
     <string name="downloads_filter_active">Aktif</string>
+    <string name="downloads_filter_queued">Antrean</string>
     <string name="downloads_filter_completed">Selesai</string>
     <string name="downloads_filter_failed">Gagal</string>
+    <string name="downloads_summary_total">Total</string>
+    <string name="downloads_summary_active">Aktif</string>
+    <string name="downloads_summary_completed">Selesai</string>
+    <string name="downloads_summary_failed">Gagal</string>
+    <string name="download_delete_title">Hapus unduhan?</string>
+    <string name="download_delete_body">%1$s akan dihapus dari antrean dan riwayat MediaRo.</string>
     <string name="downloads_empty_all_title">Belum ada unduhan</string>
     <string name="downloads_empty_all_body">Unduhan yang kamu mulai akan muncul di sini beserta progresnya.</string>
     <string name="downloads_empty_active_title">Tidak ada unduhan aktif</string>
     <string name="downloads_empty_active_body">Antrean sedang kosong. Unduhan baru akan muncul di sini.</string>
+    <string name="downloads_empty_queued_title">Tidak ada unduhan di antrean</string>
+    <string name="downloads_empty_queued_body">Unduhan yang menunggu giliran akan muncul di sini.</string>
     <string name="downloads_empty_completed_title">Belum ada unduhan selesai</string>
     <string name="downloads_empty_completed_body">Unduhan yang berhasil akan tersimpan di riwayat ini.</string>
     <string name="downloads_empty_failed_title">Tidak ada unduhan gagal</string>
@@ -239,6 +239,13 @@
     <string name="files_filter_video">Video</string>
     <string name="files_filter_audio">Audio</string>
     <string name="files_filter_image">Gambar</string>
+    <string name="files_search_placeholder">Cari nama, domain, atau tipe file</string>
+    <string name="files_search_clear">Bersihkan pencarian</string>
+    <string name="files_sort_label">Urutkan file</string>
+    <string name="files_sort_newest">Terbaru</string>
+    <string name="files_sort_oldest">Terlama</string>
+    <string name="files_sort_name">Nama A–Z</string>
+    <string name="files_empty_search_body">Tidak ada file yang cocok dengan pencarianmu.</string>
     <string name="files_empty_all_title">Belum ada file</string>
     <string name="files_empty_all_body">File yang kamu simpan lewat MediaRo akan muncul di sini.</string>
     <string name="files_empty_video_title">Belum ada video</string>
@@ -256,26 +263,33 @@
     <string name="settings_appearance_desc">Pilihan tema disimpan di perangkat dan bertahan setelah aplikasi ditutup.</string>
     <string name="settings_theme_system">Ikuti sistem</string>
     <string name="settings_theme_system_desc">Berganti otomatis mengikuti pengaturan perangkat.</string>
+    <string name="settings_theme_system_short">Otomatis</string>
     <string name="settings_theme_light">Terang</string>
-    <string name="settings_theme_light_desc">Latar terang dengan aksen teal.</string>
+    <string name="settings_theme_light_desc">Latar terang dengan aksen violet.</string>
+    <string name="settings_theme_light_short">Violet muda</string>
     <string name="settings_theme_dark">Gelap</string>
-    <string name="settings_theme_dark_desc">Latar gelap untuk lingkungan minim cahaya.</string>
+    <string name="settings_theme_dark_desc">Latar midnight untuk lingkungan minim cahaya.</string>
+    <string name="settings_theme_dark_short">Midnight</string>
     <string name="settings_privacy_title">Privasi dan bantuan</string>
     <string name="settings_privacy">Kebijakan privasi</string>
     <string name="settings_privacy_description">Cara MediaRo menangani data.</string>
     <string name="settings_permissions">Izin aplikasi</string>
     <string name="settings_permissions_description">Akses yang saat ini diminta.</string>
+    <string name="settings_third_party">Layanan pihak ketiga</string>
+    <string name="settings_third_party_description">Provider unduhan TikTok eksternal.</string>
     <string name="settings_help">Bantuan</string>
     <string name="settings_help_description">Pertanyaan umum tentang MediaRo.</string>
     <string name="settings_about">Tentang MediaRo</string>
     <string name="settings_about_description">Versi dan informasi aplikasi.</string>
     <string name="settings_version_format">Versi %1$s</string>
     <string name="settings_privacy_dialog_title">Kebijakan privasi</string>
-    <string name="settings_privacy_dialog_body">MediaRo tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Hasil metadata dan referensi media tidak disimpan. Pilihan tema disimpan secara lokal di perangkat. Saat kamu memulai unduhan, URL sumber aktif disimpan dalam bentuk terenkripsi di perangkat. Setelah selesai atau dibatalkan, URL tersebut dihapus dari basis data lokal. File disimpan di perangkat dan tidak diunggah ke cloud.</string>
+    <string name="settings_privacy_dialog_body">MediaRo tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Referensi media tidak disimpan setelah pemeriksaan. Pilihan tema disimpan secara lokal di perangkat. Saat kamu memulai unduhan, URL sumber aktif disimpan dalam bentuk terenkripsi di perangkat. Setelah selesai atau dibatalkan, URL tersebut dihapus dari basis data lokal. File disimpan di perangkat dan tidak diunggah ke cloud.</string>
     <string name="settings_permissions_dialog_title">Izin aplikasi</string>
-    <string name="settings_permissions_dialog_body">MediaRo meminta akses internet dan status jaringan untuk metadata serta unduhan, izin notifikasi untuk progres, dan layanan latar depan untuk unduhan yang sedang berjalan. Tidak ada izin penyimpanan luas; file disimpan lewat penyimpanan media sistem atau penyimpanan aplikasi.</string>
+    <string name="settings_permissions_dialog_body">MediaRo meminta akses internet dan status jaringan untuk membaca referensi media serta unduhan, izin notifikasi untuk progres, dan layanan latar depan untuk unduhan yang sedang berjalan. Tidak ada izin penyimpanan luas; file disimpan lewat penyimpanan media sistem atau penyimpanan aplikasi.</string>
+    <string name="settings_third_party_dialog_title">Layanan pihak ketiga</string>
+    <string name="settings_third_party_dialog_body">Untuk unduhan TikTok, MediaRo mengirim tautan video ke ssstik.io agar memperoleh tautan media tanpa watermark. Tautan dan alamat IP kamu diproses oleh layanan tersebut sesuai kebijakan privasi mereka.\n\nMediaRo tidak menyimpan kredensial ssstik.io dan tetap mencoba URL asli TikTok jika layanan pihak ketiga gagal atau membatasi permintaan. Dengan mengunduh video TikTok, kamu menyetujui penggunaan layanan pihak ketiga ini.</string>
     <string name="settings_help_dialog_title">Bantuan</string>
-    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu meminta metadata, MediaRo membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Referensi media dibaca dari halaman yang sama tanpa request tambahan. Saat kamu menekan Unduh, MediaRo memvalidasi ulang URL, DNS, pengalihan, tipe konten, dan tanda tangan file sebelum menyimpannya. Unduhan dapat dijeda, dilanjutkan, atau dibatalkan dari layar Unduhan.</string>
+    <string name="settings_help_dialog_body">Tempel tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu memeriksa tautan, MediaRo membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Referensi media dibaca dari halaman yang sama tanpa request tambahan. Saat kamu menekan Unduh, MediaRo memvalidasi ulang URL, DNS, pengalihan, tipe konten, dan tanda tangan file sebelum menyimpannya. Unduhan dapat dijeda, dilanjutkan, atau dibatalkan dari layar Unduhan.</string>
     <string name="settings_about_dialog_title">Tentang MediaRo</string>
     <string name="settings_about_dialog_body">MediaRo: Social Downloader\nVersi %1$s\n\nAplikasi Android local-first untuk menyimpan media sosial ke perangkat. Tanpa akun dan tanpa backend privat.</string>
 
@@ -309,6 +323,10 @@
     <string name="download_action_cancel">Batalkan</string>
     <string name="download_action_delete">Hapus</string>
     <string name="download_action_open">Buka</string>
+    <string name="download_action_copy_link">Salin tautan</string>
+    <string name="download_action_open_browser">Buka di browser</string>
+    <string name="download_link_copied">Tautan unduhan disalin.</string>
+    <string name="download_open_browser_failed">Tidak ada browser yang dapat membuka tautan ini.</string>
 
     <string name="download_started">Unduhan dimulai.</string>
     <string name="download_start_failed">Unduhan tidak dapat dimulai. Coba lagi.</string>
@@ -336,8 +354,13 @@
     <string name="download_error_unknown">Unduhan gagal karena kesalahan yang tidak dikenali.</string>
 
     <string name="media_section_download">Unduh</string>
+    <string name="media_section_not_downloadable">Media ini tidak dapat diunduh langsung.</string>
 
     <string name="files_action_open">Buka</string>
+    <string name="files_action_share">Bagikan</string>
+    <string name="files_more_actions">Tindakan lainnya</string>
+    <string name="files_share_chooser">Bagikan file dengan</string>
+    <string name="files_share_failed">Tidak ada aplikasi yang dapat membagikan file ini.</string>
     <string name="files_action_export">Ekspor</string>
     <string name="files_action_delete">Hapus</string>
     <string name="files_delete_title">Hapus file?</string>

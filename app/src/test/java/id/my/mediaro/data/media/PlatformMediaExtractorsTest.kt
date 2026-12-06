@@ -1,8 +1,11 @@
 package id.my.mediaro.data.media
 
+import id.my.mediaro.domain.model.DownloadEligibility
+import id.my.mediaro.domain.model.MediaFormat
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.UrlPlatform
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -43,6 +46,78 @@ class PlatformMediaExtractorsTest {
         assertTrue(result.candidates.any { it.url == "https://cdn.example.com/tiktok-dl.mp4" })
         assertTrue(result.candidates.any { it.url == "https://cdn.example.com/tiktok-720.mp4" })
         assertTrue(result.candidates.any { it.url == "https://cdn.example.com/tiktok.jpg" && it.isPreview })
+    }
+
+    @Test
+    fun linksTikTokAlternateUrlsForDownloadFallback() {
+        val result = engine.extract(
+            document = MediaTestSupport.document(MediaTestSupport.fixture("tiktok-universal")),
+            baseUrl = "https://www.tiktok.com/@mediaro/video/1".toHttpUrl(),
+            platform = UrlPlatform.TIKTOK,
+            sourceUrl = "https://www.tiktok.com/@mediaro/video/1",
+        )
+
+        val play = result.candidates.first { it.url == "https://cdn.example.com/tiktok.mp4" }
+        assertTrue(play.fallbackUrls.contains("https://cdn.example.com/tiktok-dl.mp4"))
+        assertTrue(play.fallbackUrls.contains("https://cdn.example.com/tiktok-720.mp4"))
+
+        val request = DownloadEligibility.requestFor(play)
+        assertNotNull(request)
+        assertTrue(requireNotNull(request).fallbackUrls.contains("https://cdn.example.com/tiktok-dl.mp4"))
+    }
+
+    @Test
+    fun extractsTikTokReflowVariant() {
+        val result = engine.extract(
+            document = MediaTestSupport.document(MediaTestSupport.fixture("tiktok-reflow")),
+            baseUrl = "https://www.tiktok.com/@mediaro/video/2".toHttpUrl(),
+            platform = UrlPlatform.TIKTOK,
+            sourceUrl = "https://www.tiktok.com/@mediaro/video/2",
+        )
+
+        val play = result.candidates.first {
+            it.url.startsWith("https://cdn.example.com/reflow-play/")
+        }
+        assertEquals(MediaFormat.MP4, play.format)
+        assertEquals(MediaType.VIDEO, play.mediaType)
+        assertTrue(DownloadEligibility.isEligible(play))
+        assertTrue(result.candidates.any {
+            it.url.startsWith("https://cdn.example.com/reflow-download/")
+        })
+    }
+
+    @Test
+    fun extractsTikTokExtensionlessUrlUsingMimeTypeQuery() {
+        val result = engine.extract(
+            document = MediaTestSupport.document(MediaTestSupport.fixture("tiktok-extensionless")),
+            baseUrl = "https://www.tiktok.com/@mediaro/video/3".toHttpUrl(),
+            platform = UrlPlatform.TIKTOK,
+            sourceUrl = "https://www.tiktok.com/@mediaro/video/3",
+        )
+
+        val play = result.candidates.first {
+            it.url.startsWith("https://cdn.example.com/extensionless-play/")
+        }
+        assertEquals(MediaFormat.MP4, play.format)
+        assertEquals(MediaType.VIDEO, play.mediaType)
+        assertEquals("video/mp4", play.mimeType)
+        assertTrue(DownloadEligibility.isEligible(play))
+    }
+
+    @Test
+    fun extractsTikTokRehydrationPayloadLargerThanLegacyBudget() {
+        val html = MediaTestSupport.fixture("tiktok-large-payload")
+        assertTrue(html.length > 128_000)
+
+        val result = engine.extract(
+            document = MediaTestSupport.document(html),
+            baseUrl = "https://www.tiktok.com/@mediaro/video/4".toHttpUrl(),
+            platform = UrlPlatform.TIKTOK,
+            sourceUrl = "https://www.tiktok.com/@mediaro/video/4",
+        )
+
+        assertTrue(result.candidates.any { it.url == "https://cdn.example.com/large-play.mp4" })
+        assertTrue(result.candidates.any { it.url == "https://cdn.example.com/large-download.mp4" })
     }
 
     @Test

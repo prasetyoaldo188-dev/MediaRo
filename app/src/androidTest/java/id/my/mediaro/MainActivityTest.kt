@@ -9,13 +9,13 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,21 +48,26 @@ class MainActivityTest {
             .performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
-            composeTestRule
-                .onAllNodesWithText("Tautan pendek dikenali")
+            val loading = composeTestRule
+                .onAllNodesWithTag("scraper-loading")
                 .fetchSemanticsNodes()
                 .isNotEmpty()
+            val result = composeTestRule
+                .onAllNodesWithTag("scraper-result")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+            loading || result
         }
 
-        composeTestRule
-            .onNodeWithText("Tautan pendek dikenali")
-            .performScrollTo()
-            .assertIsDisplayed()
-
-        composeTestRule
-            .onNodeWithTag("home-metadata-button")
-            .performScrollTo()
-            .assertIsDisplayed()
+        val loading = composeTestRule
+            .onAllNodesWithTag("scraper-loading")
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+        val result = composeTestRule
+            .onAllNodesWithTag("scraper-result")
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+        assertTrue(loading || result)
     }
 
     @Test

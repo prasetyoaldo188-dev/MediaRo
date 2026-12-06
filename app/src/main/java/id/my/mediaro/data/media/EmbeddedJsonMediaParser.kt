@@ -4,22 +4,12 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 
-class EmbeddedJsonMediaParser {
-    fun scriptTexts(document: Document): List<String> {
-        val texts = mutableListOf<String>()
-        var remaining = MAX_SCRIPT_CHARACTERS
-        for (script in document.select("script")) {
-            if (texts.size >= MAX_SCRIPTS || remaining <= 0) break
-            if (script.attr("type").equals("application/ld+json", ignoreCase = true)) continue
-            val data = script.data()
-            if (data.isBlank()) continue
-            if (data.length > remaining) break
-            remaining -= data.length
-            texts += data
-        }
-        return texts
-    }
+class EmbeddedJsonMediaParser(
+    private val prioritizedScriptIds: Set<String> = DEFAULT_PRIORITIZED_SCRIPT_IDS,
+) {
+    fun scriptTexts(document: Document): List<String> = collectScriptTexts(document).texts
 
     fun parseJsonScripts(document: Document): List<Any> {
         val output = mutableListOf<Any>()
@@ -122,6 +112,119 @@ class EmbeddedJsonMediaParser {
     fun isTextMime(value: String?): Boolean =
         value?.trim()?.lowercase(Locale.ROOT)?.startsWith("text/") == true
 
+    internal fun collectScriptTexts(document: Document): ScriptCollectionResult {
+        val texts = mutableListOf<String>()
+        val skipped = mutableListOf<SkippedScript>()
+        var remaining = MAX_TOTAL_SCRIPT_CHARACTERS
+        var genericCharacters = 0
+        var examinedTargetScripts = 0
+        var examinedGenericScripts = 0
+        var limitRecorded = false
+        var stop = false
+
+        fun recordLimitOnce() {
+            if (!limitRecorded) {
+                skipped += SkippedScript(null, ScriptSkipReason.SCRIPT_LIMIT_REACHED, 0)
+                limitRecorded = true
+            }
+        }
+
+        for (script in document.select("script")) {
+            if (script.attr("id") !in prioritizedScriptIds) continue
+            if (remaining <= 0) {
+                stop = true
+                break
+            }
+            if (texts.size >= MAX_SCRIPTS) {
+                recordLimitOnce()
+                stop = true
+                break
+            }
+            examinedTargetScripts++
+            if (script.isJsonLd()) continue
+            val data = script.data()
+            if (data.isBlank()) continue
+            if (data.length > MAX_TARGET_SCRIPT_CHARACTERS) {
+                skipped += SkippedScript(
+                    script.attr("id"),
+                    ScriptSkipReason.TARGET_TOO_LARGE,
+                    data.length,
+                )
+                continue
+            }
+            if (data.length > remaining) {
+                skipped += SkippedScript(
+                    script.attr("id"),
+                    ScriptSkipReason.BUDGET_EXHAUSTED,
+                    data.length,
+                )
+                break
+            }
+            remaining -= data.length
+            texts += data
+            if (remaining <= 0) {
+                stop = true
+                break
+            }
+        }
+
+        if (!stop) {
+            for (script in document.select("script")) {
+                if (script.attr("id") in prioritizedScriptIds) continue
+                if (remaining <= 0 || genericCharacters >= MAX_GENERIC_TOTAL_CHARACTERS) break
+                if (texts.size >= MAX_SCRIPTS) {
+                    recordLimitOnce()
+                    break
+                }
+                if (examinedGenericScripts >= MAX_EXAMINED_SCRIPTS) {
+                    recordLimitOnce()
+                    break
+                }
+                examinedGenericScripts++
+                if (script.isJsonLd()) continue
+                val data = script.data()
+                if (data.isBlank()) continue
+                if (data.length > MAX_GENERIC_SCRIPT_CHARACTERS) {
+                    skipped += SkippedScript(
+                        null,
+                        ScriptSkipReason.GENERIC_TOO_LARGE,
+                        data.length,
+                    )
+                    continue
+                }
+                if (genericCharacters + data.length > MAX_GENERIC_TOTAL_CHARACTERS) {
+                    skipped += SkippedScript(
+                        null,
+                        ScriptSkipReason.BUDGET_EXHAUSTED,
+                        data.length,
+                    )
+                    break
+                }
+                if (data.length > remaining) {
+                    skipped += SkippedScript(
+                        null,
+                        ScriptSkipReason.BUDGET_EXHAUSTED,
+                        data.length,
+                    )
+                    break
+                }
+                remaining -= data.length
+                genericCharacters += data.length
+                texts += data
+            }
+        }
+
+        return ScriptCollectionResult(
+            texts = texts,
+            skipped = skipped,
+            examinedScripts = examinedTargetScripts + examinedGenericScripts,
+            examinedGenericScripts = examinedGenericScripts,
+        )
+    }
+
+    private fun Element.isJsonLd(): Boolean =
+        attr("type").equals("application/ld+json", ignoreCase = true)
+
     private fun parseJson(value: String): Any? = try {
         JSONObject(value)
     } catch (exception: Exception) {
@@ -158,15 +261,41 @@ class EmbeddedJsonMediaParser {
         return null
     }
 
-    private companion object {
-        const val MAX_SCRIPTS = 20
-        const val MAX_SCRIPT_CHARACTERS = 128_000
-        const val MAX_JSON_DEPTH = 8
-        const val MAX_JSON_OBJECTS = 500
-        val MANIFEST_MIME_TYPES = setOf(
+    companion object {
+        internal val DEFAULT_PRIORITIZED_SCRIPT_IDS: Set<String> =
+            setOf("__UNIVERSAL_DATA_FOR_REHYDRATION__")
+        internal const val MAX_SCRIPTS = 20
+        internal const val MAX_EXAMINED_SCRIPTS = 100
+        internal const val MAX_TOTAL_SCRIPT_CHARACTERS = 2_000_000
+        internal const val MAX_TARGET_SCRIPT_CHARACTERS = 1_500_000
+        internal const val MAX_GENERIC_SCRIPT_CHARACTERS = 512_000
+        internal const val MAX_GENERIC_TOTAL_CHARACTERS = 512_000
+        private const val MAX_JSON_DEPTH = 8
+        private const val MAX_JSON_OBJECTS = 500
+        private val MANIFEST_MIME_TYPES = setOf(
             "application/vnd.apple.mpegurl",
             "application/x-mpegurl",
             "application/dash+xml",
         )
     }
+}
+
+internal data class ScriptCollectionResult(
+    val texts: List<String>,
+    val skipped: List<SkippedScript>,
+    val examinedScripts: Int,
+    val examinedGenericScripts: Int,
+)
+
+internal data class SkippedScript(
+    val scriptId: String?,
+    val reason: ScriptSkipReason,
+    val characterCount: Int,
+)
+
+internal enum class ScriptSkipReason {
+    TARGET_TOO_LARGE,
+    GENERIC_TOO_LARGE,
+    BUDGET_EXHAUSTED,
+    SCRIPT_LIMIT_REACHED,
 }

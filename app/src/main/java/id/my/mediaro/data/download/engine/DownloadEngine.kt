@@ -300,7 +300,9 @@ class DownloadEngine(
 
     private suspend fun downloadOnce(initialTask: DownloadTask): DownloadArtifact {
         var task = initialTask
-        var currentUrl = validateInitialUrl(task.sourceUrl)
+        var urlPlan = buildUrlPlan(task)
+        var urlIndex = 0
+        var currentUrl = urlPlan[urlIndex]
         var redirectCount = 0
         var restartAttempted = false
 
@@ -341,6 +343,29 @@ class DownloadEngine(
                     error = mapError(error),
                     message = error.message ?: "Permintaan unduhan gagal.",
                 )
+            }
+
+            if (response.code == 401 || response.code == 403) {
+                if (urlIndex >= urlPlan.lastIndex) {
+                    val code = response.code
+                    response.close()
+                    throw DownloadFailure(
+                        error = DownloadError.ACCESS_RESTRICTED,
+                        message = "Server membatasi akses unduhan.",
+                        httpStatus = code,
+                    )
+                }
+                response.close()
+                resetForFallback(task, existingTarget)
+                task = repository.getById(task.id)
+                    ?: throw DownloadFailure(
+                        DownloadError.INTERRUPTED,
+                        "Unduhan tidak ditemukan.",
+                    )
+                urlIndex += 1
+                currentUrl = urlPlan[urlIndex]
+                redirectCount = 0
+                continue
             }
 
             response.use {
@@ -392,7 +417,9 @@ class DownloadEngine(
                                     "Unduhan tidak ditemukan.",
                                 )
                             task = refreshed
-                            currentUrl = validateInitialUrl(refreshed.sourceUrl)
+                            urlPlan = buildUrlPlan(refreshed)
+                            urlIndex = 0
+                            currentUrl = urlPlan[urlIndex]
                             redirectCount = 0
                         }
                     }
@@ -413,12 +440,6 @@ class DownloadEngine(
                             httpStatus = code,
                         )
                     }
-
-                    401, 403 -> throw DownloadFailure(
-                        error = DownloadError.ACCESS_RESTRICTED,
-                        message = "Server membatasi akses unduhan.",
-                        httpStatus = code,
-                    )
 
                     404, 410 -> throw DownloadFailure(
                         error = DownloadError.EXPIRED_LINK,
@@ -771,6 +792,32 @@ class DownloadEngine(
             contentType = null,
             updatedAtEpochMillis = now,
         )
+    }
+
+    private fun buildUrlPlan(task: DownloadTask): List<HttpUrl> {
+        val primary = validateInitialUrl(task.sourceUrl)
+        val plan = mutableListOf(primary)
+        val seen = mutableSetOf(primary.toString())
+        for (raw in task.fallbackUrls) {
+            val validated = runCatching { validateInitialUrl(raw) }.getOrNull() ?: continue
+            if (seen.add(validated.toString())) {
+                plan += validated
+            }
+        }
+        return plan
+    }
+
+    private suspend fun resetForFallback(
+        task: DownloadTask,
+        target: DownloadStorageTarget?,
+    ) {
+        if (target != null && !deleteArtifact(target, task)) {
+            throw DownloadFailure(
+                DownloadError.STORAGE_ERROR,
+                "File unduhan tidak dapat dibersihkan.",
+            )
+        }
+        resetDestination(task)
     }
 
     private fun validateInitialUrl(value: String): HttpUrl {
