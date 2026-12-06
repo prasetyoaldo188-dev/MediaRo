@@ -38,5 +38,6 @@ Keputusan produk pada Phase 4 secara eksplisit menerima risiko tersebut.
 
 ## Verifikasi
 
-Build, unit test, lint, live test, dan device test mengikuti status di laporan Phase 4.
+Build, unit test, lint, dan build debug APK terverifikasi pada GitHub Actions run
+`47597567666` (Android CI). Live test dan device test belum dijalankan.
 Tidak ada klaim berhasil sebelum dijalankan.

@@ -17,7 +17,7 @@ Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Ch
 
 ### Notes
 
-- Build dan test lokal tidak dapat dijalankan tanpa Android SDK; verifikasi menunggu GitHub Actions.
+- Build dan unit test lokal tidak dapat dijalankan tanpa Android SDK. GitHub Actions run `47597567666` lulus: unit test, compile instrumented test, export/upload Room schema, lint, build debug APK, dan verifikasi identitas APK.
 - Tidak ada bypass autentikasi, CAPTCHA, atau DRM. Hanya media publik.
 
 ## [Unreleased] - Phase 10: CDN request spoofing dan fallback URL
@@ -45,7 +45,7 @@ Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Ch
 
 ### Notes
 
-- Build dan test lokal tidak dapat dijalankan di Termux tanpa Android SDK; verifikasi kompilasi, unit test, lint, dan instrumented migration test menunggu GitHub Actions.
+- Build dan test lokal tidak dapat dijalankan di Termux tanpa Android SDK. GitHub Actions run `47591540886` lulus: kompilasi, unit test, lint, export/upload Room schema, dan build debug APK.
 - Header spoofing hanya untuk media publik. Tidak ada cookie, token, CAPTCHA, DRM, atau autentikasi yang dilewati.
 
 ## [0.2.0] - 2026-12-05 (Phase 9)
