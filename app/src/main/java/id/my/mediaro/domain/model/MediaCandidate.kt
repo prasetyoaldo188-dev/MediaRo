@@ -22,4 +22,5 @@ data class MediaCandidate(
         MediaUrlSecurityStatus.SYNTAX_VALID_UNVERIFIED_HOST,
     val availabilityStatus: MediaAvailabilityStatus = MediaAvailabilityStatus.AVAILABLE_REFERENCE,
     val fallbackUrls: List<String> = emptyList(),
+    val pageUrl: String? = null,
 )

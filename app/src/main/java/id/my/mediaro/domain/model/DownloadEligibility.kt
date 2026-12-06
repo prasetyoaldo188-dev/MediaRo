@@ -69,6 +69,8 @@ object DownloadEligibility {
                     .distinct()
                     .take(MAX_FALLBACK_URLS)
                     .toList(),
+                platform = candidate.platform,
+                pageUrl = candidate.pageUrl,
             )
         }.getOrNull()
     }

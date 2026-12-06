@@ -20,6 +20,7 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Pasca-Phase 8 - Repository hardening: implemented pada branch `maintenance/full-repository-hardening`. Kapasitas penyimpanan tidak lagi diabaikan saat pemeriksaan gagal, pemeriksaan kapasitas untuk panjang tidak diketahui dan perhitungan byte yang aman dari overflow ditambahkan, finalisasi MediaStore memverifikasi ukuran sebelum publikasi, penyimpanan riwayat menjadi bagian dari jalur sukses, status ekstraksi platform tidak lagi menelan error, dan Facebook/Pinterest secara eksplisit memakai jalur generik. Detail: [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md).
 - Phase 9 - MediaRo rebranding dan arsitektur: implemented pada branch `feature/phase-9-mediaro`. Identitas aplikasi menjadi MediaRo dengan applicationId/namespace `id.my.mediaro`, seluruh paket, kelas, resource, path unduhan, kanal notifikasi, kunci Keystore, schema Room, CI, dan dokumentasi diselaraskan. Ekstraksi dan unduhan tetap modular dan local-first. Keputusan arsitektur dicatat pada ADR. Detail: [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md).
 - Phase 10 - CDN request spoofing dan fallback URL: implemented secara kode pada branch `feature/ssstik-provider-integration`; build, unit test, lint, dan migration test belum diverifikasi karena Android SDK tidak tersedia di lingkungan ini. Unduhan ke CDN TikTok/Instagram memakai header browser selayaknya permintaan media publik. Jika URL utama ditolak 401/403, engine mencoba URL alternatif dari kandidat yang sama sebelum menyerah. Fallback disimpan terenkripsi di Room v5; aksi pengguna tersedia saat semua URL ditolak.
+- Phase 11 - Provider ssstik.io untuk TikTok: implemented secara kode pada branch `feature/ssstik-provider-integration`; build, unit test, lint, dan live test belum diverifikasi karena Android SDK tidak tersedia di lingkungan ini. Untuk kandidat TikTok, `DownloadCoordinator` meminta tautan unduhan tanpa watermark ke ssstik.io memakai token sesi dan cookie in-memory, lalu menyimpan URL asli sebagai fallback. Pengaturan memuat disclaimer layanan pihak ketiga. Detail: [docs/adr/0004-ssstik-provider-adopted.md](docs/adr/0004-ssstik-provider-adopted.md).
 
 Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, tombol metadata aktif setelah tautan valid, dan tombol Unduh hanya tampil untuk kandidat yang eligible. Kandidat media tetap ditandai sebagai referensi yang belum diverifikasi jaringan sampai proses unduhan memvalidasi ulang tautan, DNS, pengalihan, tipe konten, dan tanda tangan file.
 
@@ -248,7 +249,8 @@ MediaRo/
 │   └── adr/
 │       ├── 0001-kotlin-only-core.md
 │       ├── 0002-no-third-party-extractor.md
-│       └── 0003-ssstik-provider-no-go.md
+│       ├── 0003-ssstik-provider-no-go.md
+│       └── 0004-ssstik-provider-adopted.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -329,6 +331,7 @@ Workflow `.github/workflows/android-release.yml` adalah jalur manual untuk signe
 - [docs/adr/0001-kotlin-only-core.md](docs/adr/0001-kotlin-only-core.md)
 - [docs/adr/0002-no-third-party-extractor.md](docs/adr/0002-no-third-party-extractor.md)
 - [docs/adr/0003-ssstik-provider-no-go.md](docs/adr/0003-ssstik-provider-no-go.md)
+- [docs/adr/0004-ssstik-provider-adopted.md](docs/adr/0004-ssstik-provider-adopted.md)
 - [docs/RELEASE-SIGNING.md](docs/RELEASE-SIGNING.md)
 
 Dokumen Phase 1 sampai Phase 8 adalah arsip historis. Nama dan applicationId lama pada dokumen tersebut sengaja dipertahankan untuk merekam kondisi saat fase itu dikerjakan. Identitas yang berlaku saat ini adalah MediaRo `id.my.mediaro`.

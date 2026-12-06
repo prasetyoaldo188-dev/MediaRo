@@ -83,6 +83,7 @@ class MediaCandidateFactory(
                 confidence = raw.confidence,
                 securityStatus = MediaUrlSecurityStatus.SYNTAX_VALID_UNVERIFIED_HOST,
                 availabilityStatus = availability,
+                pageUrl = baseUrl.toString(),
             ),
         )
     }

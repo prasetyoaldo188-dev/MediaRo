@@ -3,16 +3,26 @@ package id.my.mediaro.data.download
 import id.my.mediaro.domain.model.DownloadRequest
 import id.my.mediaro.domain.model.MediaFormat
 import id.my.mediaro.domain.model.MediaType
+import id.my.mediaro.domain.model.UrlPlatform
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 object DownloadDeduplicationKey {
     fun fromRequest(request: DownloadRequest): String = from(
-        sourceUrl = request.sourceUrl,
+        sourceUrl = stableUrl(request),
         format = request.format,
         mediaType = request.mediaType,
     )
+
+    private fun stableUrl(request: DownloadRequest): String {
+        val pageUrl = request.pageUrl?.trim()
+        return if (request.platform == UrlPlatform.TIKTOK && !pageUrl.isNullOrEmpty()) {
+            pageUrl
+        } else {
+            request.sourceUrl
+        }
+    }
 
     fun from(
         sourceUrl: String,

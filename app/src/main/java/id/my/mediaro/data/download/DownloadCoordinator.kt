@@ -4,10 +4,14 @@ import id.my.mediaro.data.download.engine.DownloadFailure
 import id.my.mediaro.data.download.notification.DownloadNotifier
 import id.my.mediaro.data.download.scheduler.DownloadScheduler
 import id.my.mediaro.data.download.storage.DownloadStorage
+import id.my.mediaro.data.provider.SsstikResult
+import id.my.mediaro.data.provider.TikTokDownloadLinkResolver
 import id.my.mediaro.domain.model.DownloadError
 import id.my.mediaro.domain.model.DownloadRequest
 import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadTask
+import id.my.mediaro.domain.model.MediaType
+import id.my.mediaro.domain.model.UrlPlatform
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
 import java.io.IOException
@@ -38,6 +42,8 @@ class DownloadCoordinator(
     private val notifier: DownloadNotifier,
     private val executor: DownloadTaskExecutor,
     cleanupRepository: DownloadCleanupRepository,
+    private val tikTokLinkResolver: TikTokDownloadLinkResolver? = null,
+    private val tikTokLocale: String = "id",
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
     private val cleanupDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -58,7 +64,8 @@ class DownloadCoordinator(
     }
 
     suspend fun start(request: DownloadRequest): DownloadTask {
-        val creation = repository.createIfAbsent(request)
+        val prepared = prepareRequest(request)
+        val creation = repository.createIfAbsent(prepared)
         val task = creation.task
         if (!creation.created) {
             when {
@@ -305,6 +312,45 @@ class DownloadCoordinator(
         }
     }
 
+    private suspend fun prepareRequest(request: DownloadRequest): DownloadRequest {
+        val resolver = tikTokLinkResolver ?: return request
+        if (request.platform != UrlPlatform.TIKTOK) return request
+        if (request.mediaType != MediaType.VIDEO && request.mediaType != MediaType.AUDIO) return request
+        val pageUrl = request.pageUrl?.takeIf { it.isNotBlank() } ?: return request
+        val result = try {
+            resolver.resolve(pageUrl, tikTokLocale)
+        } catch (cancellation: kotlinx.coroutines.CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            return request
+        }
+        if (result !is SsstikResult.Success) return request
+        val primary = when (request.mediaType) {
+            MediaType.VIDEO -> result.videoUrl ?: result.hdUrl
+            MediaType.AUDIO -> result.audioUrl
+            else -> null
+        } ?: return request
+        val fallbacks = buildList {
+            add(request.sourceUrl)
+            addAll(request.fallbackUrls)
+            when (request.mediaType) {
+                MediaType.VIDEO -> {
+                    result.hdUrl?.let { add(it) }
+                    result.videoUrl?.let { add(it) }
+                }
+
+                else -> Unit
+            }
+        }
+            .asSequence()
+            .map(String::trim)
+            .filter { it.isNotEmpty() && it != primary }
+            .distinct()
+            .take(MAX_PROVIDER_FALLBACKS)
+            .toList()
+        return request.copy(sourceUrl = primary, fallbackUrls = fallbacks)
+    }
+
     private fun scheduleSafely(task: DownloadTask): Boolean =
         runCatching { scheduler.schedule(task) }.getOrDefault(false)
 
@@ -329,5 +375,6 @@ class DownloadCoordinator(
 
     private companion object {
         const val MAX_CONCURRENT_DOWNLOADS = 2
+        const val MAX_PROVIDER_FALLBACKS = 4
     }
 }

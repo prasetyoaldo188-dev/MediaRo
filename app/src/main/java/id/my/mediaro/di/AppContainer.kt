@@ -24,6 +24,7 @@ import id.my.mediaro.data.media.MediaUrlValidator
 import id.my.mediaro.data.media.PlatformMediaExtractorRegistry
 import id.my.mediaro.data.network.connectivity.AndroidNetworkMonitor
 import id.my.mediaro.data.network.http.MediaRoHttpClient
+import id.my.mediaro.data.provider.SsstikProvider
 import id.my.mediaro.data.repository.DownloadCleanupRepositoryImpl
 import id.my.mediaro.data.repository.DownloadHistoryRepositoryImpl
 import id.my.mediaro.data.repository.DownloadTaskRepositoryImpl
@@ -71,6 +72,8 @@ class AppContainer(context: Context) {
     private val downloadScheduler = AndroidDownloadScheduler(applicationContext)
     val downloadCleanupRepository = DownloadCleanupRepositoryImpl(database.downloadCleanupDao())
 
+    private val ssstikProvider = SsstikProvider()
+
     private val downloadEngine = DownloadEngine(
         repository = downloadTaskRepository,
         historyRepository = downloadHistoryRepository,
@@ -89,6 +92,7 @@ class AppContainer(context: Context) {
         notifier = downloadNotificationManager,
         executor = downloadEngine,
         cleanupRepository = downloadCleanupRepository,
+        tikTokLinkResolver = ssstikProvider,
     )
 
     fun recoverDownloads() {

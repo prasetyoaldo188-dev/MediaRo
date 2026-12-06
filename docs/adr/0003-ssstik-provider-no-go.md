@@ -1,6 +1,6 @@
 # ADR 0003: Tidak mengintegrasikan SSSTik sebagai provider otomatis
 
-- Status: Accepted (NO-GO untuk otomatisasi)
+- Status: Superseded by ADR 0004 (keputusan produk Phase 4)
 - Tanggal: 2026-12-05
 - Konteks: Permintaan integrasi provider SSSTik (`https://ssstik.io/id`) ke MediaRo
 - Terkait: ADR 0002 (`0002-no-third-party-extractor.md`)

@@ -275,6 +275,8 @@
     <string name="settings_privacy_description">Cara MediaRo menangani data.</string>
     <string name="settings_permissions">Izin aplikasi</string>
     <string name="settings_permissions_description">Akses yang saat ini diminta.</string>
+    <string name="settings_third_party">Layanan pihak ketiga</string>
+    <string name="settings_third_party_description">Provider unduhan TikTok eksternal.</string>
     <string name="settings_help">Bantuan</string>
     <string name="settings_help_description">Pertanyaan umum tentang MediaRo.</string>
     <string name="settings_about">Tentang MediaRo</string>
@@ -284,6 +286,8 @@
     <string name="settings_privacy_dialog_body">MediaRo tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Referensi media tidak disimpan setelah pemeriksaan. Pilihan tema disimpan secara lokal di perangkat. Saat kamu memulai unduhan, URL sumber aktif disimpan dalam bentuk terenkripsi di perangkat. Setelah selesai atau dibatalkan, URL tersebut dihapus dari basis data lokal. File disimpan di perangkat dan tidak diunggah ke cloud.</string>
     <string name="settings_permissions_dialog_title">Izin aplikasi</string>
     <string name="settings_permissions_dialog_body">MediaRo meminta akses internet dan status jaringan untuk membaca referensi media serta unduhan, izin notifikasi untuk progres, dan layanan latar depan untuk unduhan yang sedang berjalan. Tidak ada izin penyimpanan luas; file disimpan lewat penyimpanan media sistem atau penyimpanan aplikasi.</string>
+    <string name="settings_third_party_dialog_title">Layanan pihak ketiga</string>
+    <string name="settings_third_party_dialog_body">Untuk unduhan TikTok, MediaRo mengirim tautan video ke ssstik.io agar memperoleh tautan media tanpa watermark. Tautan dan alamat IP kamu diproses oleh layanan tersebut sesuai kebijakan privasi mereka.\n\nMediaRo tidak menyimpan kredensial ssstik.io dan tetap mencoba URL asli TikTok jika layanan pihak ketiga gagal atau membatasi permintaan. Dengan mengunduh video TikTok, kamu menyetujui penggunaan layanan pihak ketiga ini.</string>
     <string name="settings_help_dialog_title">Bantuan</string>
     <string name="settings_help_dialog_body">Tempel tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu memeriksa tautan, MediaRo membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Referensi media dibaca dari halaman yang sama tanpa request tambahan. Saat kamu menekan Unduh, MediaRo memvalidasi ulang URL, DNS, pengalihan, tipe konten, dan tanda tangan file sebelum menyimpannya. Unduhan dapat dijeda, dilanjutkan, atau dibatalkan dari layar Unduhan.</string>
     <string name="settings_about_dialog_title">Tentang MediaRo</string>

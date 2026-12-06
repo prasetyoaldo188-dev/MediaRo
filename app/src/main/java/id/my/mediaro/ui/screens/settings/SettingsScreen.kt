@@ -49,6 +49,7 @@ import id.my.mediaro.ui.theme.MediaRoTheme
 private enum class SettingsDialog {
     PRIVACY,
     PERMISSIONS,
+    THIRD_PARTY,
     HELP,
     ABOUT,
 }
@@ -121,6 +122,16 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
             MediaRoActionRow(
+                iconRes = R.drawable.ic_shield,
+                title = stringResource(R.string.settings_third_party),
+                description = stringResource(R.string.settings_third_party_description),
+                onClick = { dialogName = SettingsDialog.THIRD_PARTY.name },
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            MediaRoActionRow(
                 iconRes = R.drawable.ic_help,
                 title = stringResource(R.string.settings_help),
                 description = stringResource(R.string.settings_help_description),
@@ -168,6 +179,12 @@ fun SettingsScreen(
         SettingsDialog.PERMISSIONS -> MediaRoInfoDialog(
             title = stringResource(R.string.settings_permissions_dialog_title),
             body = stringResource(R.string.settings_permissions_dialog_body),
+            onClose = { dialogName = null },
+        )
+
+        SettingsDialog.THIRD_PARTY -> MediaRoInfoDialog(
+            title = stringResource(R.string.settings_third_party_dialog_title),
+            body = stringResource(R.string.settings_third_party_dialog_body),
             onClose = { dialogName = null },
         )
 

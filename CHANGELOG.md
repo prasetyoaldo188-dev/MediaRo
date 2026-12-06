@@ -2,6 +2,24 @@
 
 Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Changelog dan versi mengikuti Semantic Versioning.
 
+## [Unreleased] - Phase 11: Provider ssstik.io untuk TikTok
+
+### Added
+
+- `SsstikProvider` (`data/provider/SsstikProvider.kt`) yang mengambil token `s_tt`, POST ke `/abc?url=dl`, memparse HTML dengan Jsoup, dan mengembalikan URL video/audio/HD.
+- `CookieJar` in-memory agar sesi ssstik.io tetap valid selama proses; tidak ada token yang ditulis ke disk.
+- `MediaCandidate.pageUrl` dan `DownloadRequest.platform`/`pageUrl` agar tautan halaman TikTok tersedia di lapisan unduhan.
+- `DownloadCoordinator` memprioritaskan URL ssstik untuk kandidat TikTok dan menyimpan URL asli sebagai fallback.
+- `DownloadDeduplicationKey` memakai `pageUrl` TikTok agar task yang sama tidak terduplikasi ketika URL provider berubah.
+- Unit test `SsstikProviderTest` dengan MockWebServer HTTPS: token script, token input tersembunyi, cookie sesi, rate limit, token hilang, HD, dan input non-TikTok.
+- Disclaimer layanan pihak ketiga di layar Pengaturan.
+- ADR 0004 yang menggantikan NO-GO ADR 0003.
+
+### Notes
+
+- Build dan test lokal tidak dapat dijalankan tanpa Android SDK; verifikasi menunggu GitHub Actions.
+- Tidak ada bypass autentikasi, CAPTCHA, atau DRM. Hanya media publik.
+
 ## [Unreleased] - Phase 10: CDN request spoofing dan fallback URL
 
 ### Added
