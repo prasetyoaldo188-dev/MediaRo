@@ -86,6 +86,54 @@ class DownloadTaskRepositoryTest {
     }
 
     @Test
+    fun duplicateCreateMergesNewFallbackUrlsIntoExistingTask() = runTest {
+        val firstFallback = "https://cdn.example.com/video-alt-1.mp4?token=one"
+        val secondFallback = "https://cdn.example.com/video-alt-2.mp4?token=two"
+        val first = repository.create(request().copy(fallbackUrls = listOf(firstFallback)))
+
+        val duplicate = repository.createIfAbsent(
+            request().copy(fallbackUrls = listOf(secondFallback, firstFallback)),
+        )
+
+        assertEquals(first.id, duplicate.task.id)
+        assertFalse(duplicate.created)
+        assertEquals(listOf(firstFallback, secondFallback), duplicate.task.fallbackUrls)
+        assertEquals(
+            listOf(firstFallback, secondFallback),
+            repository.getById(first.id)?.fallbackUrls,
+        )
+    }
+
+    @Test
+    fun duplicateWithoutFallbacksKeepsExistingFallbacks() = runTest {
+        val fallback = "https://cdn.example.com/video-alt-1.mp4?token=one"
+        val first = repository.create(request().copy(fallbackUrls = listOf(fallback)))
+
+        val duplicate = repository.createIfAbsent(request())
+
+        assertEquals(first.id, duplicate.task.id)
+        assertEquals(listOf(fallback), duplicate.task.fallbackUrls)
+        assertEquals(listOf(fallback), repository.getById(first.id)?.fallbackUrls)
+    }
+
+    @Test
+    fun duplicateMergeExcludesSourceUrlAndRespectsLimit() = runTest {
+        val existing = "https://cdn.example.com/existing.mp4"
+        val first = repository.create(request().copy(fallbackUrls = listOf(existing)))
+
+        val extra = (1..6).map { "https://cdn.example.com/extra-$it.mp4" }
+        val duplicate = repository.createIfAbsent(
+            request(
+                url = "https://cdn.example.com/video.mp4?token=abc",
+            ).copy(fallbackUrls = listOf(request().sourceUrl) + extra),
+        )
+
+        assertEquals(first.id, duplicate.task.id)
+        assertEquals(listOf(existing) + extra.take(3), duplicate.task.fallbackUrls)
+        assertFalse(duplicate.task.fallbackUrls.contains(request().sourceUrl))
+    }
+
+    @Test
     fun completedTaskAllowsSameRequestAgain() = runTest {
         val first = repository.create(request())
         repository.updateStatus(

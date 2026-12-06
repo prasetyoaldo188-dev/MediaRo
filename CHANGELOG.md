@@ -18,6 +18,13 @@ Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Ch
 - Retry policy tetap tidak mengulang 401/403/404/410; fallback hanya terjadi di dalam eksekusi unduhan.
 - README mendokumentasikan header CDN, fallback, dan database v5.
 
+### Fixed
+
+- Permintaan unduhan duplikat kini menggabungkan fallback URL baru ke task yang sudah ada, alih-alih mengabaikannya.
+- Schema Room `5.json` ditambahkan dari artifact CI agar migration test perangkat memiliki schema tujuan yang benar.
+- Pemeriksaan schema di workflow CI diperbarui dari `4.json` ke `5.json`.
+- Checklist uji perangkat Phase 3 ditambahkan di `docs/PHASE-3-TESTING.md`.
+
 ### Notes
 
 - Build dan test lokal tidak dapat dijalankan di Termux tanpa Android SDK; verifikasi kompilasi, unit test, lint, dan instrumented migration test menunggu GitHub Actions.

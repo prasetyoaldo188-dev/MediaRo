@@ -42,7 +42,10 @@ class DownloadTaskRepositoryImpl(
     override suspend fun createIfAbsent(request: DownloadRequest): DownloadCreateResult {
         val dedupKey = DownloadDeduplicationKey.fromRequest(request)
         dao.findByDedupKey(dedupKey)?.let { existing ->
-            return DownloadCreateResult(existing.toDomain(urlCipher), created = false)
+            return DownloadCreateResult(
+                task = mergeFallbackUrls(existing, request),
+                created = false,
+            )
         }
 
         val now = currentTimeMillis()
@@ -53,14 +56,10 @@ class DownloadTaskRepositoryImpl(
             format = request.format,
         )
         val encrypted = urlCipher.encrypt(request.sourceUrl)
-        val fallbackUrls = request.fallbackUrls
-            .asSequence()
-            .map(String::trim)
-            .filter { it.isNotEmpty() && it != request.sourceUrl }
-            .filter { !it.contains('\n') && !it.contains('\r') }
-            .distinct()
-            .take(MAX_FALLBACK_URLS)
-            .toList()
+        val fallbackUrls = normalizeFallbackUrls(
+            raw = request.fallbackUrls,
+            excluded = setOf(request.sourceUrl.trim()),
+        )
         val encryptedFallbacks = if (fallbackUrls.isEmpty()) {
             null
         } else {
@@ -99,7 +98,10 @@ class DownloadTaskRepositoryImpl(
             DownloadCreateResult(entity.toDomain(urlCipher), created = true)
         } catch (error: SQLiteConstraintException) {
             val existing = dao.findByDedupKey(dedupKey) ?: throw error
-            DownloadCreateResult(existing.toDomain(urlCipher), created = false)
+            DownloadCreateResult(
+                task = mergeFallbackUrls(existing, request),
+                created = false,
+            )
         }
     }
 
@@ -217,6 +219,45 @@ class DownloadTaskRepositoryImpl(
     override suspend fun clearAll() {
         dao.clear()
     }
+
+    private suspend fun mergeFallbackUrls(
+        existing: DownloadTaskEntity,
+        request: DownloadRequest,
+    ): DownloadTask {
+        val existingTask = existing.toDomain(urlCipher)
+        val merged = normalizeFallbackUrls(
+            raw = existingTask.fallbackUrls + request.fallbackUrls,
+            excluded = setOf(existingTask.sourceUrl.trim(), request.sourceUrl.trim()),
+        )
+        if (merged == existingTask.fallbackUrls) return existingTask
+
+        val encrypted = if (merged.isEmpty()) {
+            null
+        } else {
+            urlCipher.encrypt(merged.joinToString(FALLBACK_SEPARATOR))
+        }
+        val updated = dao.updateFallbackUrls(
+            id = existing.id,
+            encryptedFallbackUrls = encrypted?.ciphertext.orEmpty(),
+            fallbackUrlsIv = encrypted?.iv.orEmpty(),
+            fallbackEncryptionVersion = encrypted?.version ?: 0,
+            updatedAtEpochMillis = currentTimeMillis(),
+        )
+        return if (updated > 0) existingTask.copy(fallbackUrls = merged) else existingTask
+    }
+
+    private fun normalizeFallbackUrls(
+        raw: List<String>,
+        excluded: Set<String>,
+    ): List<String> = raw
+        .asSequence()
+        .map(String::trim)
+        .filter { it.isNotEmpty() }
+        .filter { !it.contains('\n') && !it.contains('\r') }
+        .filter { it !in excluded }
+        .distinct()
+        .take(MAX_FALLBACK_URLS)
+        .toList()
 }
 
 private fun DownloadTaskEntity.toDomain(urlCipher: UrlCipher): DownloadTask {
