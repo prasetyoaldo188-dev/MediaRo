@@ -43,7 +43,7 @@ Keputusan produk pada Phase 4 secara eksplisit menerima risiko tersebut.
 ## Verifikasi
 
 Build, unit test, lint, dan build debug APK terverifikasi pada GitHub Actions run
-`47597567666` (Android CI). Live HTTP 2026-12-06 memakai tautan TikTok publik:
+`47598857438` (Android CI). Live HTTP 2026-12-06 memakai tautan TikTok publik:
 landing `200`, POST `ssssuccess_videoandmp3`, dan URL video hasil provider
 merespons `206` dengan payload MP4 (`ftyp isom`, sekitar 2,08 MB). Device test
 belum dijalankan. Tidak ada klaim berhasil sebelum dijalankan.

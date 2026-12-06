@@ -17,7 +17,7 @@ Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Ch
 
 ### Notes
 
-- Build dan unit test lokal tidak dapat dijalankan tanpa Android SDK. GitHub Actions run `47597567666` lulus: unit test, compile instrumented test, export/upload Room schema, lint, build debug APK, dan verifikasi identitas APK.
+- Build dan unit test lokal tidak dapat dijalankan tanpa Android SDK. GitHub Actions run `47598857438` lulus: unit test, compile instrumented test, export/upload Room schema, lint, build debug APK, dan verifikasi identitas APK.
 - Live HTTP 2026-12-06: halaman ssstik merespons `200`, POST mengembalikan `ssssuccess_videoandmp3`, dan URL video hasil provider merespons `206` dengan payload MP4 (`ftyp isom`, sekitar 2,08 MB). Device test belum dijalankan.
 - Keterbatasan: `pageUrl` TikTok belum dipersistensi, sehingga retry setelah proses atau aplikasi berhenti memakai URL tersimpan yang dapat kedaluwarsa.
 - Tidak ada bypass autentikasi, CAPTCHA, atau DRM. Hanya media publik.
