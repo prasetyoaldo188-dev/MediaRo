@@ -157,52 +157,6 @@ class SsstikProviderTest {
     }
 
     @Test
-    fun resolvesHdRedirectWhenAvailable() = runTest {
-        val server = MockWebServer()
-        val certificates = certificates()
-        server.useHttps(certificates.server.sslSocketFactory())
-        server.start()
-        try {
-            server.enqueue(htmlResponse("<script>s_tt = 'token';</script>"))
-            server.enqueue(
-                htmlResponse(
-                    body = resultHtml(
-                        video = "https://tikcdn.io/ssstik/v/abc",
-                        hdDataUrl = "/hd?token=1",
-                    ),
-                    hxTrigger = "ssssuccess_videoandmp3",
-                ),
-            )
-            server.enqueue(
-                MockResponse.Builder()
-                    .code(200)
-                    .addHeader("hx-redirect", "https://tikcdn.io/ssstik/hd/abc")
-                    .build(),
-            )
-            val provider = provider(
-                server,
-                certificates.client,
-                SsstikProvider.InMemoryCookieJar(),
-            )
-
-            val result = provider.resolve(pageUrl, "id")
-
-            assertEquals(
-                "https://tikcdn.io/ssstik/hd/abc",
-                (result as SsstikResult.Success).hdUrl,
-            )
-            server.takeRequest()
-            server.takeRequest()
-            val hd = server.takeRequest()
-            assertEquals("POST", hd.method)
-            assertEquals("/hd", hd.url.encodedPath)
-            assertEquals("1", hd.url.queryParameter("token"))
-        } finally {
-            server.close()
-        }
-    }
-
-    @Test
     fun rejectsNonTikTokPageUrlWithoutNetwork() = runTest {
         val server = MockWebServer()
         val certificates = certificates()
@@ -278,12 +232,8 @@ class SsstikProviderTest {
     private fun resultHtml(
         video: String? = null,
         audio: String? = null,
-        hdDataUrl: String? = null,
     ): String = buildString {
         append("<html><body>")
-        hdDataUrl?.let {
-            append("""<button id="hd_download" data-directurl="$it"></button>""")
-        }
         video?.let {
             append("""<a href="$it" class="download-button without_watermark">Video</a>""")
         }

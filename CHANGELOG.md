@@ -6,18 +6,20 @@ Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Ch
 
 ### Added
 
-- `SsstikProvider` (`data/provider/SsstikProvider.kt`) yang mengambil token `s_tt`, POST ke `/abc?url=dl`, memparse HTML dengan Jsoup, dan mengembalikan URL video/audio/HD.
+- `SsstikProvider` (`data/provider/SsstikProvider.kt`) yang mengambil token `s_tt`, POST ke `/abc?url=dl`, memparse HTML dengan Jsoup, dan mengembalikan URL video tanpa watermark serta audio.
 - `CookieJar` in-memory agar sesi ssstik.io tetap valid selama proses; tidak ada token yang ditulis ke disk.
 - `MediaCandidate.pageUrl` dan `DownloadRequest.platform`/`pageUrl` agar tautan halaman TikTok tersedia di lapisan unduhan.
 - `DownloadCoordinator` memprioritaskan URL ssstik untuk kandidat TikTok dan menyimpan URL asli sebagai fallback.
 - `DownloadDeduplicationKey` memakai `pageUrl` TikTok agar task yang sama tidak terduplikasi ketika URL provider berubah.
-- Unit test `SsstikProviderTest` dengan MockWebServer HTTPS: token script, token input tersembunyi, cookie sesi, rate limit, token hilang, HD, dan input non-TikTok.
+- Unit test `SsstikProviderTest` dengan MockWebServer HTTPS: token script, token input tersembunyi, cookie sesi, rate limit, token hilang, dan input non-TikTok.
 - Disclaimer layanan pihak ketiga di layar Pengaturan.
 - ADR 0004 yang menggantikan NO-GO ADR 0003.
 
 ### Notes
 
 - Build dan unit test lokal tidak dapat dijalankan tanpa Android SDK. GitHub Actions run `47597567666` lulus: unit test, compile instrumented test, export/upload Room schema, lint, build debug APK, dan verifikasi identitas APK.
+- Live HTTP 2026-12-06: halaman ssstik merespons `200`, POST mengembalikan `ssssuccess_videoandmp3`, dan URL video hasil provider merespons `206` dengan payload MP4 (`ftyp isom`, sekitar 2,08 MB). Device test belum dijalankan.
+- Keterbatasan: `pageUrl` TikTok belum dipersistensi, sehingga retry setelah proses atau aplikasi berhenti memakai URL tersimpan yang dapat kedaluwarsa.
 - Tidak ada bypass autentikasi, CAPTCHA, atau DRM. Hanya media publik.
 
 ## [Unreleased] - Phase 10: CDN request spoofing dan fallback URL

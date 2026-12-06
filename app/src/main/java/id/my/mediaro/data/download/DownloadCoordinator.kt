@@ -326,21 +326,13 @@ class DownloadCoordinator(
         }
         if (result !is SsstikResult.Success) return request
         val primary = when (request.mediaType) {
-            MediaType.VIDEO -> result.videoUrl ?: result.hdUrl
+            MediaType.VIDEO -> result.videoUrl
             MediaType.AUDIO -> result.audioUrl
             else -> null
         } ?: return request
         val fallbacks = buildList {
             add(request.sourceUrl)
             addAll(request.fallbackUrls)
-            when (request.mediaType) {
-                MediaType.VIDEO -> {
-                    result.hdUrl?.let { add(it) }
-                    result.videoUrl?.let { add(it) }
-                }
-
-                else -> Unit
-            }
         }
             .asSequence()
             .map(String::trim)

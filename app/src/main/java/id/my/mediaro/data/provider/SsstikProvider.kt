@@ -17,13 +17,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
 
 sealed interface SsstikResult {
     data class Success(
         val videoUrl: String?,
         val audioUrl: String? = null,
-        val hdUrl: String? = null,
         val coverUrl: String? = null,
     ) : SsstikResult
 
@@ -143,11 +141,11 @@ class SsstikProvider(
                     httpStatus = response.code,
                 )
             }
-            parseResult(html, token)
+            parseResult(html)
         }
     }
 
-    private fun parseResult(html: String, token: String): SsstikResult {
+    private fun parseResult(html: String): SsstikResult {
         val document = Jsoup.parse(html, baseUrl.toString())
         var video: String? = null
         var audio: String? = null
@@ -173,47 +171,14 @@ class SsstikProvider(
             ?.trim()
             ?.trim('\'', '"')
             ?.let(::validatedUrl)
-        val hd = if (video != null) resolveHd(document, token) else null
-        if (video == null && audio == null && hd == null) {
+        if (video == null && audio == null) {
             return SsstikResult.Failure(SsstikFailureReason.UNEXPECTED_RESPONSE)
         }
         return SsstikResult.Success(
             videoUrl = video,
             audioUrl = audio,
-            hdUrl = hd,
             coverUrl = cover,
         )
-    }
-
-    private fun resolveHd(document: Document, token: String): String? {
-        val element = document.getElementById(HD_BUTTON_ID) ?: return null
-        val path = element.attr("data-directurl").trim()
-        if (path.isEmpty()) return null
-        val tt = document.selectFirst("input[name=tt]")?.attr("value")?.trim().orEmpty()
-            .ifBlank { token }
-        if (tt.isEmpty()) return null
-        val requestUrl = baseUrl.resolve(path) ?: return null
-        val body = FormBody.Builder().add("tt", tt).build()
-        val request = Request.Builder()
-            .url(requestUrl)
-            .post(body)
-            .header(HEADER_USER_AGENT, DESKTOP_USER_AGENT)
-            .header(HEADER_ACCEPT, HTML_ACCEPT)
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .header("HX-Request", "true")
-            .header("HX-Target", HD_BUTTON_ID)
-            .header("HX-Include", "[name=tt]")
-            .header("Origin", origin())
-            .header("Referer", baseUrl.toString())
-            .build()
-        return try {
-            execute(request) { response ->
-                if (response.code != 200) return@execute null
-                response.header("hx-redirect")?.let { validatedUrl(it) }
-            }
-        } catch (error: IOException) {
-            null
-        }
     }
 
     private fun extractToken(html: String): String? {
@@ -300,7 +265,6 @@ class SsstikProvider(
         private const val CLASS_VIDEO = "without_watermark"
         private const val CLASS_HD_TRIGGER = "without_watermark_hd"
         private const val CLASS_AUDIO = "music"
-        private const val HD_BUTTON_ID = "hd_download"
         private const val TRIGGER_LIMIT = "ssslimitexceed"
         private const val RICKROLL_MARKER = "rickrolled.gif"
         private val S_TT_PATTERN = Regex("""s_tt\s*=\s*['"]([^'"]+)['"]""")
