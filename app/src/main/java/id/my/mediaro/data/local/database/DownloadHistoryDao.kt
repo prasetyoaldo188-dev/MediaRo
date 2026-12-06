@@ -12,8 +12,14 @@ interface DownloadHistoryDao {
     @Query("SELECT * FROM download_history ORDER BY createdAtEpochMillis DESC")
     fun observeAll(): Flow<List<DownloadHistoryEntity>>
 
+    @Query("SELECT * FROM download_history ORDER BY createdAtEpochMillis DESC")
+    suspend fun getAll(): List<DownloadHistoryEntity>
+
     @Query("SELECT * FROM download_history WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DownloadHistoryEntity?
+
+    @Query("SELECT * FROM download_history WHERE contentUri = :contentUri LIMIT 1")
+    suspend fun getByContentUri(contentUri: String): DownloadHistoryEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: DownloadHistoryEntity)

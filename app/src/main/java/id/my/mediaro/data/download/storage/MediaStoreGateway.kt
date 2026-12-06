@@ -13,6 +13,8 @@ import java.io.OutputStream
 internal interface MediaStoreGateway {
     fun insert(values: ContentValues): Uri?
 
+    fun insert(collectionUri: Uri, values: ContentValues): Uri? = insert(values)
+
     fun update(uri: Uri, values: ContentValues): Int
 
     fun delete(uri: Uri): Int
@@ -24,6 +26,12 @@ internal interface MediaStoreGateway {
     fun isPending(uri: Uri): Boolean?
 
     fun nameExists(name: String, relativePath: String): Boolean
+
+    fun nameExists(
+        collectionUri: Uri,
+        name: String,
+        relativePath: String,
+    ): Boolean = nameExists(name, relativePath)
 
     fun openOutputStream(uri: Uri, mode: String): OutputStream?
 
@@ -38,6 +46,9 @@ internal class ContentResolverMediaStoreGateway(
     @RequiresApi(Build.VERSION_CODES.Q)
     override fun insert(values: ContentValues): Uri? =
         resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+
+    override fun insert(collectionUri: Uri, values: ContentValues): Uri? =
+        resolver.insert(collectionUri, values)
 
     override fun update(uri: Uri, values: ContentValues): Int =
         resolver.update(uri, values, null, null)
@@ -86,6 +97,27 @@ internal class ContentResolverMediaStoreGateway(
             "${MediaStore.Downloads.RELATIVE_PATH} = ?"
         resolver.query(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            projection,
+            selection,
+            arrayOf(name, relativePath),
+            null,
+        )?.use { cursor ->
+            return cursor.moveToFirst()
+        }
+        return false
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    override fun nameExists(
+        collectionUri: Uri,
+        name: String,
+        relativePath: String,
+    ): Boolean {
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
+            "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+        resolver.query(
+            collectionUri,
             projection,
             selection,
             arrayOf(name, relativePath),

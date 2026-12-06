@@ -4,14 +4,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-val MediaRoViolet = Color(0xFF6A4CF5)
-val MediaRoVioletBright = Color(0xFF8B74FF)
-val MediaRoDeepIndigo = Color(0xFF211A45)
-val MediaRoMidnight = Color(0xFF101127)
-val MediaRoCyan = Color(0xFF45D9E8)
-val MediaRoCoral = Color(0xFFFF806F)
-val MediaRoLavender = Color(0xFFEEE9FF)
-val MediaRoWarmWhite = Color(0xFFFAF9FF)
+val MediaRoTeal = Color(0xFF0B756E)
+val MediaRoTealBright = Color(0xFF2FA79E)
+val MediaRoDeepTeal = Color(0xFF063D39)
+val MediaRoGraphite = Color(0xFF101415)
+val MediaRoCyan = Color(0xFF22B8C4)
+val MediaRoOrange = Color(0xFFFF925C)
+val MediaRoMist = Color(0xFFEAF0F1)
+val MediaRoPaper = Color(0xFFF6F8F9)
 
 @Immutable
 data class MediaRoExtendedColors(
@@ -47,10 +47,10 @@ val LightExtendedColors = MediaRoExtendedColors(
     onAccentCyan = Color(0xFFFFFFFF),
     accentCyanContainer = Color(0xFFC7F5FA),
     onAccentCyanContainer = Color(0xFF00363B),
-    accentCoral = Color(0xFFB23A2A),
+    accentCoral = Color(0xFF9A4A1B),
     onAccentCoral = Color(0xFFFFFFFF),
-    accentCoralContainer = Color(0xFFFFE0D9),
-    onAccentCoralContainer = Color(0xFF3D0D06),
+    accentCoralContainer = Color(0xFFFFDCC6),
+    onAccentCoralContainer = Color(0xFF321200),
     success = Color(0xFF0B7A4A),
     onSuccess = Color(0xFFFFFFFF),
     successContainer = Color(0xFFC4F3DA),
@@ -63,11 +63,11 @@ val LightExtendedColors = MediaRoExtendedColors(
     onInfo = Color(0xFFFFFFFF),
     infoContainer = Color(0xFFD9E7FF),
     onInfoContainer = Color(0xFF001B3D),
-    heroStart = Color(0xFF2A1A5E),
-    heroMiddle = Color(0xFF4B33CC),
-    heroEnd = Color(0xFF6A4CF5),
-    heroGlow = Color(0xFF45D9E8),
-    heroHighlight = Color(0xFFFF806F),
+    heroStart = Color(0xFF063B38),
+    heroMiddle = Color(0xFF0A5D57),
+    heroEnd = Color(0xFF0B756E),
+    heroGlow = Color(0xFF22B8C4),
+    heroHighlight = Color(0xFFFF925C),
 )
 
 val DarkExtendedColors = MediaRoExtendedColors(
@@ -75,10 +75,10 @@ val DarkExtendedColors = MediaRoExtendedColors(
     onAccentCyan = Color(0xFF00363B),
     accentCyanContainer = Color(0xFF0B3A40),
     onAccentCyanContainer = Color(0xFFC7F5FA),
-    accentCoral = Color(0xFFFFB4A3),
-    onAccentCoral = Color(0xFF5B1507),
-    accentCoralContainer = Color(0xFF4A1A12),
-    onAccentCoralContainer = Color(0xFFFFDAD2),
+    accentCoral = Color(0xFFFFB68C),
+    onAccentCoral = Color(0xFF522200),
+    accentCoralContainer = Color(0xFF4A2A12),
+    onAccentCoralContainer = Color(0xFFFFDCC6),
     success = Color(0xFF67E0A3),
     onSuccess = Color(0xFF00391F),
     successContainer = Color(0xFF0E3A28),
@@ -91,11 +91,11 @@ val DarkExtendedColors = MediaRoExtendedColors(
     onInfo = Color(0xFF001B3D),
     infoContainer = Color(0xFF12305C),
     onInfoContainer = Color(0xFFD9E7FF),
-    heroStart = Color(0xFF191340),
-    heroMiddle = Color(0xFF35208F),
-    heroEnd = Color(0xFF5B3FE0),
-    heroGlow = Color(0xFF45D9E8),
-    heroHighlight = Color(0xFFFF806F),
+    heroStart = Color(0xFF042D2A),
+    heroMiddle = Color(0xFF07423D),
+    heroEnd = Color(0xFF0A5D57),
+    heroGlow = Color(0xFF22B8C4),
+    heroHighlight = Color(0xFFFF925C),
 )
 
 val LocalMediaRoExtendedColors = staticCompositionLocalOf { LightExtendedColors }

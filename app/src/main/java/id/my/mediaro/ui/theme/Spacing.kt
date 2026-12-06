@@ -12,7 +12,7 @@ object MediaRoSpacing {
     val xxl = 32.dp
     val xxxl = 40.dp
 
-    val screenHorizontal = 20.dp
-    val screenVertical = 20.dp
-    val contentMaxWidth = 720.dp
+    val screenHorizontal = 24.dp
+    val screenVertical = 24.dp
+    val contentMaxWidth = 760.dp
 }

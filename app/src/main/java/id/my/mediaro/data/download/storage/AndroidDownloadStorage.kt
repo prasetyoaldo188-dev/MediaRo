@@ -30,11 +30,7 @@ class AndroidDownloadStorage internal constructor(
 
     @Suppress("DEPRECATION")
     override suspend fun availableBytes(): Long {
-        val directory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            Environment.getExternalStorageDirectory()
-        } else {
-            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
-        }
+        val directory = Environment.getExternalStorageDirectory()
         return try {
             StatFs(directory.absolutePath).availableBytes
         } catch (error: RuntimeException) {
@@ -188,18 +184,20 @@ class AndroidDownloadStorage internal constructor(
         }
 
         val baseName = DownloadFileNameSanitizer.sanitize(
-            rawName = proposedDisplayName ?: task.displayName,
-            fallbackBase = task.displayName,
+            rawName = task.displayName,
+            fallbackBase = proposedDisplayName ?: task.displayName,
             format = task.format,
         )
-        val uniqueName = uniqueMediaStoreName(baseName)
+        val collectionUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val relativePath = DOWNLOAD_RELATIVE_PATH
+        val uniqueName = uniqueMediaStoreName(baseName, collectionUri, relativePath)
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, uniqueName)
-            put(MediaStore.Downloads.MIME_TYPE, mimeTypeFor(task))
-            put(MediaStore.Downloads.RELATIVE_PATH, RELATIVE_PATH)
-            put(MediaStore.Downloads.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueName)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeTypeFor(task))
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = mediaStore.insert(values)
+        val uri = mediaStore.insert(collectionUri, values)
             ?: throw IOException("Tidak dapat membuat file unduhan.")
         return DownloadStorageTarget(
             destinationUri = uri.toString(),
@@ -231,7 +229,7 @@ class AndroidDownloadStorage internal constructor(
             throw IOException("Ukuran file unduhan tidak cocok setelah disimpan.")
         }
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.IS_PENDING, 0)
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
         }
         val updated = try {
             mediaStore.update(uri, values)
@@ -303,9 +301,9 @@ class AndroidDownloadStorage internal constructor(
         task: DownloadTask,
         proposedDisplayName: String?,
     ): DownloadStorageTarget {
-        val directory = downloadDirectory()
+        val directory = publicDownloadDirectory()
         runCatching { directory.mkdirs() }
-        val partialDirectory = File(directory, PARTIAL_DIRECTORY)
+        val partialDirectory = partialDirectory()
         runCatching { partialDirectory.mkdirs() }
 
         val existingPartial = task.partialPath?.let(::File)
@@ -400,8 +398,8 @@ class AndroidDownloadStorage internal constructor(
         task: DownloadTask,
         proposedDisplayName: String?,
     ): String = DownloadFileNameSanitizer.sanitize(
-        rawName = proposedDisplayName ?: task.displayName,
-        fallbackBase = task.displayName,
+        rawName = task.displayName,
+        fallbackBase = proposedDisplayName ?: task.displayName,
         format = task.format,
     )
 
@@ -423,20 +421,31 @@ class AndroidDownloadStorage internal constructor(
         return fallback
     }
 
-    private fun downloadDirectory(): File {
+    @Suppress("DEPRECATION")
+    private fun publicDownloadDirectory(): File =
+        File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            DIRECTORY_NAME,
+        )
+
+    private fun partialDirectory(): File {
         val external = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
         return if (external != null) {
-            File(external, DIRECTORY_NAME)
+            File(external, "$DIRECTORY_NAME/$PARTIAL_DIRECTORY")
         } else {
-            File(context.filesDir, "Download/$DIRECTORY_NAME")
+            File(context.filesDir, "Download/$DIRECTORY_NAME/$PARTIAL_DIRECTORY")
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun uniqueMediaStoreName(requestedName: String): String {
-        if (!mediaStore.nameExists(requestedName, RELATIVE_PATH)) return requestedName
+    private fun uniqueMediaStoreName(
+        requestedName: String,
+        collectionUri: Uri,
+        relativePath: String,
+    ): String {
+        if (!mediaStore.nameExists(collectionUri, requestedName, relativePath)) return requestedName
         return numberedName(requestedName) { candidate ->
-            !mediaStore.nameExists(candidate, RELATIVE_PATH)
+            !mediaStore.nameExists(collectionUri, candidate, relativePath)
         }
     }
 
@@ -472,7 +481,7 @@ class AndroidDownloadStorage internal constructor(
         }
 
     private companion object {
-        const val RELATIVE_PATH = "Download/MediaRo/"
+        const val DOWNLOAD_RELATIVE_PATH = "Download/MediaRo/"
         const val DIRECTORY_NAME = "MediaRo"
         const val PARTIAL_DIRECTORY = ".partial"
         const val MAX_COLLISION_ATTEMPTS = 99

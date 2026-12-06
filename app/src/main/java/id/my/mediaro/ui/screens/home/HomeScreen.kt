@@ -3,7 +3,6 @@ package id.my.mediaro.ui.screens.home
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -276,19 +274,14 @@ fun HomeScreen(
 @Composable
 private fun HomeHero(networkStatus: NetworkStatus) {
     val ext = LocalMediaRoExtendedColors.current
-    val heroBrush = Brush.linearGradient(
-        listOf(ext.heroStart, ext.heroMiddle, ext.heroEnd),
-    )
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = Color.Transparent,
+        color = ext.heroStart,
         shadowElevation = 0.dp,
     ) {
         Column(
-            modifier = Modifier
-                .background(heroBrush)
-                .padding(MediaRoSpacing.lg),
+            modifier = Modifier.padding(MediaRoSpacing.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MediaRoBrandMark(inverted = true, size = 40.dp, iconSize = 22.dp)

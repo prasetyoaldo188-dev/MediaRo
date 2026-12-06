@@ -11,6 +11,8 @@ import id.my.mediaro.data.download.notification.DownloadNotificationManager
 import id.my.mediaro.data.download.scheduler.AndroidDownloadScheduler
 import id.my.mediaro.data.download.storage.AndroidDownloadStorage
 import id.my.mediaro.data.download.storage.DownloadFileExporter
+import id.my.mediaro.data.library.MediaLibraryRepository
+import id.my.mediaro.data.library.MediaStoreLibrary
 import id.my.mediaro.data.local.database.MediaRoDatabase
 import id.my.mediaro.data.local.preferences.ThemePreferencesDataSource
 import id.my.mediaro.data.media.DrmDetector
@@ -60,6 +62,12 @@ class AppContainer(context: Context) {
 
     val downloadHistoryRepository: DownloadHistoryRepository =
         DownloadHistoryRepositoryImpl(database.downloadHistoryDao())
+
+    val mediaStoreLibrary = MediaStoreLibrary(applicationContext)
+    val mediaLibraryRepository = MediaLibraryRepository(
+        library = mediaStoreLibrary,
+        historyRepository = downloadHistoryRepository,
+    )
 
     val downloadTaskRepository: DownloadTaskRepository = DownloadTaskRepositoryImpl(
         dao = database.downloadTaskDao(),

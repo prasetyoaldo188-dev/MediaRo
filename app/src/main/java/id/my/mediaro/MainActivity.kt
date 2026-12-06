@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
                 downloadHistoryRepository = container.downloadHistoryRepository,
                 downloadCoordinator = container.downloadCoordinator,
                 downloadFileExporter = container.downloadFileExporter,
+                mediaStoreLibrary = container.mediaStoreLibrary,
+                mediaLibraryRepository = container.mediaLibraryRepository,
                 sharedUrlText = sharedUrlText.value,
                 onSharedUrlConsumed = {
                     sharedUrlText.value = null

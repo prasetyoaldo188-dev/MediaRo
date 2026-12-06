@@ -58,15 +58,21 @@ class DownloadFileExporter(
             ?.use { cursor -> cursor.moveToFirst() } ?: true
     }.getOrDefault(true)
 
+    @Suppress("DEPRECATION")
     private fun fileProviderRoot(name: String): File? {
         val external = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
             ?.let { File(it, DIRECTORY_NAME) }
         val internal = File(appContext.filesDir, "Download/$DIRECTORY_NAME")
+        val public = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            DIRECTORY_NAME,
+        )
         return when (name) {
             "mediaro_downloads" -> external ?: internal
             "mediaro_partials" -> File(external ?: internal, PARTIAL_DIRECTORY)
             "mediaro_internal_downloads" -> internal
             "mediaro_internal_partials" -> File(internal, PARTIAL_DIRECTORY)
+            "mediaro_public_downloads" -> public
             else -> null
         }
     }

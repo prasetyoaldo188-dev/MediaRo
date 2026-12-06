@@ -45,7 +45,21 @@ class AndroidDownloadStorageTest {
         assertEquals(1, values.getAsInteger(MediaStore.Downloads.IS_PENDING) ?: 0)
         assertEquals("video/mp4", values.getAsString(MediaStore.Downloads.MIME_TYPE))
         assertEquals("video.mp4", values.getAsString(MediaStore.Downloads.DISPLAY_NAME))
-        assertEquals("Download/MediaRo/", values.getAsString(MediaStore.Downloads.RELATIVE_PATH))
+        assertEquals("Download/MediaRo/", values.getAsString(MediaStore.MediaColumns.RELATIVE_PATH))
+    }
+
+    @Test
+    fun preparePrefersTitleOverContentDispositionName() = runTest {
+        val gateway = FakeMediaStoreGateway()
+        val storage = AndroidDownloadStorage(context, gateway)
+
+        val target = storage.prepare(task(), "ssstik.io_1720000000.mp4")
+
+        assertEquals("video.mp4", target.displayName)
+        assertEquals(
+            "video.mp4",
+            requireNotNull(gateway.insertedValues).getAsString(MediaStore.MediaColumns.DISPLAY_NAME),
+        )
     }
 
     @Test

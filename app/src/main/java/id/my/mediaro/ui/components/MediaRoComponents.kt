@@ -38,8 +38,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,7 +51,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import id.my.mediaro.R
+import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.ui.navigation.MediaRoDestination
 import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 import id.my.mediaro.ui.theme.MediaRoSpacing
@@ -292,6 +296,51 @@ fun MediaRoIconTile(
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(iconSize),
+            )
+        }
+    }
+}
+
+@Composable
+fun MediaRoMediaThumbnail(
+    uri: String?,
+    mediaType: MediaType,
+    modifier: Modifier = Modifier,
+    size: Dp = 56.dp,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.small,
+) {
+    val context = LocalContext.current
+    val fallbackIcon = when (mediaType) {
+        MediaType.VIDEO -> R.drawable.ic_video
+        MediaType.AUDIO -> R.drawable.ic_audio
+        MediaType.IMAGE -> R.drawable.ic_image
+        else -> R.drawable.ic_folder
+    }
+    Surface(
+        modifier = modifier.size(size),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        if (uri.isNullOrBlank() || mediaType == MediaType.AUDIO) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(fallbackIcon),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        } else {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(uri)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                placeholder = painterResource(fallbackIcon),
+                error = painterResource(fallbackIcon),
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -565,27 +614,15 @@ fun MediaRoPrimaryButton(
     enabled: Boolean = true,
     @DrawableRes iconRes: Int? = null,
 ) {
-    val ext = LocalMediaRoExtendedColors.current
     val shape = MaterialTheme.shapes.medium
-    val brush = Brush.linearGradient(
-        listOf(ext.heroMiddle, ext.heroEnd),
-    )
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier
-            .heightIn(min = 52.dp)
-            .then(
-                if (enabled) {
-                    Modifier.background(brush, shape)
-                } else {
-                    Modifier
-                },
-            ),
+        modifier = modifier.heightIn(min = 52.dp),
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            contentColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),

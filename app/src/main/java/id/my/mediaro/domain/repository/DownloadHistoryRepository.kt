@@ -6,7 +6,11 @@ import kotlinx.coroutines.flow.Flow
 interface DownloadHistoryRepository {
     fun observeAll(): Flow<List<DownloadedMedia>>
 
+    suspend fun getAll(): List<DownloadedMedia> = emptyList()
+
     suspend fun getById(id: String): DownloadedMedia?
+
+    suspend fun getByContentUri(contentUri: String): DownloadedMedia? = null
 
     suspend fun insert(item: DownloadedMedia)
 

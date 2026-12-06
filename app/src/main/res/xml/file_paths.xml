@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <external-path
+        name="mediaro_public_downloads"
+        path="Download/MediaRo/" />
     <external-files-path
         name="mediaro_downloads"
         path="Download/MediaRo/" />

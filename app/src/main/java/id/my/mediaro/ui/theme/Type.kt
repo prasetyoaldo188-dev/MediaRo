@@ -12,22 +12,22 @@ val MediaRoTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = MediaRoFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 44.sp,
-        lineHeight = 50.sp,
+        fontSize = 42.sp,
+        lineHeight = 48.sp,
         letterSpacing = (-0.8).sp,
     ),
     displayMedium = TextStyle(
         fontFamily = MediaRoFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 38.sp,
-        lineHeight = 44.sp,
+        fontSize = 36.sp,
+        lineHeight = 42.sp,
         letterSpacing = (-0.6).sp,
     ),
     displaySmall = TextStyle(
         fontFamily = MediaRoFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 34.sp,
-        lineHeight = 40.sp,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
         letterSpacing = (-0.5).sp,
     ),
     headlineLarge = TextStyle(
@@ -39,7 +39,7 @@ val MediaRoTypography = Typography(
     ),
     headlineMedium = TextStyle(
         fontFamily = MediaRoFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
         lineHeight = 32.sp,
         letterSpacing = (-0.3).sp,
@@ -73,13 +73,13 @@ val MediaRoTypography = Typography(
         fontFamily = MediaRoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        lineHeight = 24.sp,
+        lineHeight = 25.sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = MediaRoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
+        lineHeight = 21.sp,
     ),
     bodySmall = TextStyle(
         fontFamily = MediaRoFontFamily,

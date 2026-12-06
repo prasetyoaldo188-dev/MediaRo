@@ -13,9 +13,17 @@ class DownloadHistoryRepositoryImpl(
     override fun observeAll(): Flow<List<DownloadedMedia>> =
         dao.observeAll().map { entities -> entities.map(DownloadHistoryEntity::toDomain) }
 
+    override suspend fun getAll(): List<DownloadedMedia> =
+        dao.getAll().map(DownloadHistoryEntity::toDomain)
+
     override suspend fun getById(id: String): DownloadedMedia? {
         require(id.isNotBlank()) { "ID media tidak boleh kosong." }
         return dao.getById(id)?.toDomain()
+    }
+
+    override suspend fun getByContentUri(contentUri: String): DownloadedMedia? {
+        require(contentUri.isNotBlank()) { "Content URI tidak boleh kosong." }
+        return dao.getByContentUri(contentUri)?.toDomain()
     }
 
     override suspend fun insert(item: DownloadedMedia) {

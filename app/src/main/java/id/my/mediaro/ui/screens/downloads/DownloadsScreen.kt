@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,7 +55,7 @@ import id.my.mediaro.ui.components.MediaRoCard
 import id.my.mediaro.ui.components.MediaRoEmptyState
 import id.my.mediaro.ui.components.MediaRoFilterChip
 import id.my.mediaro.ui.components.MediaRoFilterRow
-import id.my.mediaro.ui.components.MediaRoIconTile
+import id.my.mediaro.ui.components.MediaRoMediaThumbnail
 import id.my.mediaro.ui.components.MediaRoScreen
 import id.my.mediaro.ui.components.MediaRoStatusTag
 import id.my.mediaro.ui.components.MediaRoStatusTone
@@ -278,12 +279,15 @@ private fun DownloadTaskCard(
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
-    MediaRoCard(modifier = Modifier.testTag("download-task-${task.id}")) {
+    MediaRoCard(
+        modifier = Modifier
+            .testTag("download-task-${task.id}")
+            .animateContentSize(),
+    ) {
         Row(verticalAlignment = Alignment.Top) {
-            MediaRoIconTile(
-                iconRes = mediaIcon(task.mediaType),
-                containerColor = task.status.tone().containerColor(),
-                contentColor = task.status.tone().contentColor(),
+            MediaRoMediaThumbnail(
+                uri = task.destinationUri,
+                mediaType = task.mediaType,
             )
             Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
             Column(modifier = Modifier.weight(1f)) {
@@ -520,13 +524,6 @@ private fun errorLabelRes(error: DownloadError): Int = when (error) {
     DownloadError.UNSUPPORTED_MANIFEST -> R.string.download_error_manifest
     DownloadError.INTERRUPTED -> R.string.download_error_interrupted
     DownloadError.UNKNOWN -> R.string.download_error_unknown
-}
-
-private fun mediaIcon(mediaType: MediaType): Int = when (mediaType) {
-    MediaType.VIDEO -> R.drawable.ic_video
-    MediaType.AUDIO -> R.drawable.ic_audio
-    MediaType.IMAGE -> R.drawable.ic_image
-    else -> R.drawable.ic_download
 }
 
 private fun detailsText(task: DownloadTask): String {

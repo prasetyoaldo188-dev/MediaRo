@@ -368,6 +368,12 @@
     <string name="files_delete_confirm">Hapus</string>
     <string name="files_delete_success">File dihapus.</string>
     <string name="files_delete_failed">File tidak dapat dihapus.</string>
+    <string name="files_permission_title">Izinkan akses file</string>
+    <string name="files_permission_body">MediaRo perlu membaca folder MediaRo agar file yang sudah diunduh tetap terlihat setelah aplikasi dipasang ulang.</string>
+    <string name="files_permission_action">Izinkan akses</string>
+    <string name="files_permission_denied">Akses file tidak diberikan. File tetap tersimpan di perangkat.</string>
+    <string name="storage_permission_denied">Izin penyimpanan dibutuhkan agar file dapat diunduh.</string>
+    <string name="files_open_missing">File sudah tidak ada di perangkat.</string>
     <string name="files_export_success">File diekspor.</string>
     <string name="files_export_failed">File tidak dapat diekspor.</string>
     <string name="files_open_chooser">Buka file dengan</string>

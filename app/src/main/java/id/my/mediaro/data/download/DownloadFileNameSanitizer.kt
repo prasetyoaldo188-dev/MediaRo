@@ -1,41 +1,22 @@
 package id.my.mediaro.data.download
 
 import id.my.mediaro.domain.model.MediaFormat
+import id.my.mediaro.util.MediaFileNameSanitizer
 import java.net.URLDecoder
-import java.util.Locale
 
 object DownloadFileNameSanitizer {
-    private const val MAX_BASE_LENGTH = 80
-    private val illegalCharacters = Regex("""[\\/:*?"<>|\u0000-\u001F\u007F]""")
-    private val repeatedWhitespace = Regex("""\s+""")
-    private val reservedNames = setOf(
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-    )
+    private val knownExtensions = MediaFormat.entries.map { it.storageValue }
 
     fun sanitize(
         rawName: String?,
         fallbackBase: String,
         format: MediaFormat,
-    ): String {
-        val extension = extensionFor(format)
-        val cleaned = cleanBase(rawName)
-            .ifBlank { cleanBase(fallbackBase) }
-            .ifBlank { "mediaro-media" }
-            .let { removeKnownExtension(it) }
-            .take(MAX_BASE_LENGTH)
-            .trim()
-            .trimEnd('.')
-            .ifBlank { "mediaro-media" }
-        val reservedStem = cleaned.substringBefore('.').uppercase(Locale.ROOT)
-        val safeBase = if (reservedStem in reservedNames) {
-            "mediaro-$cleaned"
-        } else {
-            cleaned
-        }
-        return "$safeBase.$extension"
-    }
+    ): String = MediaFileNameSanitizer.sanitize(
+        rawName = rawName,
+        fallbackBase = fallbackBase,
+        extension = extensionFor(format),
+        knownExtensions = knownExtensions,
+    )
 
     fun parseContentDisposition(value: String?): String? {
         val header = value?.trim().orEmpty()
@@ -78,27 +59,6 @@ object DownloadFileNameSanitizer {
         MediaFormat.AVIF -> "avif"
         MediaFormat.HEIC -> "heic"
         MediaFormat.UNKNOWN -> "bin"
-    }
-
-    private fun cleanBase(value: String?): String {
-        val withoutPath = value
-            ?.substringAfterLast('/')
-            ?.substringAfterLast('\\')
-            .orEmpty()
-        return withoutPath
-            .replace(illegalCharacters, " ")
-            .replace(repeatedWhitespace, " ")
-            .trim()
-            .trimStart('.')
-            .trim()
-    }
-
-    private fun removeKnownExtension(value: String): String {
-        val dot = value.lastIndexOf('.')
-        if (dot <= 0 || dot == value.lastIndex) return value
-        val suffix = value.substring(dot + 1).lowercase(Locale.ROOT)
-        val known = MediaFormat.entries.any { it.storageValue == suffix }
-        return if (known) value.substring(0, dot).trim() else value
     }
 
     private fun decodeExtendedValue(value: String): String? {
