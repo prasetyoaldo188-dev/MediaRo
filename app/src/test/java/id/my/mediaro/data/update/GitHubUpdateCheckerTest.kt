@@ -1,9 +1,9 @@
 package id.my.mediaro.data.update
 
-import id.my.mediaro.data.network.http.MediaRoHttpClient
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -80,7 +80,7 @@ class GitHubUpdateCheckerTest {
     private suspend fun check(body: String, code: Int = 200) =
         withServer(body, code) { server ->
             GitHubUpdateChecker(
-                client = MediaRoHttpClient.create(),
+                client = OkHttpClient(),
                 endpoint = server.url("/releases/latest"),
             ).checkForUpdate("0.3.1")
         }
