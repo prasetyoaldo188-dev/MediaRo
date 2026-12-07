@@ -19,13 +19,13 @@ Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Ch
 - Progres unduhan yang dikirim ke UI di-*sample* setiap 500 ms agar pembaruan Room tidak memicu ANR.
 - Operasi MediaStore di `MediaLibraryRepository` dan parsing/ekstraksi tautan di `ScraperRepositoryImpl` dibungkus `Dispatchers.IO`.
 - Versi naik ke `0.3.1` (`versionCode 4`); `AppIdentityTest` dan pemeriksaan identitas CI diselaraskan.
-- Workflow CI memverifikasi versi baru, memastikan nama tag sama dengan `versionName`, dan dapat menerbitkan GitHub Release saat tag rilis di-push.
+- Workflow CI memverifikasi versi baru, dan workflow signed release terpicu oleh tag `v*` atau dispatch manual dengan konfirmasi `RELEASE`; tag harus sama dengan `versionName`.
 
 ### Notes
 
-- Build, unit test, lint, dan device test belum dijalankan ulang setelah perubahan ini karena Android SDK tidak tersedia di Termux. Verifikasi harus melalui GitHub Actions.
-- Rilis otomatis dipicu oleh tag `v*` (bukan setiap push branch) agar tidak menerbitkan APK tanpa persetujuan eksplisit.
-- Asset rilis dari CI adalah APK debug; untuk distribusi produksi tetap gunakan workflow signed release dengan keystore GitHub Secrets.
+- Build, unit test, dan lint diverifikasi melalui GitHub Actions run `47747783682`; device test di Redmi 13 belum dijalankan.
+- Rilis dipicu oleh tag `v*` atau dispatch manual, bukan setiap push branch, agar tidak menerbitkan APK tanpa persetujuan eksplisit.
+- Aset rilis berasal dari workflow signed release dengan keystore GitHub Secrets, verifikasi signature, identitas APK, dan SHA-256. APK debug hanya tersedia sebagai artifact CI, bukan aset rilis.
 
 ## [Unreleased] - Phase 12: Premium UX dan pemutar media
 
