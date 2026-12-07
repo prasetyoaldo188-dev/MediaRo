@@ -423,7 +423,13 @@
 
     <string name="home_batch_toggle">Massal</string>
     <string name="home_batch_menu">Mode massal</string>
-    <string name="home_batch_exit">Kembali ke mode satuan</string>
+    <string name="home_batch_exit">Kembali ke satu tautan</string>
+    <string name="home_batch_action">Beberapa tautan sekaligus</string>
+    <string name="home_supported_platforms">TikTok, Instagram, YouTube, X, dan Reddit.</string>
+    <string name="home_analyze_loading">Memeriksa tautan…</string>
+    <string name="home_media_audio">Audio</string>
+    <string name="home_quality_choose">Pilih kualitas</string>
+    <string name="home_footer_note">Tautan diperiksa di perangkat. Tanpa akun, tanpa cloud.</string>
     <string name="home_more_options">Opsi beranda</string>
     <string name="home_batch_input_title">Tempel beberapa tautan</string>
     <string name="home_batch_input_body">Satu tautan per baris, maksimal 12 tautan. MediaRo memeriksa semuanya secara berurutan.</string>

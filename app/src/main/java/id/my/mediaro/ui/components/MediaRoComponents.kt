@@ -321,6 +321,7 @@ fun MediaRoNotice(
                     Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
                     TextButton(
                         onClick = onAction,
+                        modifier = Modifier.heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = MediaRoSpacing.xs),
                     ) {
                         Text(

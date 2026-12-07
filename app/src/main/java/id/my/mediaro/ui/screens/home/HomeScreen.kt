@@ -3,20 +3,11 @@ package id.my.mediaro.ui.screens.home
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,25 +18,17 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -55,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -68,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -78,12 +61,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,7 +78,6 @@ import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.NetworkState
-import id.my.mediaro.domain.model.PlatformType
 import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
@@ -110,19 +90,20 @@ import id.my.mediaro.domain.repository.UrlDetectionRepository
 import id.my.mediaro.domain.usecase.HeroMedia
 import id.my.mediaro.domain.usecase.HeroQuality
 import id.my.mediaro.domain.usecase.HeroQualityKind
-import id.my.mediaro.domain.provider.ScraperProviderFactory
 import id.my.mediaro.domain.usecase.SmartQualitySelector
 import id.my.mediaro.ui.components.MediaRoBrandMark
 import id.my.mediaro.ui.components.MediaRoConnectivityStatus
 import id.my.mediaro.ui.components.MediaRoIconTile
 import id.my.mediaro.ui.components.MediaRoLoadingGlyph
+import id.my.mediaro.ui.components.MediaRoNotice
 import id.my.mediaro.ui.components.MediaRoPrimaryButton
 import id.my.mediaro.ui.components.MediaRoScraperResultCard
 import id.my.mediaro.ui.components.MediaRoShimmer
 import id.my.mediaro.ui.components.MediaRoShimmerLine
+import id.my.mediaro.ui.components.MediaRoStatusTag
+import id.my.mediaro.ui.components.MediaRoStatusTone
 import id.my.mediaro.ui.components.MediaRoUrlResultCard
 import id.my.mediaro.ui.components.MediaRoVideoPreviewDialog
-import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.ByteSizeFormatter
@@ -144,7 +125,6 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    val haptics = LocalHapticFeedback.current
     val clipboard = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
@@ -156,20 +136,14 @@ fun HomeScreen(
     val batchState by scraperViewModel.batchState.collectAsState()
     var url by rememberSaveable { mutableStateOf("") }
     var batchMode by rememberSaveable { mutableStateOf(false) }
-    var selectedPlatform by rememberSaveable { mutableStateOf(PlatformType.TIKTOK) }
-    var selectedServerId by rememberSaveable {
-        mutableStateOf(ScraperProviderFactory.DEFAULT_SERVER_ID)
-    }
     var result by remember { mutableStateOf<UrlDetectionResult?>(null) }
     var showQualitySheet by rememberSaveable { mutableStateOf(false) }
-    var lastAutoSheetResult by rememberSaveable { mutableStateOf<String?>(null) }
     var previewRequest by remember { mutableStateOf<PreviewRequest?>(null) }
 
     fun analyze(input: String) {
         val trimmed = input.trim()
         focusManager.clearFocus()
         showQualitySheet = false
-        lastAutoSheetResult = null
         previewRequest = null
         if (trimmed.isEmpty()) {
             result = null
@@ -180,7 +154,6 @@ fun HomeScreen(
         scraperViewModel.resetBatch()
         val detection = urlDetectionRepository.detect(trimmed)
         result = detection
-        PlatformType.from(detection.detectedUrl?.platform)?.let { selectedPlatform = it }
         url = detection.detectedUrl?.normalizedUrl
             ?: detection.candidates.firstOrNull()?.normalizedUrl
             ?: trimmed.take(MAX_INPUT_LENGTH)
@@ -197,7 +170,6 @@ fun HomeScreen(
         val trimmed = input.trim()
         focusManager.clearFocus()
         showQualitySheet = false
-        lastAutoSheetResult = null
         previewRequest = null
         if (trimmed.isEmpty()) {
             result = null
@@ -263,73 +235,39 @@ fun HomeScreen(
         onSharedUrlConsumed()
     }
 
-    LaunchedEffect(hero, scraperState.result?.requestUrl) {
-        val resultKey = scraperState.result?.requestUrl
-        if (hero != null && resultKey != null && resultKey != lastAutoSheetResult) {
-            lastAutoSheetResult = resultKey
-            showQualitySheet = true
-        }
-    }
-
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = MediaRoSpacing.xxl),
     ) {
         item {
-            DashboardHero(
+            HomeIntro(
                 networkStatus = networkStatus,
-                batchMode = batchMode,
-                onToggleBatchMode = ::toggleBatchMode,
-            ) {
-                FloatingSearchBar(
-                    value = url,
-                    onValueChange = { value ->
-                        val limit = if (batchMode) MAX_BATCH_INPUT_LENGTH else MAX_INPUT_LENGTH
-                        val next = value.take(limit)
-                        if (next != url) {
-                            url = next
-                            result = null
-                            showQualitySheet = false
-                            scraperViewModel.reset()
-                            scraperViewModel.resetBatch()
-                        }
-                    },
-                    batchMode = batchMode,
-                    isLoading = scraperState.isLoading,
-                    onPaste = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        pasteFromClipboard()
-                    },
-                    onClear = {
-                        url = ""
+                value = url,
+                onValueChange = { value ->
+                    val limit = if (batchMode) MAX_BATCH_INPUT_LENGTH else MAX_INPUT_LENGTH
+                    val next = value.take(limit)
+                    if (next != url) {
+                        url = next
                         result = null
                         showQualitySheet = false
-                        previewRequest = null
                         scraperViewModel.reset()
                         scraperViewModel.resetBatch()
-                        focusManager.clearFocus()
-                    },
-                    onAnalyze = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        runAnalysis(url)
-                    },
-                )
-            }
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(MediaRoSpacing.xl))
-            PlatformCards(
-                selected = selectedPlatform,
-                onSelect = { platform -> selectedPlatform = platform },
-            )
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
-            ServerSection(
-                selectedServerId = selectedServerId,
-                onSelect = { selectedServerId = it },
+                    }
+                },
+                batchMode = batchMode,
+                isLoading = scraperState.isLoading,
+                onPaste = ::pasteFromClipboard,
+                onClear = {
+                    url = ""
+                    result = null
+                    showQualitySheet = false
+                    previewRequest = null
+                    scraperViewModel.reset()
+                    scraperViewModel.resetBatch()
+                    focusManager.clearFocus()
+                },
+                onAnalyze = { runAnalysis(url) },
+                onToggleBatchMode = ::toggleBatchMode,
             )
         }
 
@@ -341,10 +279,20 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
                 ) {
-                    OfflineCard(
-                        retryEnabled = url.isNotBlank(),
-                        onRetry = {
-                            if (url.isNotBlank()) runAnalysis(url)
+                    MediaRoNotice(
+                        iconRes = R.drawable.ic_info,
+                        title = stringResource(R.string.home_offline_title),
+                        description = stringResource(R.string.home_offline_body),
+                        tone = MediaRoStatusTone.WARNING,
+                        actionLabel = if (url.isNotBlank()) {
+                            stringResource(R.string.home_offline_retry)
+                        } else {
+                            null
+                        },
+                        onAction = if (url.isNotBlank()) {
+                            { runAnalysis(url) }
+                        } else {
+                            null
                         },
                     )
                 }
@@ -353,31 +301,22 @@ fun HomeScreen(
 
         if (!batchMode) {
             item {
-                Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
                 Column(
                     modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
                 ) {
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
                     AnimatedVisibility(
                         visible = scraperState.isLoading,
-                        enter = fadeIn(tween(180)),
-                        exit = fadeOut(tween(140)),
+                        enter = fadeIn(tween(240)),
+                        exit = fadeOut(tween(120)),
                     ) {
                         HeroShimmerCard(onCancel = scraperViewModel::cancel)
                     }
 
                     AnimatedVisibility(
                         visible = hero != null && !scraperState.isLoading,
-                        enter = fadeIn(tween(220)) + scaleIn(
-                            initialScale = 0.94f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMediumLow,
-                            ),
-                        ),
-                        exit = fadeOut(tween(140)) + scaleOut(
-                            targetScale = 0.96f,
-                            animationSpec = tween(140),
-                        ),
+                        enter = fadeIn(tween(240)),
+                        exit = fadeOut(tween(120)),
                     ) {
                         hero?.let { media ->
                             HeroSection(
@@ -385,9 +324,8 @@ fun HomeScreen(
                                 onPlay = { candidate ->
                                     previewRequest = PreviewRequest(candidate.url, media.title)
                                 },
-                                onChooseQuality = {
-                                    showQualitySheet = true
-                                },
+                                onChooseQuality = { showQualitySheet = true },
+                                onDownloadCandidate = onDownloadCandidate,
                             )
                         }
                     }
@@ -468,23 +406,7 @@ fun HomeScreen(
         }
 
         item {
-            Spacer(modifier = Modifier.height(MediaRoSpacing.xl))
-            Column(
-                modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
-            ) {
-                Text(
-                    text = stringResource(R.string.home_privacy_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(MediaRoSpacing.md))
-                Text(
-                    text = stringResource(R.string.home_version, BuildConfig.VERSION_NAME),
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            HomeFooter()
         }
     }
 
@@ -512,334 +434,8 @@ fun HomeScreen(
 }
 
 @Composable
-private fun DashboardHero(
+private fun HomeIntro(
     networkStatus: NetworkStatus,
-    batchMode: Boolean,
-    onToggleBatchMode: () -> Unit,
-    searchBar: @Composable () -> Unit,
-) {
-    val haptics = LocalHapticFeedback.current
-    var menuExpanded by remember { mutableStateOf(false) }
-
-    Box(
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = MediaRoSpacing.screenHorizontal,
-                    vertical = MediaRoSpacing.lg,
-                ),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MediaRoBrandMark(size = 40.dp, iconSize = 22.dp)
-                Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Text(
-                        text = stringResource(R.string.app_tagline),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                MediaRoConnectivityStatus(
-                    status = networkStatus,
-                    showDetail = false,
-                )
-                Box {
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            menuExpanded = true
-                        },
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_more_vert),
-                            contentDescription = stringResource(R.string.home_more_options),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(
-                                        if (batchMode) {
-                                            R.string.home_batch_exit
-                                        } else {
-                                            R.string.home_batch_menu
-                                        },
-                                    ),
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_link),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleBatchMode()
-                            },
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(MediaRoSpacing.xxl))
-            Text(
-                text = stringResource(R.string.home_hero_title),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
-            Text(
-                text = stringResource(R.string.home_hero_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
-            searchBar()
-        }
-    }
-}
-
-@Composable
-private fun PlatformCards(
-    selected: PlatformType,
-    onSelect: (PlatformType) -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
-        ) {
-            Text(
-                text = stringResource(R.string.home_platform_section),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
-            Text(
-                text = stringResource(R.string.home_platform_section_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = MediaRoSpacing.screenHorizontal),
-            horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.sm),
-        ) {
-            items(PlatformType.entries, key = { it.name }) { platform ->
-                PlatformCard(
-                    platform = platform,
-                    selected = selected == platform,
-                    onClick = { onSelect(platform) },
-                )
-            }
-        }
-    }
-}
-
-private data class PlatformVisual(
-    val iconRes: Int,
-    val accent: Color,
-)
-
-private fun platformVisual(platform: PlatformType): PlatformVisual = when (platform) {
-    PlatformType.TIKTOK -> PlatformVisual(
-        iconRes = R.drawable.ic_tiktok,
-        accent = TikTokAccent,
-    )
-
-    PlatformType.INSTAGRAM -> PlatformVisual(
-        iconRes = R.drawable.ic_instagram,
-        accent = Color(0xFFC13584),
-    )
-
-    PlatformType.YOUTUBE -> PlatformVisual(
-        iconRes = R.drawable.ic_youtube,
-        accent = Color(0xFFCC0000),
-    )
-}
-
-private val TikTokAccent = Color(0xFF0B756E)
-
-@Composable
-private fun PlatformCard(
-    platform: PlatformType,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val visual = platformVisual(platform)
-    val haptics = LocalHapticFeedback.current
-    val shape = RoundedCornerShape(12.dp)
-    val borderColor = if (selected) visual.accent else MaterialTheme.colorScheme.outlineVariant
-    Box(
-        modifier = Modifier
-            .width(168.dp)
-            .height(124.dp)
-            .background(Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = borderColor,
-                shape = shape,
-            )
-            .clip(shape)
-            .selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                },
-            )
-            .padding(MediaRoSpacing.md),
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(visual.accent.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(visual.iconRes),
-                        contentDescription = null,
-                        tint = visual.accent,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                if (selected) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(visual.accent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_check),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = platformLabel(platform),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = platformDescription(platform),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun platformDescription(platform: PlatformType): String = when (platform) {
-    PlatformType.TIKTOK -> stringResource(R.string.home_platform_tiktok_desc)
-    PlatformType.INSTAGRAM -> stringResource(R.string.home_platform_instagram_desc)
-    PlatformType.YOUTUBE -> stringResource(R.string.home_platform_youtube_desc)
-}
-
-@Composable
-private fun ServerSection(
-    selectedServerId: String,
-    onSelect: (String) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = MediaRoSpacing.screenHorizontal),
-    ) {
-        Text(
-            text = stringResource(R.string.home_server_section),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectable(
-                    selected = true,
-                    role = Role.RadioButton,
-                    onClick = { onSelect(ScraperProviderFactory.DEFAULT_SERVER_ID) },
-                )
-                .padding(vertical = MediaRoSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MediaRoIconTile(
-                iconRes = R.drawable.ic_server,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = serverLabel(selectedServerId),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.home_server_primary_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(
-                painter = painterResource(R.drawable.ic_check),
-                contentDescription = stringResource(R.string.home_server_selected),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-    }
-}
-
-@Composable
-private fun serverLabel(serverId: String): String = when (serverId) {
-    ScraperProviderFactory.DEFAULT_SERVER_ID -> stringResource(R.string.home_server_primary)
-    else -> stringResource(R.string.home_server_primary)
-}
-
-@Composable
-private fun platformLabel(platform: PlatformType): String = when (platform) {
-    PlatformType.TIKTOK -> stringResource(R.string.url_platform_tiktok)
-    PlatformType.INSTAGRAM -> stringResource(R.string.url_platform_instagram)
-    PlatformType.YOUTUBE -> stringResource(R.string.url_platform_youtube)
-}
-
-@Composable
-private fun FloatingSearchBar(
     value: String,
     onValueChange: (String) -> Unit,
     batchMode: Boolean,
@@ -847,142 +443,214 @@ private fun FloatingSearchBar(
     onPaste: () -> Unit,
     onClear: () -> Unit,
     onAnalyze: () -> Unit,
+    onToggleBatchMode: () -> Unit,
 ) {
-    val inputLabel = stringResource(R.string.home_input_title)
-    val analyzeInteraction = remember { MutableInteractionSource() }
-    val analyzePressed by analyzeInteraction.collectIsPressedAsState()
-    val analyzeScale by animateFloatAsState(
-        targetValue = if (analyzePressed) 0.9f else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.6f,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "analyze-button-scale",
-    )
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(12.dp),
-            )
-            .background(Color.Transparent)
-            .clip(RoundedCornerShape(12.dp))
-            .padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(
+                start = MediaRoSpacing.screenHorizontal,
+                end = MediaRoSpacing.screenHorizontal,
+                top = MediaRoSpacing.lg,
+            ),
     ) {
-            TextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("home-url-input")
-                    .semantics { contentDescription = inputLabel },
-                placeholder = {
-                    Text(
-                        text = stringResource(
-                            if (batchMode) {
-                                R.string.home_batch_placeholder
-                            } else {
-                                R.string.home_url_placeholder
-                            },
-                        ),
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_link),
-                        contentDescription = null,
-                    )
-                },
-                trailingIcon = {
-                    val hasInput = value.isNotEmpty()
-                    IconButton(
-                        onClick = if (hasInput) onClear else onPaste,
-                        modifier = Modifier.size(44.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                if (hasInput) R.drawable.ic_close else R.drawable.ic_paste,
-                            ),
-                            contentDescription = stringResource(
-                                if (hasInput) R.string.home_clear else R.string.home_paste,
-                            ),
-                        )
-                    }
-                },
-                singleLine = !batchMode,
-                minLines = if (batchMode) 3 else 1,
-                maxLines = if (batchMode) 6 else 1,
-                shape = RoundedCornerShape(22.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = if (batchMode) ImeAction.Default else ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = { if (!batchMode) onAnalyze() },
-                ),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MediaRoBrandMark(size = 32.dp, iconSize = 18.dp)
+            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.width(MediaRoSpacing.xxs))
-            FilledIconButton(
-                onClick = onAnalyze,
-                enabled = value.isNotBlank() && !isLoading,
-                modifier = Modifier
-                    .size(52.dp)
-                    .testTag("home-analyze-button")
-                    .graphicsLayer {
-                        scaleX = analyzeScale
-                        scaleY = analyzeScale
-                    },
-                shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-                interactionSource = analyzeInteraction,
-            ) {
-                if (isLoading) {
-                    MediaRoLoadingGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
+            if (networkStatus.state != NetworkState.ONLINE) {
+                MediaRoConnectivityStatus(
+                    status = networkStatus,
+                    showDetail = false,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(MediaRoSpacing.xl))
+        Text(
+            text = stringResource(R.string.home_title),
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+        Text(
+            text = stringResource(R.string.home_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
+        LinkComposer(
+            value = value,
+            onValueChange = onValueChange,
+            batchMode = batchMode,
+            isLoading = isLoading,
+            onPaste = onPaste,
+            onClear = onClear,
+            onAnalyze = onAnalyze,
+            onToggleBatchMode = onToggleBatchMode,
+        )
+    }
+}
+
+@Composable
+private fun LinkComposer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    batchMode: Boolean,
+    isLoading: Boolean,
+    onPaste: () -> Unit,
+    onClear: () -> Unit,
+    onAnalyze: () -> Unit,
+    onToggleBatchMode: () -> Unit,
+) {
+    val inputLabel = stringResource(R.string.home_input_title)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home-url-input")
+                .semantics { contentDescription = inputLabel },
+            placeholder = {
+                Text(
+                    text = stringResource(
+                        if (batchMode) {
+                            R.string.home_batch_placeholder
+                        } else {
+                            R.string.home_url_placeholder
+                        },
+                    ),
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_link),
+                    contentDescription = null,
+                )
+            },
+            trailingIcon = {
+                val hasInput = value.isNotEmpty()
+                IconButton(
+                    onClick = if (hasInput) onClear else onPaste,
+                    modifier = Modifier.size(48.dp),
+                ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_search),
+                        painter = painterResource(
+                            if (hasInput) R.drawable.ic_close else R.drawable.ic_paste,
+                        ),
                         contentDescription = stringResource(
-                            if (batchMode) {
-                                R.string.home_analyze_batch
-                            } else {
-                                R.string.home_analyze
-                            },
+                            if (hasInput) R.string.home_clear else R.string.home_paste,
                         ),
                     )
                 }
-            }
+            },
+            singleLine = !batchMode,
+            minLines = if (batchMode) 3 else 1,
+            maxLines = if (batchMode) 6 else 1,
+            shape = MaterialTheme.shapes.medium,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+                cursorColor = MaterialTheme.colorScheme.primary,
+            ),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = if (batchMode) ImeAction.Default else ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = { if (!batchMode) onAnalyze() },
+            ),
+        )
+        Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
+        MediaRoPrimaryButton(
+            text = when {
+                isLoading -> stringResource(R.string.home_analyze_loading)
+                batchMode -> stringResource(R.string.home_analyze_batch)
+                else -> stringResource(R.string.home_analyze)
+            },
+            onClick = onAnalyze,
+            enabled = value.isNotBlank() && !isLoading,
+            iconRes = if (isLoading) null else R.drawable.ic_search,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home-analyze-button"),
+        )
+        TextButton(
+            onClick = onToggleBatchMode,
+            modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 0.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    if (batchMode) {
+                        R.string.home_batch_exit
+                    } else {
+                        R.string.home_batch_action
+                    },
+                ),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        Text(
+            text = stringResource(
+                if (batchMode) {
+                    R.string.home_batch_input_body
+                } else {
+                    R.string.home_supported_platforms
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun HomeFooter() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = MediaRoSpacing.screenHorizontal,
+                end = MediaRoSpacing.screenHorizontal,
+                top = MediaRoSpacing.xl,
+            ),
+    ) {
+        Text(
+            text = stringResource(R.string.home_footer_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
+        Text(
+            text = stringResource(R.string.home_version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
 private fun HeroShimmerCard(onCancel: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                shape = shape,
-            )
-            .clip(shape)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .testTag("scraper-loading")
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
@@ -993,19 +661,29 @@ private fun HeroShimmerCard(onCancel: () -> Unit) {
         ) {
             MediaRoShimmer(
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(0.dp),
+                shape = MaterialTheme.shapes.small,
             )
         }
         Column(modifier = Modifier.padding(MediaRoSpacing.md)) {
-            MediaRoShimmerLine(width = 220.dp, height = 16.dp)
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-            MediaRoShimmerLine(width = 140.dp, height = 12.dp)
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MediaRoLoadingGlyph()
+                Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+                Text(
+                    text = stringResource(R.string.scraper_loading_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
             Text(
-                text = stringResource(R.string.scraper_loading_title),
+                text = stringResource(R.string.scraper_loading_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
+            MediaRoShimmerLine(width = 220.dp, height = 12.dp)
+            Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+            MediaRoShimmerLine(width = 160.dp, height = 12.dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -1023,25 +701,66 @@ private fun HeroSection(
     media: HeroMedia,
     onPlay: (MediaCandidate) -> Unit,
     onChooseQuality: () -> Unit,
+    onDownloadCandidate: (MediaCandidate) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val best = media.qualities.firstOrNull()
+    val metadata = buildList {
+        media.platform?.let { add(platformLabel(it)) }
+        if (best != null) {
+            add(
+                stringResource(
+                    when (best.kind) {
+                        HeroQualityKind.VIDEO -> R.string.home_quality_video
+                        HeroQualityKind.AUDIO -> R.string.home_media_audio
+                        HeroQualityKind.IMAGE -> R.string.home_quality_image
+                    },
+                ),
+            )
+            SmartQualitySelector.qualitySummary(best.candidate)
+                ?.takeIf { it.isNotBlank() }
+                ?.let(::add)
+            best.candidate.fileSizeBytes?.let { add(ByteSizeFormatter.format(it)) }
+        }
+    }.joinToString(" · ")
+
     Column(modifier = Modifier.fillMaxWidth()) {
         HeroMediaCard(
             media = media,
             onPlay = onPlay,
         )
-        Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
-        MediaRoPrimaryButton(
-            text = stringResource(R.string.home_quality_button),
-            onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onChooseQuality()
-            },
-            iconRes = R.drawable.ic_download,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("home-quality-button"),
-        )
+        if (metadata.isNotBlank()) {
+            Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
+            Text(
+                text = metadata,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+        if (best != null) {
+            MediaRoPrimaryButton(
+                text = stringResource(R.string.home_quality_button),
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onDownloadCandidate(best.candidate)
+                },
+                iconRes = R.drawable.ic_download,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home-quality-button"),
+            )
+        }
+        TextButton(
+            onClick = onChooseQuality,
+            modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 0.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.home_quality_choose),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
     }
 }
 
@@ -1053,105 +772,93 @@ private fun HeroMediaCard(
     val haptics = LocalHapticFeedback.current
     val previewCandidate = media.previewCandidate
     val canPreview = previewCandidate?.mediaType == MediaType.VIDEO
-    val shape = RoundedCornerShape(12.dp)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                shape = shape,
-            )
-            .clip(shape)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .testTag("scraper-result"),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .background(
-                        Brush.linearGradient(
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        ) {
+            media.thumbnailUrl?.let { thumbnail ->
+                AsyncImage(
+                    model = thumbnail,
+                    contentDescription = media.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
                             listOf(
-                                LocalMediaRoExtendedColors.current.heroStart,
-                                LocalMediaRoExtendedColors.current.heroEnd,
+                                Color.Black.copy(alpha = 0.08f),
+                                Color.Black.copy(alpha = 0.72f),
                             ),
                         ),
                     ),
-            ) {
-                media.thumbnailUrl?.let { thumbnail ->
-                    AsyncImage(
-                        model = thumbnail,
-                        contentDescription = media.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Black.copy(alpha = 0.12f),
-                                    Color.Black.copy(alpha = 0.72f),
-                                ),
-                            ),
-                        ),
-                )
+            )
 
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(MediaRoSpacing.md),
+                shape = MaterialTheme.shapes.extraSmall,
+                color = Color.Black.copy(alpha = 0.72f),
+            ) {
                 Text(
                     text = platformLabel(media.platform),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(MediaRoSpacing.md)
-                        .background(Color.Black.copy(alpha = 0.72f), CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(
+                        horizontal = MediaRoSpacing.xs,
+                        vertical = MediaRoSpacing.xxs,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
                 )
+            }
 
-                if (canPreview && previewCandidate != null) {
-                    Surface(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onPlay(previewCandidate)
-                        },
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(68.dp),
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.56f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_play),
-                                contentDescription = stringResource(R.string.home_preview_play),
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp),
-                            )
-                        }
+            if (canPreview && previewCandidate != null) {
+                Surface(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onPlay(previewCandidate)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(64.dp),
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.56f),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_play),
+                            contentDescription = stringResource(R.string.home_preview_play),
+                            tint = Color.White,
+                            modifier = Modifier.size(30.dp),
+                        )
                     }
                 }
-
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(MediaRoSpacing.md),
-                ) {
-                    Text(
-                        text = media.title.ifBlank { stringResource(R.string.home_media_untitled) },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
+
+            Text(
+                text = media.title.ifBlank { stringResource(R.string.home_media_untitled) },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(MediaRoSpacing.md),
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -1167,7 +874,7 @@ private fun QualitySheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
@@ -1180,18 +887,17 @@ private fun QualitySheet(
         ) {
             Text(
                 text = stringResource(R.string.home_quality_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { heading() },
             )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+            Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
             Text(
                 text = stringResource(R.string.home_quality_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+            Spacer(modifier = Modifier.height(MediaRoSpacing.md))
             media.qualities.forEachIndexed { index, quality ->
                 QualityOption(
                     quality = quality,
@@ -1199,7 +905,7 @@ private fun QualitySheet(
                     onClick = { onSelect(quality.candidate) },
                 )
                 if (index != media.qualities.lastIndex) {
-                    Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
@@ -1213,21 +919,10 @@ private fun QualityOption(
     onClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    val ext = LocalMediaRoExtendedColors.current
     val title = when (quality.kind) {
         HeroQualityKind.VIDEO -> quality.label ?: stringResource(R.string.home_quality_video)
         HeroQualityKind.AUDIO -> stringResource(R.string.home_quality_audio_only)
         HeroQualityKind.IMAGE -> quality.label ?: stringResource(R.string.home_quality_image)
-    }
-    val container = when (quality.kind) {
-        HeroQualityKind.VIDEO -> MaterialTheme.colorScheme.primaryContainer
-        HeroQualityKind.AUDIO -> ext.infoContainer
-        HeroQualityKind.IMAGE -> ext.accentCyanContainer
-    }
-    val content = when (quality.kind) {
-        HeroQualityKind.VIDEO -> MaterialTheme.colorScheme.onPrimaryContainer
-        HeroQualityKind.AUDIO -> ext.onInfoContainer
-        HeroQualityKind.IMAGE -> ext.onAccentCyanContainer
     }
     val icon = when (quality.kind) {
         HeroQualityKind.VIDEO -> R.drawable.ic_video
@@ -1241,165 +936,65 @@ private fun QualityOption(
             ?.let(::add)
     }.joinToString(" · ")
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
-            },
+            }
+            .padding(vertical = MediaRoSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(vertical = MediaRoSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MediaRoIconTile(
-                iconRes = icon,
-                containerColor = container,
-                contentColor = content,
-                size = 44.dp,
-                iconSize = 20.dp,
-            )
-            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (recommended) {
-                        Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
-                        Text(
-                            text = stringResource(R.string.home_quality_recommended),
-                            modifier = Modifier
-                                .background(
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    CircleShape,
-                                )
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                }
-                if (details.isNotBlank()) {
-                    Text(
-                        text = details,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        MediaRoIconTile(
+            iconRes = icon,
+            size = 40.dp,
+            iconSize = 20.dp,
+        )
+        Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (recommended) {
+                    Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+                    MediaRoStatusTag(
+                        text = stringResource(R.string.home_quality_recommended),
+                        tone = MediaRoStatusTone.PRIMARY,
                     )
                 }
             }
-            Icon(
-                painter = painterResource(R.drawable.ic_chevron_right),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (details.isNotBlank()) {
+                Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
+                Text(
+                    text = details,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
 private fun NoHdCard(onRetry: () -> Unit) {
-    val ext = LocalMediaRoExtendedColors.current
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                shape = shape,
-            )
-            .clip(shape)
-            .padding(MediaRoSpacing.md)
-            .testTag("scraper-result"),
-    ) {
-        Row(
-            modifier = Modifier,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MediaRoIconTile(
-                iconRes = R.drawable.ic_info,
-                containerColor = ext.warningContainer,
-                contentColor = ext.onWarningContainer,
-            )
-            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.home_no_hd_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.home_no_hd_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            TextButton(onClick = onRetry) {
-                Text(stringResource(R.string.home_offline_retry))
-            }
-        }
-    }
-}
-
-@Composable
-private fun OfflineCard(
-    retryEnabled: Boolean,
-    onRetry: () -> Unit,
-) {
-    val ext = LocalMediaRoExtendedColors.current
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                shape = shape,
-            )
-            .clip(shape)
-            .padding(MediaRoSpacing.md),
-    ) {
-        Row(
-            modifier = Modifier,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MediaRoIconTile(
-                iconRes = R.drawable.ic_info,
-                containerColor = ext.warningContainer,
-                contentColor = ext.onWarningContainer,
-            )
-            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.home_offline_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.home_offline_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            TextButton(
-                onClick = onRetry,
-                enabled = retryEnabled,
-            ) {
-                Text(stringResource(R.string.home_offline_retry))
-            }
-        }
-    }
+    MediaRoNotice(
+        iconRes = R.drawable.ic_info,
+        title = stringResource(R.string.home_no_hd_title),
+        description = stringResource(R.string.home_no_hd_body),
+        tone = MediaRoStatusTone.WARNING,
+        actionLabel = stringResource(R.string.home_offline_retry),
+        onAction = onRetry,
+        modifier = Modifier.testTag("scraper-result"),
+    )
 }
 
 @Composable
@@ -1409,17 +1004,11 @@ private fun BatchResultsCard(
     onClear: () -> Unit,
     onDownloadAll: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                shape = shape,
-            )
-            .clip(shape)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(MediaRoSpacing.md),
     ) {
         Row(
@@ -1430,7 +1019,6 @@ private fun BatchResultsCard(
                 Text(
                     text = stringResource(R.string.home_batch_ready_title),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -1461,19 +1049,19 @@ private fun BatchResultsCard(
             }
         }
         if (state.isRunning) {
-            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+            Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
             LinearProgressIndicator(
                 progress = { state.progress },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+        Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
         state.items.forEach { item ->
             val best = item.bestCandidate
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = MediaRoSpacing.xxs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -1512,7 +1100,7 @@ private fun BatchResultsCard(
             }
         }
         if (!state.isRunning && state.readyCandidates.isNotEmpty()) {
-            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+            Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
             MediaRoPrimaryButton(
                 text = stringResource(
                     R.string.home_download_all,
