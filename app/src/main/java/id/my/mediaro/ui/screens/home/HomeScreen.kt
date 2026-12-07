@@ -766,7 +766,7 @@ private fun PlatformCard(
             .clip(shape)
             .background(container)
             .border(
-                width = if (selected) 2.dp else 1.dp,
+                width = 1.dp,
                 color = borderColor,
                 shape = shape,
             )
@@ -1044,9 +1044,17 @@ private fun FloatingSearchBar(
 
 @Composable
 private fun HeroShimmerCard(onCancel: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = shape,
+            )
             .testTag("scraper-loading")
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
@@ -1079,7 +1087,6 @@ private fun HeroShimmerCard(onCancel: () -> Unit) {
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -1118,10 +1125,18 @@ private fun HeroMediaCard(
     val haptics = LocalHapticFeedback.current
     val previewCandidate = media.previewCandidate
     val canPreview = previewCandidate?.mediaType == MediaType.VIDEO
+    val shape = RoundedCornerShape(20.dp)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = shape,
+            )
             .testTag("scraper-result"),
     ) {
         Box(
@@ -1209,8 +1224,6 @@ private fun HeroMediaCard(
                     )
                 }
             }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -1365,13 +1378,22 @@ private fun QualityOption(
 @Composable
 private fun NoHdCard(onRetry: () -> Unit) {
     val ext = LocalMediaRoExtendedColors.current
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = shape,
+            )
+            .padding(MediaRoSpacing.md)
             .testTag("scraper-result"),
     ) {
         Row(
-            modifier = Modifier.padding(vertical = MediaRoSpacing.sm),
+            modifier = Modifier,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MediaRoIconTile(
@@ -1397,7 +1419,6 @@ private fun NoHdCard(onRetry: () -> Unit) {
                 Text(stringResource(R.string.home_offline_retry))
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -1407,9 +1428,21 @@ private fun OfflineCard(
     onRetry: () -> Unit,
 ) {
     val ext = LocalMediaRoExtendedColors.current
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = shape,
+            )
+            .padding(MediaRoSpacing.md),
+    ) {
         Row(
-            modifier = Modifier.padding(vertical = MediaRoSpacing.sm),
+            modifier = Modifier,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MediaRoIconTile(
@@ -1438,7 +1471,6 @@ private fun OfflineCard(
                 Text(stringResource(R.string.home_offline_retry))
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -1449,7 +1481,19 @@ private fun BatchResultsCard(
     onClear: () -> Unit,
     onDownloadAll: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = shape,
+            )
+            .padding(MediaRoSpacing.md),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1551,7 +1595,6 @@ private fun BatchResultsCard(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 

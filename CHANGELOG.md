@@ -15,6 +15,7 @@ Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Ch
 
 - Navigasi bawah tetap empat tab dengan label Mori: Beranda, Galeri, Riwayat, Pengaturan; transisi antar tab memakai `AnimatedContent`.
 - Kartu platform diubah menjadi permukaan datar dengan border 1 dp, bukan gradient dan shadow.
+- Semua komponen `*Card` di Beranda (platform, hero, shimmer, offline, no-HD, batch, hasil scraper, hasil deteksi URL, dan kandidat media) memakai border tipis 1 dp.
 - Input tautan memakai border 1 dp tanpa shadow; daftar pengaturan tetap memakai border.
 - Progres unduhan yang dikirim ke UI di-*sample* setiap 500 ms agar pembaruan Room tidak memicu ANR.
 - Operasi MediaStore di `MediaLibraryRepository` dan parsing/ekstraksi tautan di `ScraperRepositoryImpl` dibungkus `Dispatchers.IO`.

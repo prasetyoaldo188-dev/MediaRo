@@ -2,20 +2,24 @@ package id.my.mediaro.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +30,7 @@ import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
 import id.my.mediaro.ui.screens.home.ScraperUiState
 import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
+import id.my.mediaro.ui.theme.MediaRoSpacing
 
 @Composable
 fun MediaRoScraperResultCard(
@@ -35,18 +40,32 @@ fun MediaRoScraperResultCard(
     modifier: Modifier = Modifier,
     onDownloadCandidate: (MediaCandidate) -> Unit = {},
 ) {
-    if (state.isLoading) {
-        ScraperLoadingCard(onCancel = onCancel, modifier = modifier)
-        return
-    }
-
-    state.result?.let { result ->
-        ScraperResultContent(
-            result = result,
-            onRetry = onRetry,
-            modifier = modifier,
-            onDownloadCandidate = onDownloadCandidate,
-        )
+    if (!state.isLoading && state.result == null) return
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = shape,
+            )
+            .padding(MediaRoSpacing.md),
+    ) {
+        if (state.isLoading) {
+            ScraperLoadingCard(onCancel = onCancel, modifier = Modifier)
+        } else {
+            state.result?.let { result ->
+                ScraperResultContent(
+                    result = result,
+                    onRetry = onRetry,
+                    modifier = Modifier,
+                    onDownloadCandidate = onDownloadCandidate,
+                )
+            }
+        }
     }
 }
 
@@ -90,7 +109,6 @@ private fun ScraperLoadingCard(
         ) {
             Text(stringResource(R.string.scraper_cancel))
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -155,7 +173,6 @@ private fun ScraperResultContent(
                 Text(stringResource(R.string.scraper_retry))
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
