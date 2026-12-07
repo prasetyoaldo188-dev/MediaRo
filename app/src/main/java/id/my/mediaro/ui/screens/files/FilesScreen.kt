@@ -780,7 +780,7 @@ private fun FilesScreenLightPreview() {
     }
 }
 
-@Preview(name = "File Saya Gelap", showBackground = true, darkTheme = true, widthDp = 390, heightDp = 844)
+@Preview(name = "File Saya Gelap", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun FilesScreenDarkPreview() {
     MediaRoTheme(themeMode = ThemeMode.DARK) {
