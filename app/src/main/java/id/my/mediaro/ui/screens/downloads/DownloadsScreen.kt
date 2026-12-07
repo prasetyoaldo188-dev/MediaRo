@@ -192,65 +192,85 @@ private fun DownloadsScreenContent(
             .fillMaxSize()
             .imePadding()
             .widthIn(max = MediaRoSpacing.contentMaxWidth)
-            .fillMaxWidth()
-            .padding(
-                horizontal = MediaRoSpacing.screenHorizontal,
-                vertical = MediaRoSpacing.screenVertical,
-            ),
+            .fillMaxWidth(),
     ) {
-        Text(
-            text = stringResource(R.string.downloads_title),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-        Text(
-            text = stringResource(R.string.downloads_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-
-        DownloadSummary(tasks = tasks)
-        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-        MediaRoFilterRow {
-            DownloadFilter.entries.forEach { item ->
-                MediaRoFilterChip(
-                    selected = filter == item,
-                    label = stringResource(item.labelRes),
-                    onClick = { filterName = item.name },
-                )
+        Column(
+            modifier = Modifier.padding(
+                start = MediaRoSpacing.screenHorizontal,
+                end = MediaRoSpacing.screenHorizontal,
+                top = MediaRoSpacing.screenVertical,
+                bottom = MediaRoSpacing.sm,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.downloads_title),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+            Text(
+                text = if (tasks.isEmpty()) {
+                    stringResource(R.string.downloads_summary_line_empty)
+                } else {
+                    stringResource(
+                        R.string.downloads_summary_line,
+                        tasks.count { it.status.isActive },
+                        tasks.count { it.status == DownloadStatus.COMPLETED },
+                    )
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+            MediaRoFilterRow {
+                DownloadFilter.entries.forEach { item ->
+                    MediaRoFilterChip(
+                        selected = filter == item,
+                        label = stringResource(item.labelRes),
+                        onClick = { filterName = item.name },
+                    )
+                }
             }
+            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
-        Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
         if (filtered.isEmpty()) {
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-            MediaRoEmptyState(
-                iconRes = R.drawable.ic_download,
-                title = stringResource(emptyTitle),
-                description = stringResource(emptyDescription),
-                actionLabel = stringResource(
-                    if (filter == DownloadFilter.ALL) {
-                        R.string.action_open_home
-                    } else {
-                        R.string.action_show_all
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = MediaRoSpacing.screenHorizontal),
+            ) {
+                MediaRoEmptyState(
+                    iconRes = R.drawable.ic_download,
+                    title = stringResource(emptyTitle),
+                    description = stringResource(emptyDescription),
+                    actionLabel = stringResource(
+                        if (filter == DownloadFilter.ALL) {
+                            R.string.action_open_home
+                        } else {
+                            R.string.action_show_all
+                        },
+                    ),
+                    onAction = {
+                        if (filter == DownloadFilter.ALL) {
+                            onOpenHome()
+                        } else {
+                            filterName = DownloadFilter.ALL.name
+                        }
                     },
-                ),
-                onAction = {
-                    if (filter == DownloadFilter.ALL) {
-                        onOpenHome()
-                    } else {
-                        filterName = DownloadFilter.ALL.name
-                    }
-                },
-            )
+                )
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(vertical = MediaRoSpacing.xs),
+                contentPadding = PaddingValues(
+                    start = MediaRoSpacing.screenHorizontal,
+                    end = MediaRoSpacing.screenHorizontal,
+                    top = MediaRoSpacing.xs,
+                    bottom = MediaRoSpacing.lg,
+                ),
             ) {
                 items(filtered, key = { it.id }) { task ->
                     DownloadTaskRow(
@@ -269,56 +289,6 @@ private fun DownloadsScreenContent(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DownloadSummary(tasks: List<DownloadTask>) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        DownloadSummaryItem(
-            label = stringResource(R.string.downloads_summary_total),
-            value = tasks.size.toString(),
-            modifier = Modifier.weight(1f),
-        )
-        DownloadSummaryItem(
-            label = stringResource(R.string.downloads_summary_active),
-            value = tasks.count { it.status.isActive }.toString(),
-            modifier = Modifier.weight(1f),
-        )
-        DownloadSummaryItem(
-            label = stringResource(R.string.downloads_summary_completed),
-            value = tasks.count { it.status == DownloadStatus.COMPLETED }.toString(),
-            modifier = Modifier.weight(1f),
-        )
-        DownloadSummaryItem(
-            label = stringResource(R.string.downloads_summary_failed),
-            value = tasks.count { it.status.isFailure }.toString(),
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun DownloadSummaryItem(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

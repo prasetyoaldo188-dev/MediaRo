@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,9 +42,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -344,123 +348,166 @@ private fun FilesScreenContent(
             .fillMaxSize()
             .imePadding()
             .widthIn(max = MediaRoSpacing.contentMaxWidth)
-            .fillMaxWidth()
-            .padding(
-                horizontal = MediaRoSpacing.screenHorizontal,
-                vertical = MediaRoSpacing.screenVertical,
-            ),
+            .fillMaxWidth(),
     ) {
-        Text(
-            text = stringResource(R.string.files_title),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-        Text(
-            text = stringResource(R.string.files_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceContainerLow,
+                            MaterialTheme.colorScheme.background,
+                        ),
+                    ),
+                )
+                .padding(
+                    start = MediaRoSpacing.screenHorizontal,
+                    end = MediaRoSpacing.screenHorizontal,
+                    top = MediaRoSpacing.screenVertical,
+                    bottom = MediaRoSpacing.sm,
+                ),
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { value -> query = value },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("files-search-input"),
-                placeholder = { Text(stringResource(R.string.files_search_placeholder)) },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_search),
-                        contentDescription = null,
-                    )
-                },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_close),
-                                contentDescription = stringResource(R.string.files_search_clear),
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+            Text(
+                text = stringResource(R.string.files_title),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
             )
-            Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
-            FileSortMenu(
-                sort = sort,
-                onSortChange = { sortName = it.name },
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+            Text(
+                text = stringResource(R.string.files_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
+            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
 
-        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-        MediaRoFilterRow {
-            FileFilter.entries.forEach { item ->
-                MediaRoFilterChip(
-                    selected = filter == item,
-                    label = stringResource(item.labelRes),
-                    onClick = { filterName = item.name },
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shadowElevation = 12.dp,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    ),
+                ) {
+                    TextField(
+                        value = query,
+                        onValueChange = { value -> query = value },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("files-search-input"),
+                        placeholder = { Text(stringResource(R.string.files_search_placeholder)) },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_search),
+                                contentDescription = null,
+                            )
+                        },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_close),
+                                        contentDescription = stringResource(R.string.files_search_clear),
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(28.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
+                        ),
+                    )
+                }
+                Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+                FileSortMenu(
+                    sort = sort,
+                    onSortChange = { sortName = it.name },
                 )
             }
-        }
 
-        if (isSyncing) {
             Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            MediaRoFilterRow {
+                FileFilter.entries.forEach { item ->
+                    MediaRoFilterChip(
+                        selected = filter == item,
+                        label = stringResource(item.labelRes),
+                        onClick = { filterName = item.name },
+                    )
+                }
+            }
+
+            if (isSyncing) {
+                Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
         }
 
         when {
             !hasReadPermission -> {
-                Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-                MediaRoEmptyState(
-                    iconRes = R.drawable.ic_folder,
-                    title = stringResource(R.string.files_permission_title),
-                    description = stringResource(R.string.files_permission_body),
-                    actionLabel = stringResource(R.string.files_permission_action),
-                    onAction = onRequestPermission,
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = MediaRoSpacing.screenHorizontal),
+                ) {
+                    MediaRoEmptyState(
+                        iconRes = R.drawable.ic_folder,
+                        title = stringResource(R.string.files_permission_title),
+                        description = stringResource(R.string.files_permission_body),
+                        actionLabel = stringResource(R.string.files_permission_action),
+                        onAction = onRequestPermission,
+                    )
+                }
             }
 
             filtered.isEmpty() -> {
-                Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-                MediaRoEmptyState(
-                    iconRes = emptyIcon,
-                    title = stringResource(emptyTitle),
-                    description = emptyDescription,
-                    actionLabel = stringResource(
-                        if (filter == FileFilter.ALL && query.isBlank()) {
-                            R.string.action_open_home
-                        } else {
-                            R.string.action_show_all
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = MediaRoSpacing.screenHorizontal),
+                ) {
+                    MediaRoEmptyState(
+                        iconRes = emptyIcon,
+                        title = stringResource(emptyTitle),
+                        description = emptyDescription,
+                        actionLabel = stringResource(
+                            if (filter == FileFilter.ALL && query.isBlank()) {
+                                R.string.action_open_home
+                            } else {
+                                R.string.action_show_all
+                            },
+                        ),
+                        onAction = {
+                            if (filter == FileFilter.ALL && query.isBlank()) {
+                                onOpenHome()
+                            } else {
+                                filterName = FileFilter.ALL.name
+                                query = ""
+                            }
                         },
-                    ),
-                    onAction = {
-                        if (filter == FileFilter.ALL && query.isBlank()) {
-                            onOpenHome()
-                        } else {
-                            filterName = FileFilter.ALL.name
-                            query = ""
-                        }
-                    },
-                )
+                    )
+                }
             }
 
             else -> {
-                Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Adaptive(minSize = 118.dp),
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(bottom = MediaRoSpacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    contentPadding = PaddingValues(bottom = MediaRoSpacing.lg),
                 ) {
                     items(filtered, key = { it.contentUri }) { media ->
                         FileGridItem(
@@ -494,7 +541,7 @@ private fun FileGridItem(
     Box(
         modifier = Modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
             .testTag("file-${media.id}"),
         contentAlignment = Alignment.Center,

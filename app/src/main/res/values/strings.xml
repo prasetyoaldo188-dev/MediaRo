@@ -14,6 +14,16 @@
 
     <string name="home_title">Simpan media sosial, tetap di perangkatmu.</string>
     <string name="home_subtitle">Tempel satu tautan publik. MediaRo mengenali platform, membaca referensi media, lalu menyiapkan unduhan tanpa akun dan tanpa cloud.</string>
+    <string name="home_hero_title">Unduh Media Sosial</string>
+    <string name="home_hero_subtitle">Tempel tautan, pilih platform, lalu simpan media favoritmu.</string>
+    <string name="home_platform_section">Pilih Platform</string>
+    <string name="home_platform_section_hint">Ketuk kartu untuk memilih platform.</string>
+    <string name="home_platform_tiktok_desc">Video &amp; foto</string>
+    <string name="home_platform_instagram_desc">Reels &amp; foto</string>
+    <string name="home_platform_youtube_desc">Video &amp; Shorts</string>
+    <string name="home_server_section">Pilih Server</string>
+    <string name="home_server_primary_body">Koneksi langsung · paling cepat</string>
+    <string name="home_server_selected">Server dipilih</string>
     <string name="home_input_title">Tempel tautan</string>
     <string name="home_input_body">Tautan diperiksa di perangkat, lalu media yang tersedia langsung dimuat.</string>
     <string name="home_hero_pill_local">Local-first</string>
@@ -240,6 +250,8 @@
     <string name="downloads_summary_active">Aktif</string>
     <string name="downloads_summary_completed">Selesai</string>
     <string name="downloads_summary_failed">Gagal</string>
+    <string name="downloads_summary_line">%1$d file aktif, %2$d selesai</string>
+    <string name="downloads_summary_line_empty">Belum ada unduhan. Mulai dari Beranda.</string>
     <string name="download_delete_title">Hapus unduhan?</string>
     <string name="download_delete_body">%1$s akan dihapus dari antrean dan riwayat MediaRo.</string>
     <string name="downloads_empty_all_title">Belum ada unduhan</string>
