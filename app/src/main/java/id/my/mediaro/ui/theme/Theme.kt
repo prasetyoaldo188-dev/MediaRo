@@ -257,15 +257,22 @@ fun MediaRoTheme(
 
         else -> themePalette
     }
-    val colorScheme = when (effectivePalette) {
-        ThemePalette.DYNAMIC ->
+    val colorScheme = when {
+        effectivePalette == ThemePalette.DYNAMIC &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
 
-        ThemePalette.MIDNIGHT -> if (darkTheme) MidnightDark else MidnightLight
+        effectivePalette == ThemePalette.DYNAMIC ->
+            if (darkTheme) MidnightDark else OceanLight
 
-        ThemePalette.SUNSET -> if (darkTheme) SunsetDark else SunsetLight
+        effectivePalette == ThemePalette.MIDNIGHT ->
+            if (darkTheme) MidnightDark else MidnightLight
 
-        ThemePalette.OCEAN -> if (darkTheme) OceanDark else OceanLight
+        effectivePalette == ThemePalette.SUNSET ->
+            if (darkTheme) SunsetDark else SunsetLight
+
+        else -> if (darkTheme) OceanDark else OceanLight
     }
     val extended = extendedColorsFor(
         palette = if (effectivePalette == ThemePalette.DYNAMIC) {
