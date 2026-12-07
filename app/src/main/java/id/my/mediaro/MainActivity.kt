@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import id.my.mediaro.data.url.SharedTextExtractor
 import id.my.mediaro.ui.MediaRoApp
 import id.my.mediaro.util.ClipboardUrlDetector
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
     private var lastClipboardUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as MediaRoApplication).container
@@ -32,6 +34,7 @@ class MainActivity : ComponentActivity() {
                 networkConnectivityRepository = container.networkConnectivityRepository,
                 urlDetectionRepository = container.urlDetectionRepository,
                 scraperRepository = container.scraperRepository,
+                appUpdateRepository = container.appUpdateChecker,
                 downloadTaskRepository = container.downloadTaskRepository,
                 downloadHistoryRepository = container.downloadHistoryRepository,
                 downloadCoordinator = container.downloadCoordinator,

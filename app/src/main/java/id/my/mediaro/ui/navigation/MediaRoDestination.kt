@@ -10,6 +10,6 @@ enum class MediaRoDestination(
 ) {
     HOME(R.string.nav_home, R.drawable.ic_home),
     DOWNLOADS(R.string.nav_downloads, R.drawable.ic_download),
-    FILES(R.string.nav_files, R.drawable.ic_folder),
+    FILES(R.string.nav_files, R.drawable.ic_image),
     SETTINGS(R.string.nav_settings, R.drawable.ic_settings),
 }

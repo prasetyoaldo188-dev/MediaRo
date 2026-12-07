@@ -38,7 +38,9 @@ import id.my.mediaro.data.scraper.fetch.SafeHttpFetcher
 import id.my.mediaro.data.scraper.parser.HtmlMetadataParser
 import id.my.mediaro.data.scraper.transport.OkHttpScraperTransport
 import id.my.mediaro.data.scraper.transport.ScraperHttpClient
+import id.my.mediaro.data.update.GitHubUpdateChecker
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
+import id.my.mediaro.domain.repository.AppUpdateRepository
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
 import id.my.mediaro.domain.repository.NetworkConnectivityRepository
@@ -117,6 +119,11 @@ class AppContainer(context: Context) {
     val urlDetectionRepository: UrlDetectionRepository = UrlDetectionRepositoryImpl()
 
     val httpClient: OkHttpClient = MediaRoHttpClient.create()
+
+    val appUpdateChecker: AppUpdateRepository = GitHubUpdateChecker(
+        client = httpClient,
+        userAgent = "MediaRo/${BuildConfig.VERSION_NAME} (+https://github.com/prasetyoaldo188-dev/MediaRo)",
+    )
 
     private val scraperHttpClient = ScraperHttpClient.create()
     private val htmlMetadataParser = HtmlMetadataParser()

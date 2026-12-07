@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -54,6 +56,7 @@ import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.model.ThemePalette
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
+import id.my.mediaro.domain.repository.AppUpdateRepository
 import id.my.mediaro.domain.repository.NetworkConnectivityRepository
 import id.my.mediaro.domain.repository.ScraperRepository
 import id.my.mediaro.domain.repository.SettingsRepository
@@ -83,6 +86,7 @@ fun MediaRoApp(
     networkConnectivityRepository: NetworkConnectivityRepository,
     urlDetectionRepository: UrlDetectionRepository,
     scraperRepository: ScraperRepository,
+    appUpdateRepository: AppUpdateRepository? = null,
     downloadTaskRepository: DownloadTaskRepository,
     downloadHistoryRepository: DownloadHistoryRepository,
     downloadCoordinator: DownloadCoordinator,
@@ -117,6 +121,13 @@ fun MediaRoApp(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    var contentVisible by remember { mutableStateOf(false) }
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (contentVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = 420),
+        label = "app-content-fade",
+    )
+    LaunchedEffect(Unit) { contentVisible = true }
     val openChooserLabel = stringResource(R.string.files_open_chooser)
     val snackbarHostState = remember { SnackbarHostState() }
     val downloadStartedMessage = stringResource(R.string.download_started)
@@ -306,7 +317,13 @@ fun MediaRoApp(
             destinationName = MediaRoDestination.HOME.name
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = contentAlpha
+                },
+        ) {
             Scaffold(
                 bottomBar = {
                     MediaRoBottomBar(
@@ -337,6 +354,7 @@ fun MediaRoApp(
                                     networkStatus = networkStatus,
                                     urlDetectionRepository = urlDetectionRepository,
                                     scraperRepository = scraperRepository,
+                                    updateRepository = appUpdateRepository,
                                     smartQualityEnabled = smartQuality,
                                     sharedUrlText = pendingClipboardUrl ?: sharedUrlText,
                                     onSharedUrlConsumed = {

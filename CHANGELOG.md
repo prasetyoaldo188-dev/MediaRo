@@ -2,6 +2,31 @@
 
 Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Changelog dan versi mengikuti Semantic Versioning.
 
+## [0.3.1] - 2026-12-07
+
+### Added
+
+- Splash screen native dengan `androidx.core:core-splashscreen`, tema `Theme.MediaRo.Starting`, logo MediaRo adaptif terang/gelap, dan fade-in halus ke Beranda.
+- Pemeriksa pembaruan in-app lewat GitHub Releases API (`/releases/latest`), membandingkan `tag_name` dengan `BuildConfig.VERSION_NAME`, lengkap dengan dialog "Update Sekarang" dan "Nanti".
+- Animasi tekan spring pada tombol analisis tautan; tombol unduh utama sudah memakai spring sebelumnya.
+- `VersionComparator` untuk perbandingan versi bertitik, beserta unit test.
+
+### Changed
+
+- Navigasi bawah tetap empat tab dengan label Mori: Beranda, Galeri, Riwayat, Pengaturan; transisi antar tab memakai `AnimatedContent`.
+- Kartu platform diubah menjadi permukaan datar dengan border 1 dp, bukan gradient dan shadow.
+- Input tautan memakai border 1 dp tanpa shadow; daftar pengaturan tetap memakai border.
+- Progres unduhan yang dikirim ke UI di-*sample* setiap 500 ms agar pembaruan Room tidak memicu ANR.
+- Operasi MediaStore di `MediaLibraryRepository` dan parsing/ekstraksi tautan di `ScraperRepositoryImpl` dibungkus `Dispatchers.IO`.
+- Versi naik ke `0.3.1` (`versionCode 4`); `AppIdentityTest` dan pemeriksaan identitas CI diselaraskan.
+- Workflow CI memverifikasi versi baru, memastikan nama tag sama dengan `versionName`, dan dapat menerbitkan GitHub Release saat tag rilis di-push.
+
+### Notes
+
+- Build, unit test, lint, dan device test belum dijalankan ulang setelah perubahan ini karena Android SDK tidak tersedia di Termux. Verifikasi harus melalui GitHub Actions.
+- Rilis otomatis dipicu oleh tag `v*` (bukan setiap push branch) agar tidak menerbitkan APK tanpa persetujuan eksplisit.
+- Asset rilis dari CI adalah APK debug; untuk distribusi produksi tetap gunakan workflow signed release dengan keystore GitHub Secrets.
+
 ## [Unreleased] - Phase 12: Premium UX dan pemutar media
 
 ### Added

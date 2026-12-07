@@ -4,9 +4,14 @@
     <string name="app_tagline">Social Downloader</string>
 
     <string name="nav_home">Beranda</string>
-    <string name="nav_downloads">Unduhan</string>
-    <string name="nav_files">File Saya</string>
+    <string name="nav_downloads">Riwayat</string>
+    <string name="nav_files">Galeri</string>
     <string name="nav_settings">Pengaturan</string>
+
+    <string name="update_dialog_title">Versi baru tersedia</string>
+    <string name="update_dialog_body">Versi baru (v%1$s) tersedia! Silakan perbarui untuk mendapatkan fitur terbaru.</string>
+    <string name="update_dialog_update_now">Update Sekarang</string>
+    <string name="update_dialog_later">Nanti</string>
 
     <string name="action_open_home">Buka Beranda</string>
     <string name="action_show_all">Tampilkan semua</string>

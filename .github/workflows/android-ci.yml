@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - "**"
+    tags:
+      - "v*"
   pull_request:
     branches:
       - main
@@ -73,7 +75,7 @@ jobs:
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" \
-            | grep -q "package: name='id.my.mediaro' versionCode='3' versionName='0.3.0'"
+            | grep -q "package: name='id.my.mediaro' versionCode='4' versionName='0.3.1'"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -82,3 +84,48 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: mediaro-debug-apk
+          path: release-assets
+
+      - name: Verify tag matches version
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          if [ "${GITHUB_REF_NAME}" != "v${VERSION_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match versionName ${VERSION_NAME}" >&2
+            exit 1
+          fi
+
+      - name: Prepare release asset
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp release-assets/app-debug.apk "dist/MediaRo-${GITHUB_REF_NAME}.apk"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: MediaRo ${{ github.ref_name }}
+          body_path: CHANGELOG.md
+          files: dist/MediaRo-${{ github.ref_name }}.apk
+          fail_on_unmatched_files: true

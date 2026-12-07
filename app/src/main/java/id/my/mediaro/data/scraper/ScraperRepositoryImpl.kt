@@ -28,6 +28,8 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class ScraperRepositoryImpl(
@@ -38,7 +40,11 @@ class ScraperRepositoryImpl(
     private val mediaExtractionEngine: MediaExtractionEngine =
         defaultMediaExtractionEngine(htmlMetadataParser),
 ) : ScraperRepository {
-    override suspend fun scrape(url: String): ScraperResult {
+    override suspend fun scrape(url: String): ScraperResult = withContext(Dispatchers.IO) {
+        scrapeInternal(url)
+    }
+
+    private suspend fun scrapeInternal(url: String): ScraperResult {
         val detection = urlDetectionRepository.detectCandidate(url)
         val detected = detection.detectedUrl
         val requestUrl = detected?.normalizedUrl ?: url.trim()

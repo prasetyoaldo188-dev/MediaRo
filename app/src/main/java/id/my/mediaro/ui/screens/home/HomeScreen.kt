@@ -2,8 +2,11 @@ package id.my.mediaro.ui.screens.home
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -14,6 +17,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +43,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -63,9 +69,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -91,6 +97,7 @@ import coil.compose.AsyncImage
 import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
+import id.my.mediaro.domain.model.AppUpdate
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.NetworkState
@@ -102,6 +109,7 @@ import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.model.UrlDetectionResult
 import id.my.mediaro.domain.model.UrlDetectionStatus
 import id.my.mediaro.domain.model.UrlPlatform
+import id.my.mediaro.domain.repository.AppUpdateRepository
 import id.my.mediaro.domain.repository.ScraperRepository
 import id.my.mediaro.domain.repository.UrlDetectionRepository
 import id.my.mediaro.domain.usecase.HeroMedia
@@ -132,6 +140,7 @@ fun HomeScreen(
     networkStatus: NetworkStatus = NetworkStatus.unknown(),
     urlDetectionRepository: UrlDetectionRepository,
     scraperRepository: ScraperRepository,
+    updateRepository: AppUpdateRepository? = null,
     smartQualityEnabled: Boolean = true,
     sharedUrlText: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
@@ -146,11 +155,12 @@ fun HomeScreen(
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
     val scraperViewModel: HomeViewModel = viewModel(
-        factory = HomeViewModel.factory(scraperRepository),
+        factory = HomeViewModel.factory(scraperRepository, updateRepository),
     )
     val scraperState by scraperViewModel.uiState.collectAsState()
     val hero by scraperViewModel.heroState.collectAsState()
     val batchState by scraperViewModel.batchState.collectAsState()
+    val updateInfo by scraperViewModel.updateState.collectAsState()
     var url by rememberSaveable { mutableStateOf("") }
     var batchMode by rememberSaveable { mutableStateOf(false) }
     var selectedPlatform by rememberSaveable { mutableStateOf(PlatformType.TIKTOK) }
@@ -159,12 +169,14 @@ fun HomeScreen(
     }
     var result by remember { mutableStateOf<UrlDetectionResult?>(null) }
     var showQualitySheet by rememberSaveable { mutableStateOf(false) }
+    var lastAutoSheetResult by rememberSaveable { mutableStateOf<String?>(null) }
     var previewRequest by remember { mutableStateOf<PreviewRequest?>(null) }
 
     fun analyze(input: String) {
         val trimmed = input.trim()
         focusManager.clearFocus()
         showQualitySheet = false
+        lastAutoSheetResult = null
         previewRequest = null
         if (trimmed.isEmpty()) {
             result = null
@@ -192,6 +204,7 @@ fun HomeScreen(
         val trimmed = input.trim()
         focusManager.clearFocus()
         showQualitySheet = false
+        lastAutoSheetResult = null
         previewRequest = null
         if (trimmed.isEmpty()) {
             result = null
@@ -255,6 +268,14 @@ fun HomeScreen(
         batchMode = false
         analyze(sharedText)
         onSharedUrlConsumed()
+    }
+
+    LaunchedEffect(hero, scraperState.result?.requestUrl) {
+        val resultKey = scraperState.result?.requestUrl
+        if (hero != null && resultKey != null && resultKey != lastAutoSheetResult) {
+            lastAutoSheetResult = resultKey
+            showQualitySheet = true
+        }
     }
 
     LazyColumn(
@@ -488,6 +509,13 @@ fun HomeScreen(
         }
     }
 
+    updateInfo?.let { update ->
+        AppUpdateDialog(
+            update = update,
+            onDismiss = scraperViewModel::dismissUpdate,
+        )
+    }
+
     previewRequest?.let { request ->
         MediaRoVideoPreviewDialog(
             mediaUrl = request.url,
@@ -495,6 +523,49 @@ fun HomeScreen(
             onDismiss = { previewRequest = null },
         )
     }
+}
+
+@Composable
+private fun AppUpdateDialog(
+    update: AppUpdate,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.update_dialog_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.update_dialog_body, update.latestVersion),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val opened = runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)),
+                        )
+                    }.isSuccess
+                    if (opened) onDismiss()
+                },
+            ) {
+                Text(stringResource(R.string.update_dialog_update_now))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.update_dialog_later))
+            }
+        },
+        shape = MaterialTheme.shapes.large,
+    )
 }
 
 @Composable
@@ -651,31 +722,27 @@ private fun PlatformCards(
 
 private data class PlatformVisual(
     val iconRes: Int,
-    val gradient: List<Color>,
     val accent: Color,
 )
 
 private fun platformVisual(platform: PlatformType): PlatformVisual = when (platform) {
     PlatformType.TIKTOK -> PlatformVisual(
         iconRes = R.drawable.ic_tiktok,
-        gradient = listOf(Color(0xFF15181B), Color(0xFF0E3A3C)),
         accent = TikTokAccent,
     )
 
     PlatformType.INSTAGRAM -> PlatformVisual(
         iconRes = R.drawable.ic_instagram,
-        gradient = listOf(Color(0xFFF9CE34), Color(0xFFEE2A7B), Color(0xFF6228D7)),
-        accent = Color(0xFFEE2A7B),
+        accent = Color(0xFFC13584),
     )
 
     PlatformType.YOUTUBE -> PlatformVisual(
         iconRes = R.drawable.ic_youtube,
-        gradient = listOf(Color(0xFFFF3B3B), Color(0xFFB80000)),
-        accent = Color(0xFFFF3B3B),
+        accent = Color(0xFFCC0000),
     )
 }
 
-private val TikTokAccent = Color(0xFF22B8C4)
+private val TikTokAccent = Color(0xFF0B756E)
 
 @Composable
 private fun PlatformCard(
@@ -685,22 +752,22 @@ private fun PlatformCard(
 ) {
     val visual = platformVisual(platform)
     val haptics = LocalHapticFeedback.current
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(20.dp)
+    val borderColor = if (selected) visual.accent else MaterialTheme.colorScheme.outlineVariant
+    val container = if (selected) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
     Box(
         modifier = Modifier
             .width(168.dp)
             .height(124.dp)
-            .shadow(
-                elevation = if (selected) 18.dp else 6.dp,
-                shape = shape,
-                ambientColor = visual.accent.copy(alpha = 0.55f),
-                spotColor = visual.accent.copy(alpha = 0.65f),
-            )
             .clip(shape)
-            .background(Brush.linearGradient(visual.gradient))
+            .background(container)
             .border(
                 width = if (selected) 2.dp else 1.dp,
-                color = if (selected) Color.White else Color.White.copy(alpha = 0.18f),
+                color = borderColor,
                 shape = shape,
             )
             .selectable(
@@ -719,13 +786,13 @@ private fun PlatformCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f)),
+                        .background(visual.accent.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painter = painterResource(visual.iconRes),
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = visual.accent,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -735,13 +802,13 @@ private fun PlatformCard(
                         modifier = Modifier
                             .size(24.dp)
                             .clip(CircleShape)
-                            .background(Color.White),
+                            .background(visual.accent),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_check),
                             contentDescription = null,
-                            tint = Color(0xFF15181B),
+                            tint = Color.White,
                             modifier = Modifier.size(15.dp),
                         )
                     }
@@ -752,12 +819,12 @@ private fun PlatformCard(
                 text = platformLabel(platform),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = platformDescription(platform),
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -852,6 +919,16 @@ private fun FloatingSearchBar(
     onAnalyze: () -> Unit,
 ) {
     val inputLabel = stringResource(R.string.home_input_title)
+    val analyzeInteraction = remember { MutableInteractionSource() }
+    val analyzePressed by analyzeInteraction.collectIsPressedAsState()
+    val analyzeScale by animateFloatAsState(
+        targetValue = if (analyzePressed) 0.9f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.6f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "analyze-button-scale",
+    )
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -860,7 +937,7 @@ private fun FloatingSearchBar(
             1.dp,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
         ),
-        shadowElevation = 16.dp,
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier.padding(6.dp),
@@ -932,7 +1009,11 @@ private fun FloatingSearchBar(
                 enabled = value.isNotBlank() && !isLoading,
                 modifier = Modifier
                     .size(52.dp)
-                    .testTag("home-analyze-button"),
+                    .testTag("home-analyze-button")
+                    .graphicsLayer {
+                        scaleX = analyzeScale
+                        scaleY = analyzeScale
+                    },
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -940,6 +1021,7 @@ private fun FloatingSearchBar(
                     disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
+                interactionSource = analyzeInteraction,
             ) {
                 if (isLoading) {
                     MediaRoLoadingGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)

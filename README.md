@@ -99,8 +99,8 @@ Versi dependency dikunci melalui `gradle/libs.versions.toml`.
 - Nama lengkap: **MediaRo: Social Downloader**
 - Application ID: `id.my.mediaro`
 - Namespace: `id.my.mediaro`
-- versionName: `0.3.0`
-- versionCode: `3`
+- versionName: `0.3.1`
+- versionCode: `4`
 
 Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistribusikan.
 
@@ -109,8 +109,8 @@ Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistr
 Navigasi utama menggunakan bottom navigation dengan empat destinasi yang semuanya tersedia:
 
 1. **Beranda**: header gradien dengan indikator konektivitas, search bar mengambang, input/paste tautan, pemeriksaan lokal, satu kartu hero media dengan filter 720p+, bottom sheet kualitas, pratinjau 5 detik, catatan privasi, serta mode massal lewat menu tambahan.
-2. **Unduhan**: antrean nyata dengan filter Semua/Aktif/Dijeda/Selesai/Gagal/Dibatalkan, progres byte, status, error, dan aksi jeda/lanjutkan/coba lagi/batalkan/hapus/buka.
-3. **File Saya**: daftar file selesai dengan filter Semua/Video/Audio/Gambar, buka, ekspor lewat SAF, dan hapus dengan konfirmasi.
+2. **Riwayat**: antrean nyata dengan filter Semua/Aktif/Dijeda/Selesai/Gagal/Dibatalkan, progres byte, status, error, dan aksi jeda/lanjutkan/coba lagi/batalkan/hapus/buka.
+3. **Galeri**: daftar file selesai dengan filter Semua/Video/Audio/Gambar, buka, ekspor lewat SAF, dan hapus dengan konfirmasi.
 4. **Pengaturan**: pemilih tema Sistem/Terang/Gelap, palet Ocean/Midnight/Sunset/Dynamic, kualitas pintar, akses pengaturan baterai, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
 
 Perilaku navigasi:

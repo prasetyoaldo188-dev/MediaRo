@@ -4,4 +4,10 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <style name="Theme.MediaRo.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/mediaro_window_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.MediaRo</item>
+    </style>
 </resources>
