@@ -2,15 +2,11 @@ package id.my.mediaro.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -46,13 +41,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -110,51 +102,38 @@ fun MediaRoBottomBar(
     onSelect: (MediaRoDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface),
+    NavigationBar(
+        modifier = modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
     ) {
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
-        ) {
-            MediaRoDestination.entries.forEach { destination ->
-                NavigationBarItem(
-                    selected = selected == destination,
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelect(destination)
-                    },
-                    icon = {
-                        Icon(
-                            painter = painterResource(destination.iconRes),
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(destination.labelRes),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    alwaysShowLabel = true,
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-            }
+        MediaRoDestination.entries.forEach { destination ->
+            NavigationBarItem(
+                selected = selected == destination,
+                onClick = { onSelect(destination) },
+                icon = {
+                    Icon(
+                        painter = painterResource(destination.iconRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(destination.labelRes),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                alwaysShowLabel = true,
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            )
         }
     }
 }
@@ -181,6 +160,40 @@ fun MediaRoScreen(
                 ),
             content = content,
         )
+    }
+}
+
+@Composable
+fun MediaRoHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (subtitle != null) {
+                Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (trailing != null) {
+            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+            trailing()
+        }
     }
 }
 
@@ -219,15 +232,32 @@ fun MediaRoSectionHeader(
 }
 
 @Composable
+fun MediaRoSurface(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    shape: Shape = MaterialTheme.shapes.medium,
+    contentPadding: PaddingValues = PaddingValues(MediaRoSpacing.md),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        color = color,
+    ) {
+        Column(
+            modifier = Modifier.padding(contentPadding),
+            content = content,
+        )
+    }
+}
+
+@Composable
 fun MediaRoCard(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(MediaRoSpacing.lg),
+    contentPadding: PaddingValues = PaddingValues(MediaRoSpacing.md),
     color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    border: BorderStroke? = BorderStroke(
-        1.dp,
-        MaterialTheme.colorScheme.outlineVariant,
-    ),
-    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.large,
+    border: BorderStroke? = null,
+    shape: Shape = MaterialTheme.shapes.medium,
     elevation: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -246,6 +276,66 @@ fun MediaRoCard(
 }
 
 @Composable
+fun MediaRoNotice(
+    @DrawableRes iconRes: Int,
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    tone: MediaRoStatusTone = MediaRoStatusTone.NEUTRAL,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val container = tone.containerColor()
+    val content = tone.contentColor()
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = container,
+    ) {
+        Row(
+            modifier = Modifier.padding(MediaRoSpacing.md),
+            verticalAlignment = Alignment.Top,
+        ) {
+            MediaRoIconTile(
+                iconRes = iconRes,
+                containerColor = content.copy(alpha = 0.12f),
+                contentColor = content,
+                size = 40.dp,
+                iconSize = 20.dp,
+            )
+            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = content,
+                )
+                Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = content.copy(alpha = 0.82f),
+                )
+                if (actionLabel != null && onAction != null) {
+                    Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+                    TextButton(
+                        onClick = onAction,
+                        contentPadding = PaddingValues(horizontal = MediaRoSpacing.xs),
+                    ) {
+                        Text(
+                            text = actionLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = content,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun MediaRoIconTile(
     @DrawableRes iconRes: Int,
     modifier: Modifier = Modifier,
@@ -253,7 +343,7 @@ fun MediaRoIconTile(
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     size: Dp = 44.dp,
     iconSize: Dp = 22.dp,
-    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.small,
+    shape: Shape = MaterialTheme.shapes.small,
 ) {
     Surface(
         modifier = modifier.size(size),
@@ -277,7 +367,7 @@ fun MediaRoMediaThumbnail(
     mediaType: MediaType,
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
-    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.small,
+    shape: Shape = MaterialTheme.shapes.small,
 ) {
     val context = LocalContext.current
     val fallbackIcon = when (mediaType) {
@@ -326,35 +416,40 @@ enum class MediaRoStatusTone {
 }
 
 @Composable
+fun MediaRoStatusTone.containerColor(): Color = when (this) {
+    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
+    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
+    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.successContainer
+    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.warningContainer
+    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.errorContainer
+    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.infoContainer
+}
+
+@Composable
+fun MediaRoStatusTone.contentColor(): Color = when (this) {
+    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
+    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.onSuccessContainer
+    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.onWarningContainer
+    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.onErrorContainer
+    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.onInfoContainer
+}
+
+@Composable
 fun MediaRoStatusTag(
     text: String,
     modifier: Modifier = Modifier,
     tone: MediaRoStatusTone = MediaRoStatusTone.PRIMARY,
 ) {
-    val ext = LocalMediaRoExtendedColors.current
-    val container = when (tone) {
-        MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
-        MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
-        MediaRoStatusTone.SUCCESS -> ext.successContainer
-        MediaRoStatusTone.WARNING -> ext.warningContainer
-        MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.errorContainer
-        MediaRoStatusTone.INFO -> ext.infoContainer
-    }
-    val content = when (tone) {
-        MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-        MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
-        MediaRoStatusTone.SUCCESS -> ext.onSuccessContainer
-        MediaRoStatusTone.WARNING -> ext.onWarningContainer
-        MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.onErrorContainer
-        MediaRoStatusTone.INFO -> ext.onInfoContainer
-    }
+    val container = tone.containerColor()
+    val content = tone.contentColor()
     Surface(
         modifier = modifier,
-        shape = CircleShape,
+        shape = MaterialTheme.shapes.extraSmall,
         color = container,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = MediaRoSpacing.xs, vertical = MediaRoSpacing.xxs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -384,7 +479,7 @@ fun MediaRoInfoRow(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
     ) {
-        MediaRoIconTile(iconRes = iconRes)
+        MediaRoIconTile(iconRes = iconRes, size = 40.dp, iconSize = 20.dp)
         Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -393,7 +488,7 @@ fun MediaRoInfoRow(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(modifier = Modifier.size(3.dp))
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
@@ -415,10 +510,11 @@ fun MediaRoActionRow(
         modifier = modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = MediaRoSpacing.md, vertical = 14.dp),
+            .heightIn(min = 48.dp)
+            .padding(horizontal = MediaRoSpacing.md, vertical = MediaRoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MediaRoIconTile(iconRes = iconRes)
+        MediaRoIconTile(iconRes = iconRes, size = 40.dp, iconSize = 20.dp)
         Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -427,7 +523,7 @@ fun MediaRoActionRow(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(modifier = Modifier.size(3.dp))
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
@@ -470,8 +566,9 @@ fun MediaRoFilterChip(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerHigh
         },
+        animationSpec = tween(durationMillis = 120),
         label = "chip-container",
     )
     val contentColor = if (selected) {
@@ -479,18 +576,12 @@ fun MediaRoFilterChip(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val borderColor = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
 
     Surface(
         modifier = modifier,
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, borderColor),
     ) {
         Row(
             modifier = Modifier
@@ -500,7 +591,7 @@ fun MediaRoFilterChip(
                     role = Role.RadioButton,
                 )
                 .heightIn(min = 48.dp)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = MediaRoSpacing.md, vertical = MediaRoSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selected) {
@@ -540,8 +631,8 @@ fun MediaRoEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(
-            modifier = Modifier.size(72.dp),
-            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.size(56.dp),
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -549,7 +640,7 @@ fun MediaRoEmptyState(
                     painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(26.dp),
                 )
             }
         }
@@ -592,32 +683,11 @@ fun MediaRoPrimaryButton(
     enabled: Boolean = true,
     @DrawableRes iconRes: Int? = null,
 ) {
-    val shape = MaterialTheme.shapes.medium
-    val haptics = LocalHapticFeedback.current
-    val interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "primary-button-scale",
-    )
     Button(
-        onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            onClick()
-        },
+        onClick = onClick,
         enabled = enabled,
-        interactionSource = interactionSource,
-        modifier = modifier
-            .heightIn(min = 52.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
-        shape = shape,
+        modifier = modifier.heightIn(min = 52.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -645,28 +715,12 @@ fun MediaRoSummaryTile(
     modifier: Modifier = Modifier,
     tone: MediaRoStatusTone = MediaRoStatusTone.NEUTRAL,
 ) {
-    val ext = LocalMediaRoExtendedColors.current
-    val container = when (tone) {
-        MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerLow
-        MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
-        MediaRoStatusTone.SUCCESS -> ext.successContainer
-        MediaRoStatusTone.WARNING -> ext.warningContainer
-        MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.errorContainer
-        MediaRoStatusTone.INFO -> ext.infoContainer
-    }
-    val content = when (tone) {
-        MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-        MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
-        MediaRoStatusTone.SUCCESS -> ext.onSuccessContainer
-        MediaRoStatusTone.WARNING -> ext.onWarningContainer
-        MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.onErrorContainer
-        MediaRoStatusTone.INFO -> ext.onInfoContainer
-    }
+    val container = tone.containerColor()
+    val content = tone.contentColor()
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
         color = container,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = MediaRoSpacing.sm, vertical = MediaRoSpacing.xs),
@@ -681,7 +735,7 @@ fun MediaRoSummaryTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = content.copy(alpha = 0.85f),
+                color = content.copy(alpha = 0.82f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -27,7 +27,6 @@ import id.my.mediaro.R
 import id.my.mediaro.domain.model.DetectedUrl
 import id.my.mediaro.domain.model.UrlDetectionResult
 import id.my.mediaro.domain.model.UrlDetectionStatus
-import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 import id.my.mediaro.ui.theme.MediaRoSpacing
 
 @Composable
@@ -108,26 +107,6 @@ fun MediaRoUrlResultCard(
             }
         }
     }
-}
-
-@Composable
-private fun MediaRoStatusTone.containerColor() = when (this) {
-    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
-    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.successContainer
-    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.warningContainer
-    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.errorContainer
-    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.infoContainer
-    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
-}
-
-@Composable
-private fun MediaRoStatusTone.contentColor() = when (this) {
-    MediaRoStatusTone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
-    MediaRoStatusTone.SUCCESS -> LocalMediaRoExtendedColors.current.onSuccessContainer
-    MediaRoStatusTone.WARNING -> LocalMediaRoExtendedColors.current.onWarningContainer
-    MediaRoStatusTone.ERROR -> MaterialTheme.colorScheme.onErrorContainer
-    MediaRoStatusTone.INFO -> LocalMediaRoExtendedColors.current.onInfoContainer
-    MediaRoStatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 private fun detectionTone(status: UrlDetectionStatus): MediaRoStatusTone = when (status) {

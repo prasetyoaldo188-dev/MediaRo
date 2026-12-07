@@ -1,18 +1,14 @@
 package id.my.mediaro.ui.components
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,6 +21,7 @@ import id.my.mediaro.domain.model.NetworkState
 import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.NetworkTransport
 import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
+import id.my.mediaro.ui.theme.MediaRoSpacing
 
 @Composable
 fun MediaRoConnectivityStatus(
@@ -39,43 +36,26 @@ fun MediaRoConnectivityStatus(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = appearance.containerColor,
-            border = if (onBrand) {
-                BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-            } else {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            },
-        ) {
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 32.dp)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(appearance.indicatorColor, CircleShape),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(appearance.labelRes),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = appearance.contentColor,
-                )
-            }
-        }
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(appearance.indicatorColor, CircleShape),
+        )
+        Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+        Text(
+            text = stringResource(appearance.labelRes),
+            style = MaterialTheme.typography.labelMedium,
+            color = appearance.contentColor,
+        )
         if (showDetail) {
             val detail = connectivityDetail(status)
             if (detail != null) {
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
                 Text(
-                    text = detail,
+                    text = "· $detail",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (onBrand) {
-                        Color.White.copy(alpha = 0.9f)
+                        Color.White.copy(alpha = 0.86f)
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -127,7 +107,6 @@ private fun statusAppearance(
                 NetworkState.CAPTIVE_PORTAL -> R.string.network_status_captive_portal
                 NetworkState.ONLINE -> R.string.network_status_online
             },
-            containerColor = Color.Black.copy(alpha = 0.18f),
             contentColor = Color.White,
             indicatorColor = when (state) {
                 NetworkState.ONLINE -> ext.heroGlow
@@ -140,42 +119,36 @@ private fun statusAppearance(
     return when (state) {
         NetworkState.UNKNOWN -> ConnectivityAppearance(
             labelRes = R.string.network_status_unknown,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             indicatorColor = MaterialTheme.colorScheme.outline,
         )
 
         NetworkState.OFFLINE -> ConnectivityAppearance(
             labelRes = R.string.network_status_offline,
-            containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
             indicatorColor = MaterialTheme.colorScheme.error,
         )
 
         NetworkState.LOCAL_ONLY -> ConnectivityAppearance(
             labelRes = R.string.network_status_local_only,
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             indicatorColor = MaterialTheme.colorScheme.secondary,
         )
 
         NetworkState.INTERNET_UNVERIFIED -> ConnectivityAppearance(
             labelRes = R.string.network_status_unverified,
-            containerColor = LocalMediaRoExtendedColors.current.warningContainer,
             contentColor = LocalMediaRoExtendedColors.current.onWarningContainer,
             indicatorColor = LocalMediaRoExtendedColors.current.warning,
         )
 
         NetworkState.CAPTIVE_PORTAL -> ConnectivityAppearance(
             labelRes = R.string.network_status_captive_portal,
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
             indicatorColor = MaterialTheme.colorScheme.tertiary,
         )
 
         NetworkState.ONLINE -> ConnectivityAppearance(
             labelRes = R.string.network_status_online,
-            containerColor = LocalMediaRoExtendedColors.current.successContainer,
             contentColor = LocalMediaRoExtendedColors.current.onSuccessContainer,
             indicatorColor = LocalMediaRoExtendedColors.current.success,
         )
@@ -184,7 +157,6 @@ private fun statusAppearance(
 
 private data class ConnectivityAppearance(
     @StringRes val labelRes: Int,
-    val containerColor: Color,
     val contentColor: Color,
     val indicatorColor: Color,
 )
