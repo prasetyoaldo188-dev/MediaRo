@@ -111,7 +111,7 @@ fun SettingsScreen(
                 description = stringResource(mode.descriptionRes()),
                 selected = themeMode == mode,
                 onClick = { onThemeModeChange(mode) },
-                testTag = "theme-mode-${mode.storageValue}",
+                modifier = Modifier.testTag("theme-mode-${mode.storageValue}"),
             )
             if (index != ThemeMode.entries.lastIndex) {
                 SettingsDivider()
@@ -129,7 +129,7 @@ fun SettingsScreen(
                 title = stringResource(palette.labelRes()),
                 selected = themePalette == palette,
                 onClick = { onThemePaletteChange(palette) },
-                testTag = "theme-palette-${palette.name.lowercase()}",
+                modifier = Modifier.testTag("theme-palette-${palette.name.lowercase()}"),
             )
             if (index != ThemePalette.entries.lastIndex) {
                 SettingsDivider()
@@ -245,13 +245,12 @@ private fun SettingsRadioRow(
     title: String,
     selected: Boolean,
     onClick: () -> Unit,
-    tag: String,
+    modifier: Modifier = Modifier,
     description: String? = null,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .testTag(tag)
             .selectable(
                 selected = selected,
                 onClick = onClick,
