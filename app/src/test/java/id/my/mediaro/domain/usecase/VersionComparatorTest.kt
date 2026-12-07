@@ -34,4 +34,10 @@ class VersionComparatorTest {
         assertTrue(VersionComparator.isNewer("0.4.0", "0.3.9"))
         assertFalse(VersionComparator.isNewer("0.3.9", "0.4.0"))
     }
+
+    @Test
+    fun comparesMultiDigitSegmentsNumerically() {
+        assertTrue(VersionComparator.isNewer("0.3.10", "0.3.9"))
+        assertFalse(VersionComparator.isNewer("0.3.9", "0.3.10"))
+    }
 }

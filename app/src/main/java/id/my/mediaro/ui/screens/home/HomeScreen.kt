@@ -2,8 +2,6 @@ package id.my.mediaro.ui.screens.home
 
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,7 +41,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -97,7 +94,6 @@ import coil.compose.AsyncImage
 import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
-import id.my.mediaro.domain.model.AppUpdate
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.NetworkState
@@ -109,7 +105,6 @@ import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.model.UrlDetectionResult
 import id.my.mediaro.domain.model.UrlDetectionStatus
 import id.my.mediaro.domain.model.UrlPlatform
-import id.my.mediaro.domain.repository.AppUpdateRepository
 import id.my.mediaro.domain.repository.ScraperRepository
 import id.my.mediaro.domain.repository.UrlDetectionRepository
 import id.my.mediaro.domain.usecase.HeroMedia
@@ -140,7 +135,6 @@ fun HomeScreen(
     networkStatus: NetworkStatus = NetworkStatus.unknown(),
     urlDetectionRepository: UrlDetectionRepository,
     scraperRepository: ScraperRepository,
-    updateRepository: AppUpdateRepository? = null,
     smartQualityEnabled: Boolean = true,
     sharedUrlText: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
@@ -155,12 +149,11 @@ fun HomeScreen(
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
     val scraperViewModel: HomeViewModel = viewModel(
-        factory = HomeViewModel.factory(scraperRepository, updateRepository),
+        factory = HomeViewModel.factory(scraperRepository),
     )
     val scraperState by scraperViewModel.uiState.collectAsState()
     val hero by scraperViewModel.heroState.collectAsState()
     val batchState by scraperViewModel.batchState.collectAsState()
-    val updateInfo by scraperViewModel.updateState.collectAsState()
     var url by rememberSaveable { mutableStateOf("") }
     var batchMode by rememberSaveable { mutableStateOf(false) }
     var selectedPlatform by rememberSaveable { mutableStateOf(PlatformType.TIKTOK) }
@@ -509,13 +502,6 @@ fun HomeScreen(
         }
     }
 
-    updateInfo?.let { update ->
-        AppUpdateDialog(
-            update = update,
-            onDismiss = scraperViewModel::dismissUpdate,
-        )
-    }
-
     previewRequest?.let { request ->
         MediaRoVideoPreviewDialog(
             mediaUrl = request.url,
@@ -523,49 +509,6 @@ fun HomeScreen(
             onDismiss = { previewRequest = null },
         )
     }
-}
-
-@Composable
-private fun AppUpdateDialog(
-    update: AppUpdate,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.update_dialog_title),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.update_dialog_body, update.latestVersion),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val opened = runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)),
-                        )
-                    }.isSuccess
-                    if (opened) onDismiss()
-                },
-            ) {
-                Text(stringResource(R.string.update_dialog_update_now))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.update_dialog_later))
-            }
-        },
-        shape = MaterialTheme.shapes.large,
-    )
 }
 
 @Composable

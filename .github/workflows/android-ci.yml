@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -84,3 +84,65 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+  signed-release:
+    name: Build signed release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-release.yml
+    secrets: inherit
+
+  publish-release:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: signed-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      actions: read
+      contents: write
+
+    steps:
+      - name: Checkout release notes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          gh run download "$GITHUB_RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name mediaro-release-signed \
+            --dir "$RUNNER_TEMP/release"
+
+      - name: Rename release APK
+        run: |
+          set -euo pipefail
+          APK=$(find "$RUNNER_TEMP/release" -type f -name '*.apk' | sort | head -n1)
+          if [ -z "$APK" ]; then
+            echo "::error::Signed release APK not found."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/publish"
+          NAME="MediaRo-${GITHUB_REF_NAME}.apk"
+          cp "$APK" "$RUNNER_TEMP/publish/$NAME"
+          cd "$RUNNER_TEMP/publish"
+          sha256sum "$NAME" > "$NAME.sha256"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: MediaRo ${{ github.ref_name }}
+          body_path: CHANGELOG.md
+          files: |
+            ${{ runner.temp }}/publish/*.apk
+            ${{ runner.temp }}/publish/*.sha256
+          fail_on_unmatched_files: true

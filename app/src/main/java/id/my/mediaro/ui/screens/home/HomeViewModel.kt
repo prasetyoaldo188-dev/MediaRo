@@ -5,13 +5,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import id.my.mediaro.BuildConfig
-import id.my.mediaro.domain.model.AppUpdate
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
 import id.my.mediaro.domain.model.UrlPlatform
-import id.my.mediaro.domain.repository.AppUpdateRepository
 import id.my.mediaro.domain.repository.ScraperRepository
 import id.my.mediaro.domain.usecase.HeroMedia
 import id.my.mediaro.domain.usecase.HeroMediaSelector
@@ -48,8 +45,6 @@ data class BatchUiState(
 
 class HomeViewModel(
     private val scraperRepository: ScraperRepository,
-    private val updateRepository: AppUpdateRepository? = null,
-    currentVersionName: String = BuildConfig.VERSION_NAME,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ScraperUiState())
     val uiState: StateFlow<ScraperUiState> = _uiState.asStateFlow()
@@ -60,33 +55,10 @@ class HomeViewModel(
     private val _batchState = MutableStateFlow(BatchUiState())
     val batchState: StateFlow<BatchUiState> = _batchState.asStateFlow()
 
-    private val _updateState = MutableStateFlow<AppUpdate?>(null)
-    val updateState: StateFlow<AppUpdate?> = _updateState.asStateFlow()
-
     private var activeJob: Job? = null
     private var batchJob: Job? = null
-    private var updateJob: Job? = null
     private var lastRequestUrl: String? = null
     private var lastPlatform: UrlPlatform? = null
-
-    init {
-        val checker = updateRepository
-        if (checker != null) {
-            updateJob = viewModelScope.launch {
-                _updateState.value = try {
-                    checker.checkForUpdate(currentVersionName)
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (_: Exception) {
-                    null
-                }
-            }
-        }
-    }
-
-    fun dismissUpdate() {
-        _updateState.value = null
-    }
 
     fun scrape(url: String, platform: UrlPlatform? = null) {
         val requestUrl = url.trim()
@@ -198,7 +170,6 @@ class HomeViewModel(
     override fun onCleared() {
         activeJob?.cancel()
         batchJob?.cancel()
-        updateJob?.cancel()
         super.onCleared()
     }
 
@@ -207,10 +178,9 @@ class HomeViewModel(
 
         fun factory(
             scraperRepository: ScraperRepository,
-            updateRepository: AppUpdateRepository? = null,
         ): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { HomeViewModel(scraperRepository, updateRepository) }
+                initializer { HomeViewModel(scraperRepository) }
             }
     }
 }

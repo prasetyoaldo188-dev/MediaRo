@@ -1,15 +1,16 @@
 # Signed Release APK
 
-Dokumen ini menjelaskan cara menyiapkan secrets, membuat signed release APK, memverifikasi hasilnya, dan menerbitkan release. Workflow berjalan otomatis saat tag `v*` di-push, atau manual melalui `workflow_dispatch` dengan konfirmasi `RELEASE`.
+Dokumen ini menjelaskan cara menyiapkan secrets, membuat signed release APK, memverifikasi hasilnya, dan menerbitkan release. Push tag `v*` menjalankan `android-ci.yml`, yang memanggil `android-release.yml` sebagai reusable workflow lalu menerbitkan release. Build signed manual tersedia melalui `workflow_dispatch` dengan konfirmasi `RELEASE`.
 
-Workflow: `.github/workflows/android-release.yml`
+Workflow: `.github/workflows/android-ci.yml` dan `.github/workflows/android-release.yml`
 
 ## Prinsip
 
-- Workflow berjalan saat tag `v*` di-push, atau manual melalui `workflow_dispatch` dengan input `RELEASE`.
+- Push tag `v*` memicu `android-ci.yml`; job signed release memanggil `android-release.yml`, lalu job publish menerbitkan release.
+- Build signed manual berjalan melalui `workflow_dispatch` `android-release.yml` dengan input `RELEASE`.
 - Tag rilis harus sama dengan `versionName` di `app/build.gradle.kts` (contoh tag `v0.3.1` untuk `versionName = "0.3.1"`).
-- Build, unit test, dan lint dijalankan di dalam workflow sebelum signing.
-- Push tag `v*` menerbitkan GitHub Release berisi signed APK dan file SHA-256. Dispatch manual hanya mengunggah artifact.
+- Build, unit test, dan lint dijalankan sebelum signing.
+- Push tag `v*` menerbitkan GitHub Release berisi `MediaRo-<tag>.apk` dan file SHA-256. Dispatch manual hanya mengunggah artifact.
 - Keystore hanya ditulis ke `$RUNNER_TEMP` selama job berjalan, lalu dihapus pada langkah `always()`.
 - Keystore tidak diunggah sebagai artifact dan tidak disimpan di repository.
 - Password, key password, dan isi keystore tidak pernah dicetak ke log.
@@ -129,8 +130,10 @@ Workflow akan:
 9. Memverifikasi signature dengan `apksigner verify`.
 10. Memverifikasi applicationId `id.my.mediaro`, versionName, versionCode, label, launcher activity, dan memastikan APK bukan debuggable.
 11. Menyimpan artifact `mediaro-release-signed` berisi `MediaRo-<versionName>-<versionCode>-release.apk` dan `.sha256`.
-12. Menerbitkan GitHub Release berisi APK dan SHA-256 (hanya push tag).
+12. Mengunggah artifact `mediaro-release-signed` (tanpa menerbitkan release).
 13. Menghapus keystore sementara.
+
+Job publish di `android-ci.yml` kemudian mengunduh artifact, mengganti nama APK menjadi `MediaRo-<tag>.apk`, membuat SHA-256 baru, dan menerbitkan GitHub Release dengan catatan dari `CHANGELOG.md`.
 
 ## Memverifikasi artifact
 
@@ -149,15 +152,15 @@ Nilai versionName dan versionCode mengikuti `app/build.gradle.kts` pada commit y
 
 ## Menerbitkan release
 
-Push tag `v*` yang cocok dengan `versionName` sudah menerbitkan GitHub Release secara otomatis. Jika memakai dispatch manual, artifact tidak dipublikasikan; untuk menerbitkan release, push tag yang sesuai atau buat release manual:
+Push tag `v*` yang cocok dengan `versionName` sudah menerbitkan GitHub Release secara otomatis melalui `android-ci.yml`. Jika memakai dispatch manual, artifact tidak dipublikasikan; untuk menerbitkan release, push tag yang sesuai atau buat release manual:
 
 ```bash
 gh release create v0.3.1 \
   --repo prasetyoaldo188-dev/MediaRo \
-  --title "MediaRo 0.3.1" \
+  --title "MediaRo v0.3.1" \
   --notes-file CHANGELOG.md \
-  MediaRo-0.3.1-4-release.apk \
-  MediaRo-0.3.1-4-release.apk.sha256
+  MediaRo-v0.3.1.apk \
+  MediaRo-v0.3.1.apk.sha256
 ```
 
 Sesuaikan tag, judul, dan catatan dengan perubahan yang benar. Naikkan `versionCode` sebelum membangun rilis berikutnya.

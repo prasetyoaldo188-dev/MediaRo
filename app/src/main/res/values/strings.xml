@@ -9,7 +9,7 @@
     <string name="nav_settings">Pengaturan</string>
 
     <string name="update_dialog_title">Versi baru tersedia</string>
-    <string name="update_dialog_body">Versi baru (v%1$s) tersedia! Silakan perbarui untuk mendapatkan fitur terbaru.</string>
+    <string name="update_dialog_body">Versi baru (v%1$s) tersedia! Perbarui untuk mendapatkan fitur terbaru.</string>
     <string name="update_dialog_update_now">Update Sekarang</string>
     <string name="update_dialog_later">Nanti</string>
 

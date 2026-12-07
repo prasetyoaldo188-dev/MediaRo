@@ -56,7 +56,6 @@ import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.model.ThemePalette
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
-import id.my.mediaro.domain.repository.AppUpdateRepository
 import id.my.mediaro.domain.repository.NetworkConnectivityRepository
 import id.my.mediaro.domain.repository.ScraperRepository
 import id.my.mediaro.domain.repository.SettingsRepository
@@ -86,7 +85,6 @@ fun MediaRoApp(
     networkConnectivityRepository: NetworkConnectivityRepository,
     urlDetectionRepository: UrlDetectionRepository,
     scraperRepository: ScraperRepository,
-    appUpdateRepository: AppUpdateRepository? = null,
     downloadTaskRepository: DownloadTaskRepository,
     downloadHistoryRepository: DownloadHistoryRepository,
     downloadCoordinator: DownloadCoordinator,
@@ -354,7 +352,6 @@ fun MediaRoApp(
                                     networkStatus = networkStatus,
                                     urlDetectionRepository = urlDetectionRepository,
                                     scraperRepository = scraperRepository,
-                                    updateRepository = appUpdateRepository,
                                     smartQualityEnabled = smartQuality,
                                     sharedUrlText = pendingClipboardUrl ?: sharedUrlText,
                                     onSharedUrlConsumed = {

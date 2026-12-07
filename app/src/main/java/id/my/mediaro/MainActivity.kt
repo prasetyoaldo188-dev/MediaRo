@@ -9,15 +9,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import id.my.mediaro.data.url.SharedTextExtractor
+import id.my.mediaro.domain.model.AppUpdate
 import id.my.mediaro.ui.MediaRoApp
+import id.my.mediaro.ui.components.AppUpdateDialog
 import id.my.mediaro.util.ClipboardUrlDetector
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val sharedUrlText = mutableStateOf<String?>(null)
     private val clipboardUrl = mutableStateOf<String?>(null)
     private val requestedDestination = mutableStateOf<String?>(null)
     private val requestedDownloadTaskId = mutableStateOf<String?>(null)
+    private val availableUpdate = mutableStateOf<AppUpdate?>(null)
     private var lastClipboardText: String? = null
     private var lastClipboardUrl: String? = null
 
@@ -43,13 +49,23 @@ class MainActivity : ComponentActivity() {
         sharedUrlText.value = SharedTextExtractor.extractText(this, intent)
         requestedDestination.value = intent.getStringExtra(EXTRA_DESTINATION)
         requestedDownloadTaskId.value = intent.getStringExtra(EXTRA_DOWNLOAD_TASK_ID)
+        if (savedInstanceState == null) {
+            lifecycleScope.launch {
+                availableUpdate.value = try {
+                    container.appUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }
         setContent {
             MediaRoApp(
                 settingsRepository = container.settingsRepository,
                 networkConnectivityRepository = container.networkConnectivityRepository,
                 urlDetectionRepository = container.urlDetectionRepository,
                 scraperRepository = container.scraperRepository,
-                appUpdateRepository = container.appUpdateChecker,
                 downloadTaskRepository = container.downloadTaskRepository,
                 downloadHistoryRepository = container.downloadHistoryRepository,
                 downloadCoordinator = container.downloadCoordinator,
@@ -70,6 +86,12 @@ class MainActivity : ComponentActivity() {
                     requestedDownloadTaskId.value = null
                 },
             )
+            availableUpdate.value?.let { update ->
+                AppUpdateDialog(
+                    update = update,
+                    onDismiss = { availableUpdate.value = null },
+                )
+            }
         }
     }
 
