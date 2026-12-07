@@ -1,7 +1,11 @@
 package id.my.mediaro.ui.screens.settings
 
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,12 +14,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -38,8 +45,10 @@ import androidx.compose.ui.unit.dp
 import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
 import id.my.mediaro.domain.model.ThemeMode
+import id.my.mediaro.domain.model.ThemePalette
 import id.my.mediaro.ui.components.MediaRoActionRow
 import id.my.mediaro.ui.components.MediaRoCard
+import id.my.mediaro.ui.components.MediaRoFilterChip
 import id.my.mediaro.ui.components.MediaRoIconTile
 import id.my.mediaro.ui.components.MediaRoScreen
 import id.my.mediaro.ui.components.MediaRoSectionHeader
@@ -57,11 +66,32 @@ private enum class SettingsDialog {
 @Composable
 fun SettingsScreen(
     themeMode: ThemeMode,
+    themePalette: ThemePalette,
+    smartQuality: Boolean,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onThemePaletteChange: (ThemePalette) -> Unit,
+    onSmartQualityChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var dialogName by rememberSaveable { mutableStateOf<String?>(null) }
     val dialog = dialogName?.let(SettingsDialog::valueOf)
+    val context = LocalContext.current
+    val batteryUnavailableMessage = stringResource(R.string.settings_battery_unavailable)
+
+    fun openBatterySettings() {
+        val intents = listOf(
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:${context.packageName}"),
+            ),
+        )
+        for (intent in intents) {
+            val opened = runCatching { context.startActivity(intent) }.isSuccess
+            if (opened) return
+        }
+        Toast.makeText(context, batteryUnavailableMessage, Toast.LENGTH_SHORT).show()
+    }
 
     MediaRoScreen(modifier = modifier) {
         Text(
@@ -95,6 +125,77 @@ fun SettingsScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+        Text(
+            text = stringResource(R.string.settings_palette_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+        Text(
+            text = stringResource(R.string.settings_palette_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
+        ) {
+            ThemePalette.entries.forEach { palette ->
+                MediaRoFilterChip(
+                    selected = themePalette == palette,
+                    label = stringResource(palette.labelRes()),
+                    onClick = { onThemePaletteChange(palette) },
+                    modifier = Modifier.testTag("theme-palette-${palette.name.lowercase()}"),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+        MediaRoCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MediaRoIconTile(
+                    iconRes = R.drawable.ic_check,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_smart_quality_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_smart_quality_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = smartQuality,
+                    onCheckedChange = onSmartQualityChange,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xl))
+        MediaRoSectionHeader(title = stringResource(R.string.settings_downloads_title))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+        MediaRoCard(contentPadding = PaddingValues(0.dp)) {
+            MediaRoActionRow(
+                iconRes = R.drawable.ic_download,
+                title = stringResource(R.string.settings_battery_title),
+                description = stringResource(R.string.settings_battery_desc),
+                onClick = { openBatterySettings() },
+            )
         }
 
         Spacer(modifier = Modifier.size(MediaRoSpacing.xl))
@@ -300,6 +401,14 @@ private fun ThemeMode.iconRes(): Int = when (this) {
     ThemeMode.DARK -> R.drawable.ic_dark_mode
 }
 
+@StringRes
+private fun ThemePalette.labelRes(): Int = when (this) {
+    ThemePalette.DYNAMIC -> R.string.settings_palette_dynamic
+    ThemePalette.OCEAN -> R.string.settings_palette_ocean
+    ThemePalette.MIDNIGHT -> R.string.settings_palette_midnight
+    ThemePalette.SUNSET -> R.string.settings_palette_sunset
+}
+
 @Composable
 private fun MediaRoInfoDialog(
     title: String,
@@ -335,7 +444,11 @@ private fun SettingsScreenLightPreview() {
     MediaRoTheme(themeMode = ThemeMode.LIGHT) {
         SettingsScreen(
             themeMode = ThemeMode.LIGHT,
+            themePalette = ThemePalette.OCEAN,
+            smartQuality = true,
             onThemeModeChange = {},
+            onThemePaletteChange = {},
+            onSmartQualityChange = {},
         )
     }
 }
@@ -346,7 +459,11 @@ private fun SettingsScreenDarkPreview() {
     MediaRoTheme(themeMode = ThemeMode.DARK) {
         SettingsScreen(
             themeMode = ThemeMode.DARK,
+            themePalette = ThemePalette.MIDNIGHT,
+            smartQuality = true,
             onThemeModeChange = {},
+            onThemePaletteChange = {},
+            onSmartQualityChange = {},
         )
     }
 }

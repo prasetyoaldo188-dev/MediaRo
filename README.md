@@ -21,6 +21,7 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 9 - MediaRo rebranding dan arsitektur: implemented pada branch `feature/phase-9-mediaro`. Identitas aplikasi menjadi MediaRo dengan applicationId/namespace `id.my.mediaro`, seluruh paket, kelas, resource, path unduhan, kanal notifikasi, kunci Keystore, schema Room, CI, dan dokumentasi diselaraskan. Ekstraksi dan unduhan tetap modular dan local-first. Keputusan arsitektur dicatat pada ADR. Detail: [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md).
 - Phase 10 - CDN request spoofing dan fallback URL: implemented secara kode pada branch `feature/ssstik-provider-integration`; build, unit test, lint, dan Room schema terverifikasi di GitHub Actions; live test dan device test belum dijalankan. Unduhan ke CDN TikTok/Instagram memakai header browser selayaknya permintaan media publik. Jika URL utama ditolak 401/403, engine mencoba URL alternatif dari kandidat yang sama sebelum menyerah. Fallback disimpan terenkripsi di Room v5; aksi pengguna tersedia saat semua URL ditolak.
 - Phase 11 - Provider ssstik.io untuk TikTok: implemented secara kode pada branch `feature/ssstik-provider-integration`; build, unit test, lint, dan APK debug terverifikasi di GitHub Actions; live HTTP provider terverifikasi; device test belum dijalankan. Untuk kandidat TikTok, `DownloadCoordinator` meminta tautan unduhan tanpa watermark ke ssstik.io memakai token sesi dan cookie in-memory, lalu menyimpan URL asli sebagai fallback. Pengaturan memuat disclaimer layanan pihak ketiga. Detail: [docs/adr/0004-ssstik-provider-adopted.md](docs/adr/0004-ssstik-provider-adopted.md).
+- Phase 12 - Premium UX dan pemutar media: implemented secara kode pada branch `feature/premium-mediastore-overhaul`; build, unit test, lint, dan device test belum dijalankan. Tahap 1 menambahkan palet tema Ocean/Midnight/Sunset + Dynamic Color dengan fallback API lama, Beranda hero satu kartu dengan search bar mengambang dan filter video 720p+, bottom sheet kualitas, pratinjau Media3 5 detik, shimmer loading, deteksi tautan papan klip, mode unduh massal hingga 12 tautan, pemilihan kualitas pintar, pemutar Media3 in-app dengan gestur kecerahan/volume, cache gambar Coil, wake lock unduhan, serta layar pemulihan crash di proses terpisah. Rilis memakai R8 dan signing config dari environment variable. Detail: [docs/PHASE-12-PREMIUM-OVERHAUL.md](docs/PHASE-12-PREMIUM-OVERHAUL.md).
 
 Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, tombol metadata aktif setelah tautan valid, dan tombol Unduh hanya tampil untuk kandidat yang eligible. Kandidat media tetap ditandai sebagai referensi yang belum diverifikasi jaringan sampai proses unduhan memvalidasi ulang tautan, DNS, pengalihan, tipe konten, dan tanda tangan file.
 
@@ -74,6 +75,8 @@ Detail implementasi ada di [docs/PHASE-8-DOWNLOAD-MANAGER.md](docs/PHASE-8-DOWNL
 | Android Gradle Plugin | 9.5.3 |
 | Gradle | 9.6.0 |
 | UI | Jetpack Compose + Material 3 |
+| Media playback | AndroidX Media3 ExoPlayer 1.11.1 |
+| Image loading | Coil 2.7.0 (compose + video) |
 | Compose BOM | 2026.12.00 |
 | Database | Room 2.8.5 + KSP 2.3.12 |
 | Preferensi | Preferences DataStore 1.3.0 |
@@ -96,8 +99,8 @@ Versi dependency dikunci melalui `gradle/libs.versions.toml`.
 - Nama lengkap: **MediaRo: Social Downloader**
 - Application ID: `id.my.mediaro`
 - Namespace: `id.my.mediaro`
-- versionName: `0.2.0`
-- versionCode: `2`
+- versionName: `0.3.0`
+- versionCode: `3`
 
 Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistribusikan.
 
@@ -105,10 +108,10 @@ Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistr
 
 Navigasi utama menggunakan bottom navigation dengan empat destinasi yang semuanya tersedia:
 
-1. **Beranda**: indikator konektivitas, input tautan, tombol tempel, pemeriksaan tautan lokal, hasil pengenalan platform, pengambilan metadata publik, catatan privasi, dan ringkasan fitur berikutnya.
+1. **Beranda**: header gradien dengan indikator konektivitas, search bar mengambang, input/paste tautan, pemeriksaan lokal, satu kartu hero media dengan filter 720p+, bottom sheet kualitas, pratinjau 5 detik, catatan privasi, serta mode massal lewat menu tambahan.
 2. **Unduhan**: antrean nyata dengan filter Semua/Aktif/Dijeda/Selesai/Gagal/Dibatalkan, progres byte, status, error, dan aksi jeda/lanjutkan/coba lagi/batalkan/hapus/buka.
 3. **File Saya**: daftar file selesai dengan filter Semua/Video/Audio/Gambar, buka, ekspor lewat SAF, dan hapus dengan konfirmasi.
-4. **Pengaturan**: pemilih tema Sistem/Terang/Gelap, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
+4. **Pengaturan**: pemilih tema Sistem/Terang/Gelap, palet Ocean/Midnight/Sunset/Dynamic, kualitas pintar, akses pengaturan baterai, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
 
 Perilaku navigasi:
 
@@ -119,18 +122,18 @@ Perilaku navigasi:
 - Teks yang dibagikan melalui `ACTION_SEND` bertipe `text/plain` dibuka di Beranda, diperiksa sekali, lalu payload intent dibersihkan.
 - Beberapa tautan dalam satu teks ditampilkan sebagai pilihan; pengguna memilih satu tautan untuk diperiksa.
 - Setelah tautan valid, pengguna dapat mengambil metadata publik, membatalkan permintaan, dan mencoba ulang saat gagal. Metadata tidak disimpan setelah URL berubah.
-- Setelah metadata berhasil, kandidat video/audio/gambar yang eligible menampilkan tombol Unduh. Jika izin notifikasi belum diberikan, MediaRo memintanya sekali; penolakan tidak menghentikan unduhan.
+- Setelah metadata berhasil, Beranda menampilkan satu hero media untuk kualitas video 720p ke atas (atau audio/gambar bila tidak ada video HD). Pengguna memilih kualitas lewat bottom sheet; pratinjau video berhenti otomatis setelah 5 detik. Jika izin notifikasi belum diberikan, MediaRo memintanya sekali; penolakan tidak menghentikan unduhan.
 - Notifikasi progres membuka layar Unduhan dan menyediakan aksi jeda, lanjutkan, coba lagi, atau batalkan sesuai status.
 
 ## Design system
 
-- Palet utama berasal dari identitas teal MediaRo `#00696B`, dengan aksen teal terang pada mode gelap.
+- Palet utama berasal dari identitas teal MediaRo `#0B756E`, dengan aksen teal terang pada mode gelap dan palet pilihan Ocean, Midnight, Sunset, atau Dynamic Color.
 - Warna semantik Material 3 mencakup background, surface, surface container, outline, primary, secondary, dan error.
 - Tipografi memakai font sistem dengan skala display, headline, title, body, dan label.
 - Radius dibatasi pada 6, 10, 14, 20, dan 28 dp; chip filter menggunakan bentuk kapsul karena fungsi seleksinya.
 - Komponen bersama: top bar, bottom bar, card, section header, icon tile, status tag, info row, action row, filter chip, empty state, dan dialog informasi.
 - Ikon berupa vector drawable kustom; tidak memakai library ikon tambahan.
-- Tidak ada gradient dekoratif, glassmorphism, glow, emoji, atau data contoh palsu.
+- Gradient hanya dipakai pada hero Beranda dan scrim pemutar; glass surface terbatas pada bottom bar. Tidak ada data contoh palsu.
 - Kontras teks dan batas kontrol mengikuti WCAG AA; target sentuh utama minimal 48 dp.
 - Layout memakai lebar maksimum 680 dp, scroll vertikal, safe inset, dan `imePadding` agar tetap nyaman di layar sempit maupun lebar.
 

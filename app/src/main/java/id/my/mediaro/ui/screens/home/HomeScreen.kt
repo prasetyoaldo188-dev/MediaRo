@@ -2,25 +2,49 @@ package id.my.mediaro.ui.screens.home
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,58 +55,85 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
 import id.my.mediaro.domain.model.MediaCandidate
+import id.my.mediaro.domain.model.MediaType
+import id.my.mediaro.domain.model.NetworkState
 import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.model.UrlDetectionResult
 import id.my.mediaro.domain.model.UrlDetectionStatus
+import id.my.mediaro.domain.model.UrlPlatform
 import id.my.mediaro.domain.repository.ScraperRepository
 import id.my.mediaro.domain.repository.UrlDetectionRepository
+import id.my.mediaro.domain.usecase.HeroMedia
+import id.my.mediaro.domain.usecase.HeroQuality
+import id.my.mediaro.domain.usecase.HeroQualityKind
+import id.my.mediaro.domain.usecase.SmartQualitySelector
 import id.my.mediaro.ui.components.MediaRoBrandMark
 import id.my.mediaro.ui.components.MediaRoCard
 import id.my.mediaro.ui.components.MediaRoConnectivityStatus
-import id.my.mediaro.ui.components.MediaRoInfoRow
+import id.my.mediaro.ui.components.MediaRoIconTile
+import id.my.mediaro.ui.components.MediaRoLoadingGlyph
 import id.my.mediaro.ui.components.MediaRoPrimaryButton
 import id.my.mediaro.ui.components.MediaRoScraperResultCard
 import id.my.mediaro.ui.components.MediaRoScreen
+import id.my.mediaro.ui.components.MediaRoShimmer
+import id.my.mediaro.ui.components.MediaRoShimmerLine
 import id.my.mediaro.ui.components.MediaRoUrlResultCard
+import id.my.mediaro.ui.components.MediaRoVideoPreviewDialog
 import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
+import id.my.mediaro.util.ByteSizeFormatter
+import java.util.Locale
 
 private const val MAX_INPUT_LENGTH = 2_048
+private const val MAX_BATCH_INPUT_LENGTH = 8_192
 
 @Composable
 fun HomeScreen(
     networkStatus: NetworkStatus = NetworkStatus.unknown(),
     urlDetectionRepository: UrlDetectionRepository,
     scraperRepository: ScraperRepository,
+    smartQualityEnabled: Boolean = true,
     sharedUrlText: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
     onDownloadCandidate: (MediaCandidate) -> Unit = {},
+    onDownloadBatch: (List<MediaCandidate>) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
     val clipboard = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
@@ -90,18 +141,26 @@ fun HomeScreen(
         factory = HomeViewModel.factory(scraperRepository),
     )
     val scraperState by scraperViewModel.uiState.collectAsState()
+    val hero by scraperViewModel.heroState.collectAsState()
+    val batchState by scraperViewModel.batchState.collectAsState()
     var url by rememberSaveable { mutableStateOf("") }
+    var batchMode by rememberSaveable { mutableStateOf(false) }
     var result by remember { mutableStateOf<UrlDetectionResult?>(null) }
+    var showQualitySheet by rememberSaveable { mutableStateOf(false) }
+    var previewRequest by remember { mutableStateOf<PreviewRequest?>(null) }
 
     fun analyze(input: String) {
         val trimmed = input.trim()
         focusManager.clearFocus()
+        showQualitySheet = false
+        previewRequest = null
         if (trimmed.isEmpty()) {
             result = null
             scraperViewModel.reset()
             return
         }
         scraperViewModel.reset()
+        scraperViewModel.resetBatch()
         val detection = urlDetectionRepository.detect(trimmed)
         result = detection
         url = detection.detectedUrl?.normalizedUrl
@@ -116,152 +175,231 @@ fun HomeScreen(
         }
     }
 
+    fun analyzeBatch(input: String) {
+        val trimmed = input.trim()
+        focusManager.clearFocus()
+        showQualitySheet = false
+        previewRequest = null
+        if (trimmed.isEmpty()) {
+            result = null
+            scraperViewModel.resetBatch()
+            return
+        }
+        scraperViewModel.reset()
+        val detection = urlDetectionRepository.detect(trimmed)
+        result = null
+        val urls = buildList {
+            detection.detectedUrl
+                ?.takeIf { detection.status.canAutoExtract() }
+                ?.normalizedUrl
+                ?.let { add(it) }
+            detection.candidates
+                .filter { candidate -> candidate.platform != null }
+                .forEach { candidate -> add(candidate.normalizedUrl) }
+        }.distinct()
+        if (urls.isEmpty()) {
+            scraperViewModel.resetBatch()
+            result = detection
+            return
+        }
+        url = urls.joinToString("\n")
+        scraperViewModel.scrapeBatch(urls)
+    }
+
+    fun runAnalysis(input: String) {
+        if (batchMode) analyzeBatch(input) else analyze(input)
+    }
+
+    fun pasteFromClipboard() {
+        val clip = clipboard?.primaryClip
+        val pasted = if (clip != null && clip.itemCount > 0) {
+            clip.getItemAt(0).coerceToText(context)?.toString()?.trim()
+        } else {
+            null
+        }
+        if (!pasted.isNullOrEmpty()) {
+            url = pasted.take(if (batchMode) MAX_BATCH_INPUT_LENGTH else MAX_INPUT_LENGTH)
+            runAnalysis(url)
+        } else {
+            focusManager.clearFocus()
+        }
+    }
+
+    fun toggleBatchMode() {
+        batchMode = !batchMode
+        result = null
+        showQualitySheet = false
+        scraperViewModel.reset()
+        scraperViewModel.resetBatch()
+        focusManager.clearFocus()
+    }
+
     LaunchedEffect(sharedUrlText) {
         val sharedText = sharedUrlText?.trim()
         if (sharedText.isNullOrEmpty()) {
             return@LaunchedEffect
         }
+        batchMode = false
         analyze(sharedText)
         onSharedUrlConsumed()
     }
 
     MediaRoScreen(modifier = modifier) {
-        HomeHero(networkStatus = networkStatus)
-        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
-
-        MediaRoCard {
-            Text(
-                text = stringResource(R.string.home_input_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-            Text(
-                text = stringResource(R.string.home_input_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-            OutlinedTextField(
+        HomeHeader(
+            networkStatus = networkStatus,
+            batchMode = batchMode,
+            onToggleBatchMode = ::toggleBatchMode,
+        ) {
+            FloatingSearchBar(
                 value = url,
                 onValueChange = { value ->
-                    val next = value.take(MAX_INPUT_LENGTH)
+                    val limit = if (batchMode) MAX_BATCH_INPUT_LENGTH else MAX_INPUT_LENGTH
+                    val next = value.take(limit)
                     if (next != url) {
                         url = next
                         result = null
+                        showQualitySheet = false
                         scraperViewModel.reset()
+                        scraperViewModel.resetBatch()
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("home-url-input"),
-                placeholder = { Text(stringResource(R.string.home_url_placeholder)) },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_link),
-                        contentDescription = null,
-                    )
+                batchMode = batchMode,
+                isLoading = scraperState.isLoading,
+                onPaste = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    pasteFromClipboard()
                 },
-                trailingIcon = {
-                    IconButton(
-                        onClick = {
-                            val clip = clipboard?.primaryClip
-                            val pasted = if (clip != null && clip.itemCount > 0) {
-                                clip.getItemAt(0).coerceToText(context)?.toString()?.trim()
-                            } else {
-                                null
-                            }
-                            if (!pasted.isNullOrEmpty()) {
-                                analyze(pasted)
-                            } else {
-                                focusManager.clearFocus()
-                            }
-                        },
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_paste),
-                            contentDescription = stringResource(R.string.home_paste),
-                        )
-                    }
+                onClear = {
+                    url = ""
+                    result = null
+                    showQualitySheet = false
+                    previewRequest = null
+                    scraperViewModel.reset()
+                    scraperViewModel.resetBatch()
+                    focusManager.clearFocus()
                 },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = { analyze(url) },
-                ),
-            )
-
-            if (url.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(
-                        onClick = {
-                            url = ""
-                            result = null
-                            scraperViewModel.reset()
-                            focusManager.clearFocus()
-                        },
-                    ) {
-                        Text(stringResource(R.string.home_clear))
-                    }
-                }
-            } else {
-                Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-            }
-
-            MediaRoPrimaryButton(
-                text = stringResource(R.string.home_analyze),
-                onClick = { analyze(url) },
-                enabled = url.isNotBlank(),
-                iconRes = R.drawable.ic_search,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("home-analyze-button"),
+                onAnalyze = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    runAnalysis(url)
+                },
             )
         }
 
-        result?.let { detection ->
-            if (detection.detectedUrl == null || !detection.status.canAutoExtract()) {
+        if (networkStatus.state == NetworkState.OFFLINE ||
+            networkStatus.state == NetworkState.LOCAL_ONLY
+        ) {
+            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+            OfflineCard(
+                retryEnabled = url.isNotBlank(),
+                onRetry = {
+                    if (url.isNotBlank()) runAnalysis(url)
+                },
+            )
+        }
+
+        if (!batchMode) {
+            Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+
+            AnimatedVisibility(
+                visible = scraperState.isLoading,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(140)),
+            ) {
+                HeroShimmerCard(onCancel = scraperViewModel::cancel)
+            }
+
+            AnimatedVisibility(
+                visible = hero != null && !scraperState.isLoading,
+                enter = fadeIn(tween(220)) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ),
+                exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.96f, animationSpec = tween(140)),
+            ) {
+                hero?.let { media ->
+                    HeroSection(
+                        media = media,
+                        onPlay = { candidate ->
+                            previewRequest = PreviewRequest(candidate.url, media.title)
+                        },
+                        onChooseQuality = {
+                            showQualitySheet = true
+                        },
+                    )
+                }
+            }
+
+            if (!scraperState.isLoading && hero == null && scraperState.result != null) {
+                val hasCandidates = scraperState.result
+                    ?.mediaExtraction
+                    ?.candidates
+                    ?.isNotEmpty() == true
+                Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+                if (hasCandidates) {
+                    NoHdCard(onRetry = { if (url.isNotBlank()) analyze(url) })
+                } else {
+                    MediaRoScraperResultCard(
+                        state = scraperState,
+                        onCancel = scraperViewModel::cancel,
+                        onRetry = scraperViewModel::retry,
+                    )
+                }
+            }
+
+            result?.let { detection ->
+                if (detection.detectedUrl == null || !detection.status.canAutoExtract()) {
+                    Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+                    MediaRoUrlResultCard(
+                        result = detection,
+                        onSelectCandidate = { candidate ->
+                            batchMode = false
+                            analyze(candidate.normalizedUrl)
+                        },
+                    )
+                }
+            }
+        }
+
+        if (batchMode && (batchState.isRunning || batchState.items.isNotEmpty())) {
+            Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+            BatchResultsCard(
+                state = batchState,
+                onCancel = scraperViewModel::cancelBatch,
+                onClear = {
+                    scraperViewModel.resetBatch()
+                    result = null
+                },
+                onDownloadAll = { onDownloadBatch(batchState.readyCandidates) },
+            )
+        }
+
+        if (batchMode &&
+            result != null &&
+            !batchState.isRunning &&
+            batchState.items.isEmpty()
+        ) {
+            result?.let { detection ->
                 Spacer(modifier = Modifier.size(MediaRoSpacing.md))
                 MediaRoUrlResultCard(
                     result = detection,
                     onSelectCandidate = { candidate ->
+                        batchMode = false
                         analyze(candidate.normalizedUrl)
                     },
                 )
             }
         }
 
-        if (scraperState.isLoading || scraperState.result != null) {
-            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-            MediaRoScraperResultCard(
-                state = scraperState,
-                onCancel = scraperViewModel::cancel,
-                onRetry = scraperViewModel::retry,
-                onDownloadCandidate = onDownloadCandidate,
-            )
-        }
-
-        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-        MediaRoCard {
-            MediaRoInfoRow(
-                iconRes = R.drawable.ic_shield,
-                title = stringResource(R.string.home_privacy_title),
-                description = stringResource(R.string.home_privacy_body),
-            )
-        }
-
         Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+        Text(
+            text = stringResource(R.string.home_privacy_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
         Text(
             text = stringResource(R.string.home_version, BuildConfig.VERSION_NAME),
             modifier = Modifier.fillMaxWidth(),
@@ -269,89 +407,825 @@ fun HomeScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+
+    if (showQualitySheet) {
+        hero?.let { media ->
+            QualitySheet(
+                media = media,
+                smartQualityEnabled = smartQualityEnabled,
+                onDismiss = { showQualitySheet = false },
+                onSelect = { candidate ->
+                    showQualitySheet = false
+                    onDownloadCandidate(candidate)
+                },
+            )
+        }
+    }
+
+    previewRequest?.let { request ->
+        MediaRoVideoPreviewDialog(
+            mediaUrl = request.url,
+            title = request.title,
+            onDismiss = { previewRequest = null },
+        )
+    }
 }
 
 @Composable
-private fun HomeHero(networkStatus: NetworkStatus) {
+private fun HomeHeader(
+    networkStatus: NetworkStatus,
+    batchMode: Boolean,
+    onToggleBatchMode: () -> Unit,
+    searchBar: @Composable () -> Unit,
+) {
     val ext = LocalMediaRoExtendedColors.current
+    val haptics = LocalHapticFeedback.current
+    var menuExpanded by remember { mutableStateOf(false) }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = ext.heroStart,
         shadowElevation = 0.dp,
     ) {
-        Column(
-            modifier = Modifier.padding(MediaRoSpacing.lg),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.extraLarge)
+                .background(
+                    Brush.linearGradient(
+                        listOf(ext.heroStart, ext.heroMiddle, ext.heroEnd),
+                    ),
+                ),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MediaRoBrandMark(inverted = true, size = 40.dp, iconSize = 22.dp)
-                Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
+            Column(
+                modifier = Modifier.padding(MediaRoSpacing.lg),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MediaRoBrandMark(inverted = true, size = 40.dp, iconSize = 22.dp)
+                    Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = stringResource(R.string.app_tagline),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.9f),
+                        )
+                    }
+                    MediaRoConnectivityStatus(
+                        status = networkStatus,
+                        onBrand = true,
+                        showDetail = false,
                     )
-                    Text(
-                        text = stringResource(R.string.app_tagline),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.9f),
-                    )
+                    Box {
+                        IconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                menuExpanded = true
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_more_vert),
+                                contentDescription = stringResource(R.string.home_more_options),
+                                tint = Color.White.copy(alpha = 0.9f),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(
+                                            if (batchMode) {
+                                                R.string.home_batch_exit
+                                            } else {
+                                                R.string.home_batch_menu
+                                            },
+                                        ),
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_link),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onToggleBatchMode()
+                                },
+                            )
+                        }
+                    }
                 }
-                MediaRoConnectivityStatus(
-                    status = networkStatus,
-                    onBrand = true,
-                    showDetail = false,
-                )
-            }
 
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xl))
-            Text(
-                text = stringResource(R.string.home_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-            Text(
-                text = stringResource(R.string.home_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.92f),
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-            Row(horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs)) {
-                HeroPill(stringResource(R.string.home_hero_pill_local))
-                HeroPill(stringResource(R.string.home_hero_pill_account))
+                Spacer(modifier = Modifier.size(MediaRoSpacing.xl))
+                Text(
+                    text = stringResource(R.string.home_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+                Text(
+                    text = stringResource(R.string.home_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+                Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+                searchBar()
             }
         }
     }
 }
 
 @Composable
-private fun HeroPill(text: String) {
+private fun FloatingSearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    batchMode: Boolean,
+    isLoading: Boolean,
+    onPaste: () -> Unit,
+    onClear: () -> Unit,
+    onAnalyze: () -> Unit,
+) {
+    val inputLabel = stringResource(R.string.home_input_title)
     Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(
             1.dp,
-            Color.White.copy(alpha = 0.36f),
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
         ),
+        shadowElevation = 16.dp,
     ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White,
-            maxLines = 1,
+        Row(
+            modifier = Modifier.padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("home-url-input")
+                    .semantics { contentDescription = inputLabel },
+                placeholder = {
+                    Text(
+                        text = stringResource(
+                            if (batchMode) {
+                                R.string.home_batch_placeholder
+                            } else {
+                                R.string.home_url_placeholder
+                            },
+                        ),
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_link),
+                        contentDescription = null,
+                    )
+                },
+                trailingIcon = {
+                    val hasInput = value.isNotEmpty()
+                    IconButton(
+                        onClick = if (hasInput) onClear else onPaste,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (hasInput) R.drawable.ic_close else R.drawable.ic_paste,
+                            ),
+                            contentDescription = stringResource(
+                                if (hasInput) R.string.home_clear else R.string.home_paste,
+                            ),
+                        )
+                    }
+                },
+                singleLine = !batchMode,
+                minLines = if (batchMode) 3 else 1,
+                maxLines = if (batchMode) 6 else 1,
+                shape = RoundedCornerShape(22.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = if (batchMode) ImeAction.Default else ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { if (!batchMode) onAnalyze() },
+                ),
+            )
+            Spacer(modifier = Modifier.width(MediaRoSpacing.xxs))
+            FilledIconButton(
+                onClick = onAnalyze,
+                enabled = value.isNotBlank() && !isLoading,
+                modifier = Modifier
+                    .size(52.dp)
+                    .testTag("home-analyze-button"),
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            ) {
+                if (isLoading) {
+                    MediaRoLoadingGlyph(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_search),
+                        contentDescription = stringResource(
+                            if (batchMode) {
+                                R.string.home_analyze_batch
+                            } else {
+                                R.string.home_analyze
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroShimmerCard(onCancel: () -> Unit) {
+    MediaRoCard(
+        modifier = Modifier
+            .testTag("scraper-loading")
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        contentPadding = PaddingValues(0.dp),
+        border = null,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f),
+        ) {
+            MediaRoShimmer(
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(0.dp),
+            )
+        }
+        Column(modifier = Modifier.padding(MediaRoSpacing.md)) {
+            MediaRoShimmerLine(width = 220.dp, height = 16.dp)
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+            MediaRoShimmerLine(width = 140.dp, height = 12.dp)
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+            Text(
+                text = stringResource(R.string.scraper_loading_title),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onCancel) {
+                    Text(stringResource(R.string.scraper_cancel))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroSection(
+    media: HeroMedia,
+    onPlay: (MediaCandidate) -> Unit,
+    onChooseQuality: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HeroMediaCard(
+            media = media,
+            onPlay = onPlay,
+        )
+        Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+        MediaRoPrimaryButton(
+            text = stringResource(R.string.home_quality_button),
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onChooseQuality()
+            },
+            iconRes = R.drawable.ic_download,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home-quality-button"),
         )
     }
+}
+
+@Composable
+private fun HeroMediaCard(
+    media: HeroMedia,
+    onPlay: (MediaCandidate) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val previewCandidate = media.previewCandidate
+    val canPreview = previewCandidate?.mediaType == MediaType.VIDEO
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("scraper-result"),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 14.dp,
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                LocalMediaRoExtendedColors.current.heroStart,
+                                LocalMediaRoExtendedColors.current.heroEnd,
+                            ),
+                        ),
+                    ),
+            ) {
+                media.thumbnailUrl?.let { thumbnail ->
+                    AsyncImage(
+                        model = thumbnail,
+                        contentDescription = media.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.12f),
+                                    Color.Black.copy(alpha = 0.72f),
+                                ),
+                            ),
+                        ),
+                )
+
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(MediaRoSpacing.md),
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.72f),
+                ) {
+                    Text(
+                        text = platformLabel(media.platform),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    )
+                }
+
+                if (canPreview && previewCandidate != null) {
+                    Surface(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onPlay(previewCandidate)
+                        },
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(68.dp),
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.56f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_play),
+                                contentDescription = stringResource(R.string.home_preview_play),
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp),
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(MediaRoSpacing.md),
+                ) {
+                    Text(
+                        text = media.title.ifBlank { stringResource(R.string.home_media_untitled) },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = MediaRoSpacing.md,
+                        vertical = MediaRoSpacing.md,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = media.qualities.firstOrNull()?.label
+                        ?: platformLabel(media.platform),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+                Text(
+                    text = stringResource(R.string.home_quality_body_short, media.qualities.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QualitySheet(
+    media: HeroMedia,
+    smartQualityEnabled: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: (MediaCandidate) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = MediaRoSpacing.lg,
+                    end = MediaRoSpacing.lg,
+                    bottom = MediaRoSpacing.xxl,
+                ),
+        ) {
+            Text(
+                text = stringResource(R.string.home_quality_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+            Text(
+                text = stringResource(R.string.home_quality_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+            media.qualities.forEachIndexed { index, quality ->
+                QualityOption(
+                    quality = quality,
+                    recommended = smartQualityEnabled && index == 0,
+                    onClick = { onSelect(quality.candidate) },
+                )
+                if (index != media.qualities.lastIndex) {
+                    Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityOption(
+    quality: HeroQuality,
+    recommended: Boolean,
+    onClick: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val ext = LocalMediaRoExtendedColors.current
+    val title = when (quality.kind) {
+        HeroQualityKind.VIDEO -> quality.label ?: stringResource(R.string.home_quality_video)
+        HeroQualityKind.AUDIO -> stringResource(R.string.home_quality_audio_only)
+        HeroQualityKind.IMAGE -> quality.label ?: stringResource(R.string.home_quality_image)
+    }
+    val container = when (quality.kind) {
+        HeroQualityKind.VIDEO -> MaterialTheme.colorScheme.primaryContainer
+        HeroQualityKind.AUDIO -> ext.infoContainer
+        HeroQualityKind.IMAGE -> ext.accentCyanContainer
+    }
+    val content = when (quality.kind) {
+        HeroQualityKind.VIDEO -> MaterialTheme.colorScheme.onPrimaryContainer
+        HeroQualityKind.AUDIO -> ext.onInfoContainer
+        HeroQualityKind.IMAGE -> ext.onAccentCyanContainer
+    }
+    val icon = when (quality.kind) {
+        HeroQualityKind.VIDEO -> R.drawable.ic_video
+        HeroQualityKind.AUDIO -> R.drawable.ic_audio
+        HeroQualityKind.IMAGE -> R.drawable.ic_image
+    }
+    val details = buildList {
+        add(quality.candidate.format.storageValue.uppercase(Locale.ROOT))
+        quality.candidate.fileSizeBytes?.let { add(ByteSizeFormatter.format(it)) }
+        quality.candidate.qualityLabel
+            ?.takeIf { it.isNotBlank() && quality.label == null }
+            ?.let(::add)
+    }.joinToString(" · ")
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier = Modifier.padding(MediaRoSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MediaRoIconTile(
+                iconRes = icon,
+                containerColor = container,
+                contentColor = content,
+                size = 44.dp,
+                iconSize = 20.dp,
+            )
+            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (recommended) {
+                        Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_quality_recommended),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                }
+                if (details.isNotBlank()) {
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoHdCard(onRetry: () -> Unit) {
+    val ext = LocalMediaRoExtendedColors.current
+    MediaRoCard(
+        modifier = Modifier.testTag("scraper-result"),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MediaRoIconTile(
+                iconRes = R.drawable.ic_info,
+                containerColor = ext.warningContainer,
+                contentColor = ext.onWarningContainer,
+            )
+            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.home_no_hd_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.home_no_hd_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.home_offline_retry))
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineCard(
+    retryEnabled: Boolean,
+    onRetry: () -> Unit,
+) {
+    val ext = LocalMediaRoExtendedColors.current
+    MediaRoCard(
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MediaRoIconTile(
+                iconRes = R.drawable.ic_info,
+                containerColor = ext.warningContainer,
+                contentColor = ext.onWarningContainer,
+            )
+            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.home_offline_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.home_offline_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(
+                onClick = onRetry,
+                enabled = retryEnabled,
+            ) {
+                Text(stringResource(R.string.home_offline_retry))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatchResultsCard(
+    state: BatchUiState,
+    onCancel: () -> Unit,
+    onClear: () -> Unit,
+    onDownloadAll: () -> Unit,
+) {
+    MediaRoCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.home_batch_ready_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (state.isRunning) {
+                        stringResource(
+                            R.string.home_batch_progress,
+                            state.completed,
+                            state.total,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.home_batch_ready_body,
+                            state.readyCandidates.size,
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (state.isRunning) {
+                TextButton(onClick = onCancel) {
+                    Text(stringResource(R.string.scraper_cancel))
+                }
+            } else {
+                TextButton(onClick = onClear) {
+                    Text(stringResource(R.string.home_batch_clear))
+                }
+            }
+        }
+        if (state.isRunning) {
+            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+            LinearProgressIndicator(
+                progress = { state.progress },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+        state.items.forEach { item ->
+            val best = item.bestCandidate
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(
+                        if (best != null) R.drawable.ic_check else R.drawable.ic_close,
+                    ),
+                    contentDescription = null,
+                    tint = if (best != null) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.result.metadata.title
+                            ?.takeIf { it.isNotBlank() }
+                            ?: item.url,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                    )
+                    Text(
+                        text = if (best != null) {
+                            SmartQualitySelector.qualitySummary(best)
+                                ?: stringResource(R.string.media_section_unknown)
+                        } else {
+                            stringResource(R.string.home_batch_item_failed)
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (!state.isRunning && state.readyCandidates.isNotEmpty()) {
+            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+            MediaRoPrimaryButton(
+                text = stringResource(
+                    R.string.home_download_all,
+                    state.readyCandidates.size,
+                ),
+                onClick = onDownloadAll,
+                iconRes = R.drawable.ic_download,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun platformLabel(platform: UrlPlatform?): String = when (platform) {
+    UrlPlatform.TIKTOK -> stringResource(R.string.url_platform_tiktok)
+    UrlPlatform.INSTAGRAM -> stringResource(R.string.url_platform_instagram)
+    UrlPlatform.FACEBOOK -> stringResource(R.string.url_platform_facebook)
+    UrlPlatform.YOUTUBE -> stringResource(R.string.url_platform_youtube)
+    UrlPlatform.PINTEREST -> stringResource(R.string.url_platform_pinterest)
+    UrlPlatform.X -> stringResource(R.string.url_platform_x)
+    UrlPlatform.REDDIT -> stringResource(R.string.url_platform_reddit)
+    null -> stringResource(R.string.url_platform_unknown)
 }
 
 private fun UrlDetectionStatus.canAutoExtract(): Boolean =
     this == UrlDetectionStatus.RECOGNIZED ||
         this == UrlDetectionStatus.VALID ||
         this == UrlDetectionStatus.SHORT_LINK_RECOGNIZED
+
+private data class PreviewRequest(
+    val url: String,
+    val title: String,
+)
 
 private object PreviewScraperRepository : ScraperRepository {
     override suspend fun scrape(url: String): ScraperResult =

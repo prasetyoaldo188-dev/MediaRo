@@ -12,7 +12,7 @@ class AppIdentityTest {
 
     @Test
     fun initialVersionIsSet() {
-        assertEquals("0.2.0", BuildConfig.VERSION_NAME)
-        assertEquals(2L, BuildConfig.VERSION_CODE.toLong())
+        assertEquals("0.3.0", BuildConfig.VERSION_NAME)
+        assertEquals(3L, BuildConfig.VERSION_CODE.toLong())
     }
 }

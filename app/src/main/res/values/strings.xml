@@ -25,6 +25,24 @@
     <string name="home_privacy_title">Tetap lokal</string>
     <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu memeriksa tautan, MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.</string>
     <string name="home_version">MediaRo %1$s</string>
+    <string name="home_quality_button">Pilih kualitas &amp; unduh</string>
+    <string name="home_quality_title">Pilih kualitas</string>
+    <string name="home_quality_body">Hanya kualitas 720p ke atas yang ditampilkan. Audio Only tersedia jika platform menyediakannya.</string>
+    <string name="home_quality_body_short">%1$d kualitas tersedia</string>
+    <string name="home_quality_audio_only">Audio Only</string>
+    <string name="home_quality_video">Video</string>
+    <string name="home_quality_image">Gambar</string>
+    <string name="home_quality_recommended">Rekomendasi</string>
+    <string name="home_media_untitled">Media tanpa judul</string>
+    <string name="home_no_hd_title">Kualitas HD belum tersedia</string>
+    <string name="home_no_hd_body">MediaRo hanya menampilkan video 720p ke atas. Coba tautan lain atau sumber yang menyediakan kualitas lebih tinggi.</string>
+    <string name="home_preview_play">Putar pratinjau</string>
+    <string name="home_preview_close">Tutup pratinjau</string>
+    <string name="home_preview_hint">Hanya pratinjau. Unduh untuk menonton penuh.</string>
+    <string name="home_preview_ended">Pratinjau berhenti otomatis. Unduh untuk menonton penuh.</string>
+    <string name="home_preview_badge">5 detik</string>
+    <string name="home_preview_error">Pratinjau tidak dapat diputar</string>
+    <string name="home_preview_error_body">Tautan media mungkin sudah kedaluwarsa. Periksa tautan lagi lalu coba unduh.</string>
 
     <string name="url_result_platform">Platform</string>
     <string name="url_result_kind">Jenis</string>
@@ -265,8 +283,8 @@
     <string name="settings_theme_system_desc">Berganti otomatis mengikuti pengaturan perangkat.</string>
     <string name="settings_theme_system_short">Otomatis</string>
     <string name="settings_theme_light">Terang</string>
-    <string name="settings_theme_light_desc">Latar terang dengan aksen violet.</string>
-    <string name="settings_theme_light_short">Violet muda</string>
+    <string name="settings_theme_light_desc">Latar terang dengan aksen teal.</string>
+    <string name="settings_theme_light_short">Teal muda</string>
     <string name="settings_theme_dark">Gelap</string>
     <string name="settings_theme_dark_desc">Latar midnight untuk lingkungan minim cahaya.</string>
     <string name="settings_theme_dark_short">Midnight</string>
@@ -378,4 +396,51 @@
     <string name="files_export_failed">File tidak dapat diekspor.</string>
     <string name="files_open_chooser">Buka file dengan</string>
     <string name="files_open_failed">Tidak ada aplikasi yang dapat membuka file ini.</string>
+
+    <string name="clipboard_detected">Tautan terdeteksi di papan klip.</string>
+    <string name="clipboard_detected_action">Periksa</string>
+
+    <string name="home_batch_toggle">Massal</string>
+    <string name="home_batch_menu">Mode massal</string>
+    <string name="home_batch_exit">Kembali ke mode satuan</string>
+    <string name="home_more_options">Opsi beranda</string>
+    <string name="home_batch_input_title">Tempel beberapa tautan</string>
+    <string name="home_batch_input_body">Satu tautan per baris, maksimal 12 tautan. MediaRo memeriksa semuanya secara berurutan.</string>
+    <string name="home_batch_placeholder">https://...\nhttps://...</string>
+    <string name="home_analyze_batch">Periksa semua tautan</string>
+    <string name="home_batch_progress">Memeriksa %1$d dari %2$d</string>
+    <string name="home_batch_ready_title">Hasil pemeriksaan massal</string>
+    <string name="home_batch_ready_body">%1$d media siap. MediaRo memilih kualitas terbaik untuk tiap tautan.</string>
+    <string name="home_batch_item_failed">Tidak bisa dibaca</string>
+    <string name="home_batch_clear">Bersihkan hasil</string>
+    <string name="home_download_all">Unduh semua (%1$d)</string>
+    <string name="home_download_best">Unduh kualitas terbaik (%1$s)</string>
+    <string name="home_download_best_no_label">Unduh kualitas terbaik</string>
+    <string name="home_offline_title">Kamu sedang offline</string>
+    <string name="home_offline_body">Pemeriksaan tautan butuh internet. File yang sudah diunduh tetap bisa dibuka dari File Saya.</string>
+    <string name="home_offline_retry">Coba lagi</string>
+    <string name="download_batch_started">%1$d unduhan dimulai.</string>
+
+    <string name="settings_palette_title">Palet warna</string>
+    <string name="settings_palette_desc">Pilih aksen aplikasi. Dynamic Color mengikuti wallpaper pada Android 12 ke atas.</string>
+    <string name="settings_palette_dynamic">Dinamis</string>
+    <string name="settings_palette_ocean">Ocean</string>
+    <string name="settings_palette_midnight">Midnight</string>
+    <string name="settings_palette_sunset">Sunset</string>
+    <string name="settings_downloads_title">Unduhan</string>
+    <string name="settings_smart_quality_title">Kualitas pintar</string>
+    <string name="settings_smart_quality_desc">Pilih otomatis kualitas terbaik yang bisa diunduh.</string>
+    <string name="settings_battery_title">Unduhan latar belakang</string>
+    <string name="settings_battery_desc">Izinkan MediaRo tetap mengunduh saat layar mati.</string>
+    <string name="settings_battery_unavailable">Pengaturan baterai tidak dapat dibuka di perangkat ini.</string>
+
+    <string name="player_close">Tutup pemutar</string>
+    <string name="player_rewind">Mundur 10 detik</string>
+    <string name="player_forward">Maju 10 detik</string>
+    <string name="player_play">Putar</string>
+    <string name="player_pause">Jeda</string>
+    <string name="player_gesture_hint">Geser vertikal: kiri kecerahan, kanan volume. Ketuk dua kali untuk lompat 5 detik.</string>
+    <string name="player_error_title">Media tidak dapat diputar</string>
+    <string name="player_error_body">File mungkin sudah dipindahkan atau formatnya tidak didukung pemutar ini.</string>
+    <string name="player_retry">Coba putar lagi</string>
 </resources>

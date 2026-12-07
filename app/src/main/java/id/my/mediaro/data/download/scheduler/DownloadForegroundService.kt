@@ -1,5 +1,6 @@
 package id.my.mediaro.data.download.scheduler
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -8,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -27,6 +29,7 @@ import kotlinx.coroutines.launch
 class DownloadForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -38,6 +41,7 @@ class DownloadForegroundService : Service() {
             activeJobs.remove(taskId)?.cancel()
             if (activeJobs.isEmpty()) {
                 stopForegroundCompat()
+                releaseWakeLock()
                 stopSelf()
             }
             return START_NOT_STICKY
@@ -51,6 +55,7 @@ class DownloadForegroundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        acquireWakeLock()
         val application = application as? MediaRoApplication ?: run {
             stopForegroundCompat()
             stopSelf()
@@ -73,6 +78,7 @@ class DownloadForegroundService : Service() {
                 activeJobs.remove(taskId, job)
                 if (activeJobs.isEmpty()) {
                     stopForegroundCompat()
+                    releaseWakeLock()
                     stopSelf()
                 }
             }
@@ -92,12 +98,34 @@ class DownloadForegroundService : Service() {
             }
         }
         stopForegroundCompat()
+        releaseWakeLock()
         stopSelf()
     }
 
     override fun onDestroy() {
         scope.cancel()
+        releaseWakeLock()
         super.onDestroy()
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val powerManager = getSystemService(POWER_SERVICE) as? PowerManager ?: return
+        wakeLock = powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "MediaRo:downloads",
+        ).apply {
+            setReferenceCounted(false)
+            runCatching { acquire() }
+        }
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { lock ->
+            if (lock.isHeld) runCatching { lock.release() }
+        }
+        wakeLock = null
     }
 
     private fun startForegroundCompat(notification: Notification) {

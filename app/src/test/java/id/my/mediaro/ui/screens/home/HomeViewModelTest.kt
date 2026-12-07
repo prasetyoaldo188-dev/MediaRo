@@ -1,5 +1,12 @@
 package id.my.mediaro.ui.screens.home
 
+import id.my.mediaro.domain.model.MediaCandidate
+import id.my.mediaro.domain.model.MediaExtractionResult
+import id.my.mediaro.domain.model.MediaExtractionSource
+import id.my.mediaro.domain.model.MediaExtractionStatus
+import id.my.mediaro.domain.model.MediaFormat
+import id.my.mediaro.domain.model.MediaType
+import id.my.mediaro.domain.model.ScraperMetadata
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
 import id.my.mediaro.domain.model.UrlPlatform
@@ -96,10 +103,85 @@ class HomeViewModelTest {
         assertEquals(null, viewModel.uiState.value.result)
     }
 
+    @Test
+    fun batchScrapesDistinctUrlsAndReportsProgress() = runTest(dispatcher) {
+        val repository = FakeScraperRepository { url ->
+            ScraperResult.failure(ScraperStatus.NETWORK_ERROR, requestUrl = url)
+        }
+        val viewModel = HomeViewModel(repository)
+
+        viewModel.scrapeBatch(listOf("https://a.example/1", "https://b.example/2", "https://a.example/1"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("https://a.example/1", "https://b.example/2"), repository.requests)
+        assertEquals(2, viewModel.batchState.value.items.size)
+        assertEquals(2, viewModel.batchState.value.completed)
+        assertEquals(1f, viewModel.batchState.value.progress)
+        assertFalse(viewModel.batchState.value.isRunning)
+    }
+
+    @Test
+    fun batchIsCappedAtTwelveUrls() = runTest(dispatcher) {
+        val repository = FakeScraperRepository { url ->
+            ScraperResult.failure(ScraperStatus.NETWORK_ERROR, requestUrl = url)
+        }
+        val viewModel = HomeViewModel(repository)
+        val urls = (1..15).map { index -> "https://example.com/$index" }
+
+        viewModel.scrapeBatch(urls)
+        advanceUntilIdle()
+
+        assertEquals(12, repository.requests.size)
+        assertEquals(12, viewModel.batchState.value.items.size)
+    }
+
+    @Test
+    fun scrapePublishesHeroMediaAndResetClearsIt() = runTest(dispatcher) {
+        val url = "https://www.tiktok.com/@mediaro/video/1"
+        val viewModel = HomeViewModel(FakeScraperRepository { requestUrl ->
+            successWithVideo(requestUrl)
+        })
+
+        viewModel.scrape(url)
+        advanceUntilIdle()
+
+        assertEquals("1080p", viewModel.heroState.value?.qualities?.first()?.label)
+
+        viewModel.reset()
+
+        assertEquals(null, viewModel.heroState.value)
+    }
+
     private fun success(url: String) = ScraperResult(
         status = ScraperStatus.SUCCESS,
         requestUrl = url,
         platform = UrlPlatform.TIKTOK,
+    )
+
+    private fun successWithVideo(url: String) = ScraperResult(
+        status = ScraperStatus.SUCCESS,
+        requestUrl = url,
+        platform = UrlPlatform.TIKTOK,
+        metadata = ScraperMetadata(
+            title = "Judul media",
+            previewImageUrl = "https://media.example/thumb.jpg",
+        ),
+        mediaExtraction = MediaExtractionResult(
+            status = MediaExtractionStatus.SUCCESS,
+            sourceUrl = url,
+            platform = UrlPlatform.TIKTOK,
+            candidates = listOf(
+                MediaCandidate(
+                    id = "video-1080",
+                    url = "https://media.example/1080.mp4",
+                    mediaType = MediaType.VIDEO,
+                    format = MediaFormat.MP4,
+                    source = MediaExtractionSource.OPEN_GRAPH,
+                    height = 1080,
+                    width = 1920,
+                ),
+            ),
+        ),
     )
 
     private class FakeScraperRepository(

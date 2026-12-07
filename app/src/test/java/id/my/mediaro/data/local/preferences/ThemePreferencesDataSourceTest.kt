@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import id.my.mediaro.data.repository.SettingsRepositoryImpl
 import id.my.mediaro.domain.model.ThemeMode
+import id.my.mediaro.domain.model.ThemePalette
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -67,6 +68,27 @@ class ThemePreferencesDataSourceTest {
             dataSource.setThemeMode(mode)
             assertEquals(mode, dataSource.themeMode.first())
         }
+    }
+
+    @Test
+    fun defaultPaletteIsDynamicAndSmartQualityIsOn() = runTest {
+        assertEquals(ThemePalette.DYNAMIC, dataSource.themePalette.first())
+        assertEquals(true, dataSource.smartQuality.first())
+    }
+
+    @Test
+    fun everyPaletteCanBeSaved() = runTest {
+        ThemePalette.entries.forEach { palette ->
+            dataSource.setThemePalette(palette)
+            assertEquals(palette, dataSource.themePalette.first())
+        }
+    }
+
+    @Test
+    fun smartQualityCanBeDisabled() = runTest {
+        dataSource.setSmartQuality(false)
+
+        assertEquals(false, dataSource.smartQuality.first())
     }
 
     @Test

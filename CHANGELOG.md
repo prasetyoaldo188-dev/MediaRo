@@ -2,6 +2,34 @@
 
 Semua perubahan penting pada MediaRo dicatat di sini. Format mengikuti Keep a Changelog dan versi mengikuti Semantic Versioning.
 
+## [Unreleased] - Phase 12: Premium UX dan pemutar media
+
+### Added
+
+- Tahap 1 God-Tier: Beranda hero satu kartu dengan search bar mengambang, filter video 720p+, deduplikasi kualitas, bottom sheet kualitas, shimmer, dan pratinjau Media3 yang berhenti otomatis setelah 5 detik.
+- Palet tema Ocean, Midnight, Sunset, dan Dynamic Color; Dynamic Color memakai fallback premium Ocean/Midnight pada perangkat di bawah API 31.
+- `MediaRoMotion` untuk animasi tekan, shimmer, indikator loading, dan badge sukses; bottom bar dan tombol utama memakai haptic.
+- Deteksi tautan papan klip saat aplikasi kembali fokus, dengan snackbar aksi "Periksa".
+- Mode unduh massal hingga 12 tautan, ringkasan progres, dan unduhan semua kandidat terbaik.
+- Pemilihan kualitas terbaik otomatis melalui `SmartQualitySelector` dan tombol unduh kualitas terbaik.
+- Pemutar Media3 in-app untuk video/audio dengan kontrol kustom, slider, gestur kecerahan/volume, lompat 10 detik, dan lompat 5 detik lewat ketuk dua kali.
+- Cache gambar Coil dengan `VideoFrameDecoder`, memory cache 22%, dan disk cache 256 MB.
+- `CrashHandler` dan `CrashActivity` di proses `:crash` dengan restart, laporan, dan tutup.
+- Wake lock sementara pada foreground service unduhan.
+- R8, resource shrinking, dan signing config release dari environment variable.
+- Unit test `SmartQualitySelectorTest`, `HeroMediaSelectorTest`, pengujian batch/hero `HomeViewModel`, serta pengujian preferensi palet/kualitas pintar.
+
+### Changed
+
+- Versi naik ke `0.3.0` (`versionCode 3`); CI dan `AppIdentityTest` diselaraskan.
+- Layar Pengaturan menampilkan palet warna, kualitas pintar, dan akses pengaturan baterai.
+- Loading scraper memakai shimmer, bukan progress bar generik.
+
+### Notes
+
+- Build, unit test, lint, dan device test belum berhasil dijalankan setelah perubahan ini; Gradle lokal berhenti karena Android SDK tidak tersedia. Verifikasi berikutnya harus melalui GitHub Actions pada branch `feature/premium-mediastore-overhaul`.
+- Paging 3 dan Lottie belum ditambahkan; daftar masih memakai `Column` scroll Compose yang ada. Rasional dan pekerjaan lanjutan dicatat di [docs/PHASE-12-PREMIUM-OVERHAUL.md](docs/PHASE-12-PREMIUM-OVERHAUL.md).
+
 ## [Unreleased] - Phase 11: Provider ssstik.io untuk TikTok
 
 ### Added

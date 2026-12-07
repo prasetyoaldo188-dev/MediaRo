@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import id.my.mediaro.domain.model.ThemeMode
+import id.my.mediaro.domain.model.ThemePalette
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -16,11 +18,13 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 internal val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
+internal val THEME_PALETTE_KEY = stringPreferencesKey("theme_palette")
+internal val SMART_QUALITY_KEY = booleanPreferencesKey("smart_quality")
 
 class ThemePreferencesDataSource(
     private val dataStore: DataStore<Preferences>,
 ) {
-    val themeMode: Flow<ThemeMode> = dataStore.data
+    private val preferences: Flow<Preferences> = dataStore.data
         .catch { error ->
             if (error is IOException) {
                 emit(emptyPreferences())
@@ -28,13 +32,34 @@ class ThemePreferencesDataSource(
                 throw error
             }
         }
-        .map { preferences ->
-            ThemeMode.fromStorageValue(preferences[THEME_MODE_KEY])
-        }
+
+    val themeMode: Flow<ThemeMode> = preferences.map { values ->
+        ThemeMode.fromStorageValue(values[THEME_MODE_KEY])
+    }
+
+    val themePalette: Flow<ThemePalette> = preferences.map { values ->
+        ThemePalette.fromStorageValue(values[THEME_PALETTE_KEY])
+    }
+
+    val smartQuality: Flow<Boolean> = preferences.map { values ->
+        values[SMART_QUALITY_KEY] ?: true
+    }
 
     suspend fun setThemeMode(themeMode: ThemeMode) {
         dataStore.edit { preferences ->
             preferences[THEME_MODE_KEY] = themeMode.storageValue
+        }
+    }
+
+    suspend fun setThemePalette(palette: ThemePalette) {
+        dataStore.edit { preferences ->
+            preferences[THEME_PALETTE_KEY] = palette.storageValue
+        }
+    }
+
+    suspend fun setSmartQuality(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[SMART_QUALITY_KEY] = enabled
         }
     }
 

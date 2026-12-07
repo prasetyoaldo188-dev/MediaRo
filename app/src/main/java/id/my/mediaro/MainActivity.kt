@@ -1,5 +1,6 @@
 package id.my.mediaro
 
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,11 +9,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import id.my.mediaro.data.url.SharedTextExtractor
 import id.my.mediaro.ui.MediaRoApp
+import id.my.mediaro.util.ClipboardUrlDetector
 
 class MainActivity : ComponentActivity() {
     private val sharedUrlText = mutableStateOf<String?>(null)
+    private val clipboardUrl = mutableStateOf<String?>(null)
     private val requestedDestination = mutableStateOf<String?>(null)
     private val requestedDownloadTaskId = mutableStateOf<String?>(null)
+    private var lastClipboardText: String? = null
+    private var lastClipboardUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,6 +39,8 @@ class MainActivity : ComponentActivity() {
                 mediaStoreLibrary = container.mediaStoreLibrary,
                 mediaLibraryRepository = container.mediaLibraryRepository,
                 sharedUrlText = sharedUrlText.value,
+                clipboardUrl = clipboardUrl.value,
+                onClipboardConsumed = { clipboardUrl.value = null },
                 onSharedUrlConsumed = {
                     sharedUrlText.value = null
                     SharedTextExtractor.consume(intent)
@@ -54,6 +61,27 @@ class MainActivity : ComponentActivity() {
         sharedUrlText.value = SharedTextExtractor.extractText(this, intent)
         requestedDestination.value = intent.getStringExtra(EXTRA_DESTINATION)
         requestedDownloadTaskId.value = intent.getStringExtra(EXTRA_DOWNLOAD_TASK_ID)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) detectClipboardUrl()
+    }
+
+    private fun detectClipboardUrl() {
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+        val clip = clipboard.primaryClip ?: return
+        if (clip.itemCount <= 0) return
+        val text = runCatching {
+            clip.getItemAt(0).coerceToText(this)?.toString()
+        }.getOrNull() ?: return
+        if (text == lastClipboardText) return
+        lastClipboardText = text
+        val detected = ClipboardUrlDetector.detect(text)
+        if (detected != null && detected != lastClipboardUrl) {
+            lastClipboardUrl = detected
+            clipboardUrl.value = detected
+        }
     }
 
     companion object {

@@ -5,11 +5,9 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,8 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import id.my.mediaro.R
@@ -60,11 +56,7 @@ private fun ScraperLoadingCard(
     val loadingTitle = stringResource(R.string.scraper_loading_title)
     MediaRoCard(modifier = modifier.testTag("scraper-loading")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MediaRoIconTile(
-                iconRes = R.drawable.ic_search,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
+            MediaRoLoadingGlyph()
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -82,13 +74,11 @@ private fun ScraperLoadingCard(
             }
         }
         Spacer(modifier = Modifier.size(16.dp))
-        LinearProgressIndicator(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { contentDescription = loadingTitle },
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.primaryContainer,
-        )
+        MediaRoShimmerLine(width = 220.dp, height = 14.dp)
+        Spacer(modifier = Modifier.size(10.dp))
+        MediaRoShimmerLine(width = 280.dp, height = 12.dp)
+        Spacer(modifier = Modifier.size(8.dp))
+        MediaRoShimmerLine(width = 160.dp, height = 12.dp)
         Spacer(modifier = Modifier.size(6.dp))
         TextButton(
             onClick = onCancel,

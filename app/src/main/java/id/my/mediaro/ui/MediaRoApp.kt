@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,7 +35,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import id.my.mediaro.R
@@ -43,9 +47,11 @@ import id.my.mediaro.data.library.FileAvailability
 import id.my.mediaro.data.library.MediaLibraryRepository
 import id.my.mediaro.data.library.MediaStoreLibrary
 import id.my.mediaro.domain.model.DownloadEligibility
+import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.ThemeMode
+import id.my.mediaro.domain.model.ThemePalette
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
 import id.my.mediaro.domain.repository.NetworkConnectivityRepository
@@ -54,6 +60,7 @@ import id.my.mediaro.domain.repository.SettingsRepository
 import id.my.mediaro.domain.repository.UrlDetectionRepository
 import id.my.mediaro.ui.components.MediaRoBottomBar
 import id.my.mediaro.ui.navigation.MediaRoDestination
+import id.my.mediaro.ui.player.MediaRoPlayerScreen
 import id.my.mediaro.ui.screens.downloads.DownloadsScreen
 import id.my.mediaro.ui.screens.files.FilesScreen
 import id.my.mediaro.ui.screens.home.HomeScreen
@@ -63,6 +70,12 @@ import id.my.mediaro.util.MediaPermissions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private data class PlayerRequest(
+    val uri: String,
+    val mimeType: String?,
+    val displayName: String,
+)
 
 @Composable
 fun MediaRoApp(
@@ -77,17 +90,25 @@ fun MediaRoApp(
     mediaStoreLibrary: MediaStoreLibrary,
     mediaLibraryRepository: MediaLibraryRepository,
     sharedUrlText: String? = null,
+    clipboardUrl: String? = null,
+    onClipboardConsumed: () -> Unit = {},
     onSharedUrlConsumed: () -> Unit = {},
     requestedDestination: String? = null,
     requestedDownloadTaskId: String? = null,
     onDestinationConsumed: () -> Unit = {},
 ) {
     var destinationName by rememberSaveable { mutableStateOf(MediaRoDestination.HOME.name) }
-    val themeModeFlow = remember(settingsRepository) {
-        settingsRepository.observeThemeMode()
-    }
+    var pendingClipboardUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var playerRequest by remember { mutableStateOf<PlayerRequest?>(null) }
+    val themeModeFlow = remember(settingsRepository) { settingsRepository.observeThemeMode() }
     val themeMode by themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
+    val themePaletteFlow = remember(settingsRepository) { settingsRepository.observeThemePalette() }
+    val themePalette by themePaletteFlow.collectAsState(initial = ThemePalette.DYNAMIC)
+    val smartQualityFlow = remember(settingsRepository) { settingsRepository.observeSmartQuality() }
+    val smartQuality by smartQualityFlow.collectAsState(initial = true)
     val networkStatus by networkConnectivityRepository.status.collectAsState()
+    val allTasksFlow = remember(downloadTaskRepository) { downloadTaskRepository.observeAll() }
+    val allTasks by allTasksFlow.collectAsState(initial = emptyList())
     val destination = remember(destinationName) {
         MediaRoDestination.entries.firstOrNull { it.name == destinationName }
             ?: MediaRoDestination.HOME
@@ -95,23 +116,43 @@ fun MediaRoApp(
     val stateHolder = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val openChooserLabel = stringResource(R.string.files_open_chooser)
     val snackbarHostState = remember { SnackbarHostState() }
     val downloadStartedMessage = stringResource(R.string.download_started)
+    val downloadBatchStartedMessage = stringResource(R.string.download_batch_started)
     val downloadStartFailedMessage = stringResource(R.string.download_start_failed)
     val downloadNotEligibleMessage = stringResource(R.string.download_not_eligible)
     val notificationDeniedMessage = stringResource(R.string.download_notification_denied)
     val storageDeniedMessage = stringResource(R.string.storage_permission_denied)
     val openFailedMessage = stringResource(R.string.files_open_failed)
     val openMissingMessage = stringResource(R.string.files_open_missing)
-    var pendingDownload by remember { mutableStateOf<MediaCandidate?>(null) }
+    val clipboardDetectedMessage = stringResource(R.string.clipboard_detected)
+    val clipboardActionLabel = stringResource(R.string.clipboard_detected_action)
+    var pendingDownloads by remember { mutableStateOf<List<MediaCandidate>>(emptyList()) }
+    var knownCompleted by remember { mutableStateOf<Set<String>?>(null) }
 
-    fun openContent(uriValue: String?, mimeType: String?) {
-        val uri = uriValue?.takeIf { it.isNotBlank() }?.let { value -> Uri.parse(value) } ?: return
+    fun openExternally(uri: Uri, mimeType: String?) {
         val resolvedMimeType = mimeType?.takeIf { it.isNotBlank() } ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, resolvedMimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, openChooserLabel))
+        } catch (error: ActivityNotFoundException) {
+            scope.launch { snackbarHostState.showSnackbar(openFailedMessage) }
+        } catch (error: SecurityException) {
+            scope.launch { snackbarHostState.showSnackbar(openFailedMessage) }
+        }
+    }
+
+    fun openMedia(uriValue: String?, mimeType: String?, displayName: String) {
+        val uri = uriValue?.takeIf { it.isNotBlank() }?.let(Uri::parse) ?: return
         scope.launch {
             val availability = withContext(Dispatchers.IO) {
-                mediaStoreLibrary.availability(uri)
+                runCatching { mediaStoreLibrary.availability(uri) }
+                    .getOrDefault(FileAvailability.UNKNOWN)
             }
             if (availability == FileAvailability.MISSING) {
                 withContext(Dispatchers.IO) {
@@ -120,100 +161,131 @@ fun MediaRoApp(
                 snackbarHostState.showSnackbar(openMissingMessage)
                 return@launch
             }
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, resolvedMimeType)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            try {
-                context.startActivity(Intent.createChooser(intent, openChooserLabel))
-            } catch (error: ActivityNotFoundException) {
-                snackbarHostState.showSnackbar(openFailedMessage)
-            } catch (error: SecurityException) {
-                snackbarHostState.showSnackbar(openFailedMessage)
+            if (isPlayable(mimeType, displayName)) {
+                playerRequest = PlayerRequest(
+                    uri = uri.toString(),
+                    mimeType = mimeType,
+                    displayName = displayName,
+                )
+            } else {
+                openExternally(uri, mimeType)
             }
         }
     }
 
-    fun startDownload(candidate: MediaCandidate) {
-        val request = DownloadEligibility.requestFor(candidate)
-        if (request == null) {
+    fun enqueueDownloads(candidates: List<MediaCandidate>) {
+        val eligible = candidates.filter { DownloadEligibility.requestFor(it) != null }
+        if (eligible.isEmpty()) {
             scope.launch { snackbarHostState.showSnackbar(downloadNotEligibleMessage) }
             return
         }
         scope.launch {
-            runCatching { downloadCoordinator.start(request) }
-                .onSuccess {
-                    destinationName = MediaRoDestination.DOWNLOADS.name
-                    snackbarHostState.showSnackbar(downloadStartedMessage)
-                }
-                .onFailure {
-                    snackbarHostState.showSnackbar(downloadStartFailedMessage)
-                }
+            var started = 0
+            eligible.forEach { candidate ->
+                val request = DownloadEligibility.requestFor(candidate) ?: return@forEach
+                runCatching { downloadCoordinator.start(request) }
+                    .onSuccess { started += 1 }
+            }
+            if (started > 0) {
+                destinationName = MediaRoDestination.DOWNLOADS.name
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                snackbarHostState.showSnackbar(
+                    if (started == 1) {
+                        downloadStartedMessage
+                    } else {
+                        downloadBatchStartedMessage.format(started)
+                    },
+                )
+            } else {
+                snackbarHostState.showSnackbar(downloadStartFailedMessage)
+            }
         }
     }
+
+    fun needsNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        val candidate = pendingDownload
-        pendingDownload = null
+        val candidates = pendingDownloads
+        pendingDownloads = emptyList()
         if (!granted) {
             scope.launch { snackbarHostState.showSnackbar(notificationDeniedMessage) }
         }
-        candidate?.let(::startDownload)
+        if (candidates.isNotEmpty()) enqueueDownloads(candidates)
     }
 
     val storagePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
-        val candidate = pendingDownload
-        pendingDownload = null
+        val candidates = pendingDownloads
+        pendingDownloads = emptyList()
         val granted = grants.values.all { it }
         if (!granted) {
             scope.launch { snackbarHostState.showSnackbar(storageDeniedMessage) }
         }
-        candidate?.let { pending ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                pendingDownload = pending
+        if (granted && candidates.isNotEmpty()) {
+            if (needsNotificationPermission()) {
+                pendingDownloads = candidates
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
-                startDownload(pending)
+                enqueueDownloads(candidates)
             }
         }
     }
 
-    fun requestNotificationOrStart(candidate: MediaCandidate) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingDownload = candidate
+    fun requestDownloads(candidates: List<MediaCandidate>) {
+        if (candidates.isEmpty()) return
+        if (!MediaPermissions.hasLegacyWritePermission(context)) {
+            pendingDownloads = candidates
+            storagePermissionLauncher.launch(MediaPermissions.requestLegacyWritePermissions())
+        } else if (needsNotificationPermission()) {
+            pendingDownloads = candidates
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            startDownload(candidate)
+            enqueueDownloads(candidates)
         }
     }
 
-    fun requestDownload(candidate: MediaCandidate) {
-        if (!MediaPermissions.hasLegacyWritePermission(context)) {
-            pendingDownload = candidate
-            storagePermissionLauncher.launch(MediaPermissions.requestLegacyWritePermissions())
-        } else {
-            requestNotificationOrStart(candidate)
-        }
-    }
+    fun requestDownload(candidate: MediaCandidate) = requestDownloads(listOf(candidate))
 
     LaunchedEffect(sharedUrlText) {
         if (!sharedUrlText.isNullOrBlank()) {
             destinationName = MediaRoDestination.HOME.name
         }
+    }
+
+    LaunchedEffect(clipboardUrl) {
+        val detected = clipboardUrl
+        if (!detected.isNullOrBlank()) {
+            val result = snackbarHostState.showSnackbar(
+                message = clipboardDetectedMessage,
+                actionLabel = clipboardActionLabel,
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                pendingClipboardUrl = detected
+                destinationName = MediaRoDestination.HOME.name
+            }
+            onClipboardConsumed()
+        }
+    }
+
+    LaunchedEffect(allTasks) {
+        val completed = allTasks
+            .filter { it.status == DownloadStatus.COMPLETED }
+            .mapTo(mutableSetOf()) { it.id }
+        val previous = knownCompleted
+        if (previous != null && completed.size > previous.size) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        knownCompleted = completed
     }
 
     LaunchedEffect(requestedDestination, requestedDownloadTaskId) {
@@ -229,95 +301,151 @@ fun MediaRoApp(
         }
     }
 
-    MediaRoTheme(themeMode = themeMode) {
+    MediaRoTheme(themeMode = themeMode, themePalette = themePalette) {
         BackHandler(enabled = destination != MediaRoDestination.HOME) {
             destinationName = MediaRoDestination.HOME.name
         }
 
-        Scaffold(
-            bottomBar = {
-                MediaRoBottomBar(
-                    selected = destination,
-                    onSelect = { destinationName = it.name },
-                )
-            },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            containerColor = MaterialTheme.colorScheme.background,
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
-                AnimatedContent(
-                    targetState = destination,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        (fadeIn(tween(200)) + slideInHorizontally(tween(220)) { it / 14 })
-                            .togetherWith(fadeOut(tween(140)))
-                    },
-                    label = "main-tab",
-                ) { target ->
-                    stateHolder.SaveableStateProvider(target.name) {
-                        when (target) {
-                            MediaRoDestination.HOME -> HomeScreen(
-                                networkStatus = networkStatus,
-                                urlDetectionRepository = urlDetectionRepository,
-                                scraperRepository = scraperRepository,
-                                sharedUrlText = sharedUrlText,
-                                onSharedUrlConsumed = onSharedUrlConsumed,
-                                onDownloadCandidate = ::requestDownload,
-                            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                bottomBar = {
+                    MediaRoBottomBar(
+                        selected = destination,
+                        onSelect = { destinationName = it.name },
+                    )
+                },
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                containerColor = MaterialTheme.colorScheme.background,
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                ) {
+                    AnimatedContent(
+                        targetState = destination,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            (fadeIn(tween(200)) + slideInHorizontally(tween(220)) { it / 14 })
+                                .togetherWith(fadeOut(tween(140)))
+                        },
+                        label = "main-tab",
+                    ) { target ->
+                        stateHolder.SaveableStateProvider(target.name) {
+                            when (target) {
+                                MediaRoDestination.HOME -> HomeScreen(
+                                    networkStatus = networkStatus,
+                                    urlDetectionRepository = urlDetectionRepository,
+                                    scraperRepository = scraperRepository,
+                                    smartQualityEnabled = smartQuality,
+                                    sharedUrlText = pendingClipboardUrl ?: sharedUrlText,
+                                    onSharedUrlConsumed = {
+                                        pendingClipboardUrl = null
+                                        onSharedUrlConsumed()
+                                    },
+                                    onDownloadCandidate = { candidate ->
+                                        requestDownload(candidate)
+                                    },
+                                    onDownloadBatch = { candidates ->
+                                        requestDownloads(candidates)
+                                    },
+                                )
 
-                            MediaRoDestination.DOWNLOADS -> DownloadsScreen(
-                                repository = downloadTaskRepository,
-                                coordinator = downloadCoordinator,
-                                onOpenHome = { destinationName = MediaRoDestination.HOME.name },
-                                onOpenTask = { task ->
-                                    openContent(
-                                        task.destinationUri,
-                                        task.contentType?.takeIf { it.isNotBlank() } ?: task.mimeType,
-                                    )
-                                },
-                            )
+                                MediaRoDestination.DOWNLOADS -> DownloadsScreen(
+                                    repository = downloadTaskRepository,
+                                    coordinator = downloadCoordinator,
+                                    onOpenHome = { destinationName = MediaRoDestination.HOME.name },
+                                    onOpenTask = { task ->
+                                        openMedia(
+                                            task.destinationUri,
+                                            task.contentType?.takeIf { it.isNotBlank() }
+                                                ?: task.mimeType,
+                                            task.displayName,
+                                        )
+                                    },
+                                )
 
-                            MediaRoDestination.FILES -> FilesScreen(
-                                historyRepository = downloadHistoryRepository,
-                                fileExporter = downloadFileExporter,
-                                mediaLibraryRepository = mediaLibraryRepository,
-                                onOpenHome = { destinationName = MediaRoDestination.HOME.name },
-                                onOpenFile = { media: DownloadedMedia ->
-                                    openContent(media.contentUri, media.mimeType)
-                                },
-                                onDeleteFile = { media ->
-                                    withContext(Dispatchers.IO) {
-                                        val task = downloadTaskRepository.getById(media.id)
-                                        if (task != null) {
-                                            runCatching {
-                                                downloadCoordinator.delete(media.id)
-                                            }.isSuccess
-                                        } else {
-                                            mediaLibraryRepository.delete(
-                                                media.id,
-                                                media.contentUri,
-                                            )
+                                MediaRoDestination.FILES -> FilesScreen(
+                                    historyRepository = downloadHistoryRepository,
+                                    fileExporter = downloadFileExporter,
+                                    mediaLibraryRepository = mediaLibraryRepository,
+                                    onOpenHome = { destinationName = MediaRoDestination.HOME.name },
+                                    onOpenFile = { media: DownloadedMedia ->
+                                        openMedia(
+                                            media.contentUri,
+                                            media.mimeType,
+                                            media.displayName,
+                                        )
+                                    },
+                                    onDeleteFile = { media ->
+                                        withContext(Dispatchers.IO) {
+                                            val task = downloadTaskRepository.getById(media.id)
+                                            if (task != null) {
+                                                runCatching {
+                                                    downloadCoordinator.delete(media.id)
+                                                }.isSuccess
+                                            } else {
+                                                mediaLibraryRepository.delete(
+                                                    media.id,
+                                                    media.contentUri,
+                                                )
+                                            }
                                         }
-                                    }
-                                },
-                            )
+                                    },
+                                )
 
-                            MediaRoDestination.SETTINGS -> SettingsScreen(
-                                themeMode = themeMode,
-                                onThemeModeChange = { requestedMode ->
-                                    scope.launch {
-                                        settingsRepository.setThemeMode(requestedMode)
-                                    }
-                                },
-                            )
+                                MediaRoDestination.SETTINGS -> SettingsScreen(
+                                    themeMode = themeMode,
+                                    themePalette = themePalette,
+                                    smartQuality = smartQuality,
+                                    onThemeModeChange = { requestedMode ->
+                                        scope.launch { settingsRepository.setThemeMode(requestedMode) }
+                                    },
+                                    onThemePaletteChange = { palette ->
+                                        scope.launch { settingsRepository.setThemePalette(palette) }
+                                    },
+                                    onSmartQualityChange = { enabled ->
+                                        scope.launch { settingsRepository.setSmartQuality(enabled) }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            playerRequest?.let { request ->
+                MediaRoPlayerScreen(
+                    mediaUri = request.uri,
+                    mimeType = request.mimeType,
+                    displayName = request.displayName,
+                    onClose = { playerRequest = null },
+                )
+            }
         }
     }
 }
+
+private fun isPlayable(mimeType: String?, displayName: String): Boolean {
+    val normalized = mimeType?.lowercase().orEmpty()
+    if (normalized.startsWith("video/") || normalized.startsWith("audio/")) return true
+    val extension = displayName.substringAfterLast('.', "").lowercase()
+    return extension in PLAYABLE_EXTENSIONS
+}
+
+private val PLAYABLE_EXTENSIONS = setOf(
+    "mp4",
+    "m4v",
+    "mkv",
+    "webm",
+    "mov",
+    "3gp",
+    "ts",
+    "mp3",
+    "m4a",
+    "aac",
+    "ogg",
+    "opus",
+    "wav",
+    "flac",
+)
