@@ -1,5 +1,5 @@
 <resources>
     <color name="ic_launcher_background">#6A4CF5</color>
-    <color name="mediaro_window_background">#FAF9FF</color>
+    <color name="mediaro_window_background">#F7F8FA</color>
     <color name="mediaro_splash_logo">#151A20</color>
 </resources>

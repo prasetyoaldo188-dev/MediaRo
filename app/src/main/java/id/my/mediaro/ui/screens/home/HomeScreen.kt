@@ -575,18 +575,11 @@ private fun DashboardHero(
     onToggleBatchMode: () -> Unit,
     searchBar: @Composable () -> Unit,
 ) {
-    val ext = LocalMediaRoExtendedColors.current
     val haptics = LocalHapticFeedback.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.linearGradient(
-                    listOf(ext.heroStart, ext.heroMiddle, ext.heroEnd),
-                ),
-            ),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier
@@ -597,24 +590,23 @@ private fun DashboardHero(
                 ),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MediaRoBrandMark(inverted = true, size = 40.dp, iconSize = 22.dp)
+                MediaRoBrandMark(size = 40.dp, iconSize = 22.dp)
                 Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = stringResource(R.string.app_tagline),
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 MediaRoConnectivityStatus(
                     status = networkStatus,
-                    onBrand = true,
                     showDetail = false,
                 )
                 Box {
@@ -627,7 +619,7 @@ private fun DashboardHero(
                         Icon(
                             painter = painterResource(R.drawable.ic_more_vert),
                             contentDescription = stringResource(R.string.home_more_options),
-                            tint = Color.White.copy(alpha = 0.9f),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     DropdownMenu(
@@ -666,14 +658,14 @@ private fun DashboardHero(
             Text(
                 text = stringResource(R.string.home_hero_title),
                 style = MaterialTheme.typography.displaySmall,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.semantics { heading() },
             )
             Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
             Text(
                 text = stringResource(R.string.home_hero_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.88f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
             searchBar()
@@ -752,24 +744,19 @@ private fun PlatformCard(
 ) {
     val visual = platformVisual(platform)
     val haptics = LocalHapticFeedback.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(12.dp)
     val borderColor = if (selected) visual.accent else MaterialTheme.colorScheme.outlineVariant
-    val container = if (selected) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
     Box(
         modifier = Modifier
             .width(168.dp)
             .height(124.dp)
-            .clip(shape)
-            .background(container)
+            .background(Color.Transparent)
             .border(
                 width = 1.dp,
                 color = borderColor,
                 shape = shape,
             )
+            .clip(shape)
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
@@ -929,20 +916,19 @@ private fun FloatingSearchBar(
         ),
         label = "analyze-button-scale",
     )
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        ),
-        shadowElevation = 0.dp,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(12.dp),
+            )
+            .background(Color.Transparent)
+            .clip(RoundedCornerShape(12.dp))
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
             TextField(
                 value = value,
                 onValueChange = onValueChange,
@@ -1038,23 +1024,22 @@ private fun FloatingSearchBar(
                     )
                 }
             }
-        }
     }
 }
 
 @Composable
 private fun HeroShimmerCard(onCancel: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(Color.Transparent)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 shape = shape,
             )
+            .clip(shape)
             .testTag("scraper-loading")
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
@@ -1125,18 +1110,18 @@ private fun HeroMediaCard(
     val haptics = LocalHapticFeedback.current
     val previewCandidate = media.previewCandidate
     val canPreview = previewCandidate?.mediaType == MediaType.VIDEO
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(12.dp)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(Color.Transparent)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 shape = shape,
             )
+            .clip(shape)
             .testTag("scraper-result"),
     ) {
         Box(
@@ -1378,17 +1363,17 @@ private fun QualityOption(
 @Composable
 private fun NoHdCard(onRetry: () -> Unit) {
     val ext = LocalMediaRoExtendedColors.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(Color.Transparent)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 shape = shape,
             )
+            .clip(shape)
             .padding(MediaRoSpacing.md)
             .testTag("scraper-result"),
     ) {
@@ -1428,17 +1413,17 @@ private fun OfflineCard(
     onRetry: () -> Unit,
 ) {
     val ext = LocalMediaRoExtendedColors.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(Color.Transparent)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 shape = shape,
             )
+            .clip(shape)
             .padding(MediaRoSpacing.md),
     ) {
         Row(
@@ -1481,17 +1466,17 @@ private fun BatchResultsCard(
     onClear: () -> Unit,
     onDownloadAll: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(Color.Transparent)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 shape = shape,
             )
+            .clip(shape)
             .padding(MediaRoSpacing.md),
     ) {
         Row(

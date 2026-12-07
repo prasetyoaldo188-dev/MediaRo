@@ -1,4 +1,4 @@
 <resources>
-    <color name="mediaro_window_background">#101127</color>
+    <color name="mediaro_window_background">#000000</color>
     <color name="mediaro_splash_logo">#F7F8FA</color>
 </resources>

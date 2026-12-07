@@ -3,6 +3,7 @@ package id.my.mediaro
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,7 +22,21 @@ class MainActivity : ComponentActivity() {
     private var lastClipboardUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
+        splashScreen.setOnExitAnimationListener { splash ->
+            splash.iconView.animate()
+                .scaleX(0.94f)
+                .scaleY(0.94f)
+                .setDuration(320L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+            splash.view.animate()
+                .alpha(0f)
+                .setDuration(320L)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction { splash.remove() }
+                .start()
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as MediaRoApplication).container
