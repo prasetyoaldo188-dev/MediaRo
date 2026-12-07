@@ -25,7 +25,9 @@
     <string name="home_privacy_title">Tetap lokal</string>
     <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu memeriksa tautan, MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.</string>
     <string name="home_version">MediaRo %1$s</string>
-    <string name="home_quality_button">Pilih kualitas &amp; unduh</string>
+    <string name="home_quality_button">Unduh</string>
+    <string name="home_server_label">Server</string>
+    <string name="home_server_primary">Server 1 (Cepat)</string>
     <string name="home_quality_title">Pilih kualitas</string>
     <string name="home_quality_body">Hanya kualitas 720p ke atas yang ditampilkan. Audio Only tersedia jika platform menyediakannya.</string>
     <string name="home_quality_body_short">%1$d kualitas tersedia</string>
@@ -227,6 +229,8 @@
     <string name="downloads_title">Unduhan</string>
     <string name="downloads_subtitle">Antrean, progres, dan riwayat unduhan tersimpan lokal di perangkat.</string>
     <string name="downloads_action_failed">Tindakan unduhan tidak dapat dijalankan. Coba lagi.</string>
+    <string name="downloads_item_actions">Aksi unduhan</string>
+    <string name="downloads_swipe_delete">Geser untuk menghapus</string>
     <string name="downloads_filter_all">Semua</string>
     <string name="downloads_filter_active">Aktif</string>
     <string name="downloads_filter_queued">Antrean</string>
@@ -257,7 +261,7 @@
     <string name="files_filter_video">Video</string>
     <string name="files_filter_audio">Audio</string>
     <string name="files_filter_image">Gambar</string>
-    <string name="files_search_placeholder">Cari nama, domain, atau tipe file</string>
+    <string name="files_search_placeholder">Cari nama file</string>
     <string name="files_search_clear">Bersihkan pencarian</string>
     <string name="files_sort_label">Urutkan file</string>
     <string name="files_sort_newest">Terbaru</string>

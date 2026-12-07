@@ -5,9 +5,11 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,7 +56,7 @@ private fun ScraperLoadingCard(
     modifier: Modifier,
 ) {
     val loadingTitle = stringResource(R.string.scraper_loading_title)
-    MediaRoCard(modifier = modifier.testTag("scraper-loading")) {
+    Column(modifier = modifier.fillMaxWidth().testTag("scraper-loading")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             MediaRoLoadingGlyph()
             Spacer(modifier = Modifier.width(12.dp))
@@ -88,6 +90,7 @@ private fun ScraperLoadingCard(
         ) {
             Text(stringResource(R.string.scraper_cancel))
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -109,7 +112,7 @@ private fun ScraperResultContent(
     }
 
     val copy = scraperStatusCopy(result.status)
-    MediaRoCard(modifier = modifier.testTag("scraper-result")) {
+    Column(modifier = modifier.fillMaxWidth().testTag("scraper-result")) {
         Row(verticalAlignment = Alignment.Top) {
             MediaRoIconTile(
                 iconRes = copy.iconRes,
@@ -152,6 +155,7 @@ private fun ScraperResultContent(
                 Text(stringResource(R.string.scraper_retry))
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 

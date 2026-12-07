@@ -3,6 +3,12 @@ package id.my.mediaro.data.provider
 import id.my.mediaro.data.download.network.DownloadUrlValidation
 import id.my.mediaro.data.download.network.DownloadUrlValidator
 import id.my.mediaro.data.network.http.MediaRoHttpClient
+import id.my.mediaro.domain.model.MediaFormat
+import id.my.mediaro.domain.model.MediaResponse
+import id.my.mediaro.domain.model.MediaStream
+import id.my.mediaro.domain.model.MediaType
+import id.my.mediaro.domain.model.PlatformType
+import id.my.mediaro.domain.provider.ScraperProvider
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -60,7 +66,41 @@ class SsstikProvider(
     private val client: OkHttpClient = defaultSsstikClient(cookieJar),
     private val baseUrl: HttpUrl = DEFAULT_BASE_URL,
     private val urlValidator: DownloadUrlValidator = DownloadUrlValidator(),
-) : TikTokDownloadLinkResolver {
+) : TikTokDownloadLinkResolver, ScraperProvider {
+
+    override val id: String = "ssstik"
+    override val displayName: String = "Server 1 (Cepat)"
+    override val supportedPlatforms: Set<PlatformType> = setOf(PlatformType.TIKTOK)
+
+    override suspend fun scrape(url: String): Result<MediaResponse> {
+        return when (val result = resolve(url)) {
+            is SsstikResult.Success -> {
+                val streams = buildList {
+                    result.videoUrl?.let {
+                        add(MediaStream(it, MediaType.VIDEO, MediaFormat.MP4, "Video"))
+                    }
+                    result.audioUrl?.let {
+                        add(MediaStream(it, MediaType.AUDIO, MediaFormat.MP3, "Audio"))
+                    }
+                }
+                if (streams.isEmpty()) {
+                    Result.failure(IllegalStateException("Media tidak ditemukan."))
+                } else {
+                    Result.success(
+                        MediaResponse(
+                            platform = PlatformType.TIKTOK,
+                            thumbnailUrl = result.coverUrl,
+                            media = streams,
+                        ),
+                    )
+                }
+            }
+
+            is SsstikResult.Failure -> Result.failure(
+                IllegalStateException("Gagal mengambil media: ${result.reason.name}"),
+            )
+        }
+    }
 
     override suspend fun resolve(
         videoPageUrl: String,

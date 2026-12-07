@@ -113,7 +113,7 @@ object HeroMediaSelector {
         val title = result.metadata.title
             ?.takeIf { it.isNotBlank() }
             ?: heroCandidate.title?.takeIf { it.isNotBlank() }
-            ?: result.requestUrl
+            ?: ""
         val platform = result.platform
             ?: extraction.platform
             ?: heroCandidate.platform

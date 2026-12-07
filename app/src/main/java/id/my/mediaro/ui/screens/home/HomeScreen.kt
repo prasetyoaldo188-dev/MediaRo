@@ -16,7 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -33,6 +32,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -55,7 +56,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -85,6 +85,7 @@ import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.NetworkState
+import id.my.mediaro.domain.model.PlatformType
 import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
@@ -97,9 +98,9 @@ import id.my.mediaro.domain.repository.UrlDetectionRepository
 import id.my.mediaro.domain.usecase.HeroMedia
 import id.my.mediaro.domain.usecase.HeroQuality
 import id.my.mediaro.domain.usecase.HeroQualityKind
+import id.my.mediaro.domain.provider.ScraperProviderFactory
 import id.my.mediaro.domain.usecase.SmartQualitySelector
 import id.my.mediaro.ui.components.MediaRoBrandMark
-import id.my.mediaro.ui.components.MediaRoCard
 import id.my.mediaro.ui.components.MediaRoConnectivityStatus
 import id.my.mediaro.ui.components.MediaRoIconTile
 import id.my.mediaro.ui.components.MediaRoLoadingGlyph
@@ -114,7 +115,6 @@ import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.ByteSizeFormatter
-import java.util.Locale
 
 private const val MAX_INPUT_LENGTH = 2_048
 private const val MAX_BATCH_INPUT_LENGTH = 8_192
@@ -145,6 +145,10 @@ fun HomeScreen(
     val batchState by scraperViewModel.batchState.collectAsState()
     var url by rememberSaveable { mutableStateOf("") }
     var batchMode by rememberSaveable { mutableStateOf(false) }
+    var selectedPlatform by rememberSaveable { mutableStateOf(PlatformType.TIKTOK) }
+    var selectedServerId by rememberSaveable {
+        mutableStateOf(ScraperProviderFactory.DEFAULT_SERVER_ID)
+    }
     var result by remember { mutableStateOf<UrlDetectionResult?>(null) }
     var showQualitySheet by rememberSaveable { mutableStateOf(false) }
     var previewRequest by remember { mutableStateOf<PreviewRequest?>(null) }
@@ -163,6 +167,7 @@ fun HomeScreen(
         scraperViewModel.resetBatch()
         val detection = urlDetectionRepository.detect(trimmed)
         result = detection
+        PlatformType.from(detection.detectedUrl?.platform)?.let { selectedPlatform = it }
         url = detection.detectedUrl?.normalizedUrl
             ?: detection.candidates.firstOrNull()?.normalizedUrl
             ?: trimmed.take(MAX_INPUT_LENGTH)
@@ -284,6 +289,18 @@ fun HomeScreen(
                 },
             )
         }
+
+        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+        PlatformSelector(
+            selected = selectedPlatform,
+            onSelect = { selectedPlatform = it },
+        )
+
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+        ServerSelector(
+            selectedServerId = selectedServerId,
+            onSelect = { selectedServerId = it },
+        )
 
         if (networkStatus.state == NetworkState.OFFLINE ||
             networkStatus.state == NetworkState.LOCAL_ONLY
@@ -442,25 +459,16 @@ private fun HomeHeader(
     val haptics = LocalHapticFeedback.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = ext.heroStart,
-        shadowElevation = 0.dp,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.extraLarge)
-                .background(
-                    Brush.linearGradient(
-                        listOf(ext.heroStart, ext.heroMiddle, ext.heroEnd),
-                    ),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.linearGradient(
+                    listOf(ext.heroStart, ext.heroMiddle, ext.heroEnd),
                 ),
-        ) {
-            Column(
-                modifier = Modifier.padding(MediaRoSpacing.lg),
-            ) {
+            )
+            .padding(MediaRoSpacing.lg),
+    ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MediaRoBrandMark(inverted = true, size = 40.dp, iconSize = 22.dp)
                     Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
@@ -542,9 +550,86 @@ private fun HomeHeader(
                 )
                 Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
                 searchBar()
+    }
+}
+
+@Composable
+private fun PlatformSelector(
+    selected: PlatformType,
+    onSelect: (PlatformType) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
+    ) {
+        PlatformType.entries.forEach { platform ->
+            FilterChip(
+                selected = selected == platform,
+                onClick = { onSelect(platform) },
+                label = { Text(platformLabel(platform)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ServerSelector(
+    selectedServerId: String,
+    onSelect: (String) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.home_server_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+        Box {
+            TextButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    expanded = true
+                },
+            ) {
+                Text(serverLabel(selectedServerId))
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(serverLabel(ScraperProviderFactory.DEFAULT_SERVER_ID)) },
+                    onClick = {
+                        expanded = false
+                        onSelect(ScraperProviderFactory.DEFAULT_SERVER_ID)
+                    },
+                )
             }
         }
     }
+}
+
+@Composable
+private fun serverLabel(serverId: String): String = when (serverId) {
+    ScraperProviderFactory.DEFAULT_SERVER_ID -> stringResource(R.string.home_server_primary)
+    else -> stringResource(R.string.home_server_primary)
+}
+
+@Composable
+private fun platformLabel(platform: PlatformType): String = when (platform) {
+    PlatformType.TIKTOK -> stringResource(R.string.url_platform_tiktok)
+    PlatformType.INSTAGRAM -> stringResource(R.string.url_platform_instagram)
+    PlatformType.YOUTUBE -> stringResource(R.string.url_platform_youtube)
 }
 
 @Composable
@@ -668,12 +753,11 @@ private fun FloatingSearchBar(
 
 @Composable
 private fun HeroShimmerCard(onCancel: () -> Unit) {
-    MediaRoCard(
+    Column(
         modifier = Modifier
+            .fillMaxWidth()
             .testTag("scraper-loading")
             .semantics { liveRegion = LiveRegionMode.Polite },
-        contentPadding = PaddingValues(0.dp),
-        border = null,
     ) {
         Box(
             modifier = Modifier
@@ -704,6 +788,7 @@ private fun HeroShimmerCard(onCancel: () -> Unit) {
                 }
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -743,20 +828,16 @@ private fun HeroMediaCard(
     val previewCandidate = media.previewCandidate
     val canPreview = previewCandidate?.mediaType == MediaType.VIDEO
 
-    Surface(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("scraper-result"),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 14.dp,
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(
                         Brush.linearGradient(
                             listOf(
                                 LocalMediaRoExtendedColors.current.heroStart,
@@ -786,21 +867,17 @@ private fun HeroMediaCard(
                         ),
                 )
 
-                Surface(
+                Text(
+                    text = platformLabel(media.platform),
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(MediaRoSpacing.md),
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.72f),
-                ) {
-                    Text(
-                        text = platformLabel(media.platform),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    )
-                }
+                        .padding(MediaRoSpacing.md)
+                        .background(Color.Black.copy(alpha = 0.72f), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                )
 
                 if (canPreview && previewCandidate != null) {
                     Surface(
@@ -842,30 +919,7 @@ private fun HeroMediaCard(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = MediaRoSpacing.md,
-                        vertical = MediaRoSpacing.md,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = media.qualities.firstOrNull()?.label
-                        ?: platformLabel(media.platform),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
-                Text(
-                    text = stringResource(R.string.home_quality_body_short, media.qualities.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -949,26 +1003,22 @@ private fun QualityOption(
         HeroQualityKind.IMAGE -> R.drawable.ic_image
     }
     val details = buildList {
-        add(quality.candidate.format.storageValue.uppercase(Locale.ROOT))
         quality.candidate.fileSizeBytes?.let { add(ByteSizeFormatter.format(it)) }
         quality.candidate.qualityLabel
             ?.takeIf { it.isNotBlank() && quality.label == null }
             ?.let(::add)
     }.joinToString(" · ")
 
-    Surface(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
             .clickable {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             },
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Row(
-            modifier = Modifier.padding(MediaRoSpacing.sm),
+            modifier = Modifier.padding(vertical = MediaRoSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MediaRoIconTile(
@@ -989,18 +1039,18 @@ private fun QualityOption(
                     )
                     if (recommended) {
                         Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.home_quality_recommended),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.home_quality_recommended),
+                            modifier = Modifier
+                                .background(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    CircleShape,
+                                )
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
                     }
                 }
                 if (details.isNotBlank()) {
@@ -1017,17 +1067,22 @@ private fun QualityOption(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
 @Composable
 private fun NoHdCard(onRetry: () -> Unit) {
     val ext = LocalMediaRoExtendedColors.current
-    MediaRoCard(
-        modifier = Modifier.testTag("scraper-result"),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("scraper-result"),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(vertical = MediaRoSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             MediaRoIconTile(
                 iconRes = R.drawable.ic_info,
                 containerColor = ext.warningContainer,
@@ -1051,6 +1106,7 @@ private fun NoHdCard(onRetry: () -> Unit) {
                 Text(stringResource(R.string.home_offline_retry))
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -1060,10 +1116,11 @@ private fun OfflineCard(
     onRetry: () -> Unit,
 ) {
     val ext = LocalMediaRoExtendedColors.current
-    MediaRoCard(
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(vertical = MediaRoSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             MediaRoIconTile(
                 iconRes = R.drawable.ic_info,
                 containerColor = ext.warningContainer,
@@ -1090,6 +1147,7 @@ private fun OfflineCard(
                 Text(stringResource(R.string.home_offline_retry))
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -1100,7 +1158,7 @@ private fun BatchResultsCard(
     onClear: () -> Unit,
     onDownloadAll: () -> Unit,
 ) {
-    MediaRoCard {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1172,7 +1230,7 @@ private fun BatchResultsCard(
                     Text(
                         text = item.result.metadata.title
                             ?.takeIf { it.isNotBlank() }
-                            ?: item.url,
+                            ?: stringResource(R.string.home_media_untitled),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
@@ -1202,6 +1260,7 @@ private fun BatchResultsCard(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 

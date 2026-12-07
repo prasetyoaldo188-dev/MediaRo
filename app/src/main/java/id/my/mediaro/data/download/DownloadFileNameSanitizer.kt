@@ -6,17 +6,28 @@ import java.net.URLDecoder
 
 object DownloadFileNameSanitizer {
     private val knownExtensions = MediaFormat.entries.map { it.storageValue }
+    private val domainPrefix = Regex(
+        pattern = """^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,24}[_-]+""",
+        option = RegexOption.IGNORE_CASE,
+    )
 
     fun sanitize(
         rawName: String?,
         fallbackBase: String,
         format: MediaFormat,
     ): String = MediaFileNameSanitizer.sanitize(
-        rawName = rawName,
-        fallbackBase = fallbackBase,
+        rawName = stripDomainPrefix(rawName),
+        fallbackBase = stripDomainPrefix(fallbackBase) ?: fallbackBase,
         extension = extensionFor(format),
         knownExtensions = knownExtensions,
     )
+
+    fun stripDomainPrefix(value: String?): String? {
+        val trimmed = value?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        val stripped = trimmed.replaceFirst(domainPrefix, "").trim()
+        return stripped.ifBlank { null }
+    }
 
     fun parseContentDisposition(value: String?): String? {
         val header = value?.trim().orEmpty()

@@ -66,6 +66,28 @@ class DownloadFileNameSanitizerTest {
     }
 
     @Test
+    fun removesProviderDomainPrefix() {
+        val name = DownloadFileNameSanitizer.sanitize(
+            rawName = "ssstik.io_179652.mp4",
+            fallbackBase = "fallback",
+            format = MediaFormat.MP4,
+        )
+
+        assertEquals("179652.mp4", name)
+    }
+
+    @Test
+    fun keepsTitleWithoutDomainPrefix() {
+        val name = DownloadFileNameSanitizer.sanitize(
+            rawName = "Judul Video",
+            fallbackBase = "fallback",
+            format = MediaFormat.MP4,
+        )
+
+        assertEquals("Judul Video.mp4", name)
+    }
+
+    @Test
     fun removesKnownExtensionBeforeAddingVerifiedExtension() {
         val name = DownloadFileNameSanitizer.sanitize(
             rawName = "clip.MP4",

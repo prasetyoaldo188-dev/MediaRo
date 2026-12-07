@@ -2,16 +2,14 @@ package id.my.mediaro.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,15 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.my.mediaro.R
 import id.my.mediaro.domain.model.DetectedUrl
 import id.my.mediaro.domain.model.UrlDetectionResult
 import id.my.mediaro.domain.model.UrlDetectionStatus
 import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
+import id.my.mediaro.ui.theme.MediaRoSpacing
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MediaRoUrlResultCard(
     result: UrlDetectionResult,
@@ -38,8 +35,11 @@ fun MediaRoUrlResultCard(
     val copy = detectionCopy(result.status)
     val tone = detectionTone(result.status)
 
-    MediaRoCard(modifier = modifier) {
-        Row(verticalAlignment = Alignment.Top) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(vertical = MediaRoSpacing.sm),
+            verticalAlignment = Alignment.Top,
+        ) {
             MediaRoIconTile(
                 iconRes = copy.iconRes,
                 containerColor = tone.containerColor(),
@@ -70,59 +70,29 @@ fun MediaRoUrlResultCard(
             }
         }
 
-        result.detectedUrl?.let { detectedUrl ->
-            Spacer(modifier = Modifier.size(12.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                ResultChip(stringResource(urlPlatformLabelRes(detectedUrl.platform)))
-                ResultChip(stringResource(urlContentKindLabelRes(detectedUrl.contentKind)))
-                ResultChip(detectedUrl.host)
-            }
-        }
-
         if (result.status == UrlDetectionStatus.MULTIPLE_URLS && result.candidates.isNotEmpty()) {
-            Spacer(modifier = Modifier.size(14.dp))
-            Text(
-                text = stringResource(R.string.url_multiple_choose),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             result.candidates.forEach { candidate ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
+                        .padding(vertical = MediaRoSpacing.xxs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(urlPlatformLabelRes(candidate.platform)),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = candidate.normalizedUrl,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(urlPlatformLabelRes(candidate.platform)),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     TextButton(onClick = { onSelectCandidate(candidate) }) {
                         Text(stringResource(R.string.url_multiple_select))
                     }
                 }
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
-}
-
-@Composable
-private fun ResultChip(text: String) {
-    MediaRoStatusTag(text = text, tone = MediaRoStatusTone.NEUTRAL)
 }
 
 @Composable
