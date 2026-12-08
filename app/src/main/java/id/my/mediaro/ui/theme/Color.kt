@@ -9,6 +9,8 @@ val MediaRoPineLight = Color(0xFF7CD7BF)
 val MediaRoParchment = Color(0xFFF6F4EF)
 val MediaRoInk = Color(0xFF171A17)
 val MediaRoNight = Color(0xFF0D110E)
+val MediaRoMediaScrim = Color(0xFF000000)
+val MediaRoOnMediaScrim = Color(0xFFFFFFFF)
 
 @Immutable
 data class MediaRoExtendedColors(
@@ -24,10 +26,6 @@ data class MediaRoExtendedColors(
     val info: Color,
     val infoContainer: Color,
     val onInfoContainer: Color,
-    val heroStart: Color,
-    val heroEnd: Color,
-    val heroGlow: Color,
-    val heroHighlight: Color,
 )
 
 val LightExtendedColors = MediaRoExtendedColors(
@@ -43,10 +41,6 @@ val LightExtendedColors = MediaRoExtendedColors(
     info = Color(0xFF2C5C86),
     infoContainer = Color(0xFFDCE8F5),
     onInfoContainer = Color(0xFF0A2138),
-    heroStart = Color(0xFFEAE6DE),
-    heroEnd = Color(0xFFEAE6DE),
-    heroGlow = Color(0xFF1E6B47),
-    heroHighlight = Color(0xFF7A5A00),
 )
 
 val DarkExtendedColors = MediaRoExtendedColors(
@@ -62,10 +56,6 @@ val DarkExtendedColors = MediaRoExtendedColors(
     info = Color(0xFF9FC5F0),
     infoContainer = Color(0xFF16324C),
     onInfoContainer = Color(0xFFD9E7FA),
-    heroStart = Color(0xFF222A24),
-    heroEnd = Color(0xFF222A24),
-    heroGlow = Color(0xFF7FD9A9),
-    heroHighlight = Color(0xFFE9C46A),
 )
 
 val LocalMediaRoExtendedColors = staticCompositionLocalOf { LightExtendedColors }

@@ -46,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -65,7 +64,11 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.compose.ui.graphics.toArgb
 import id.my.mediaro.R
+import id.my.mediaro.ui.theme.MediaRoMediaScrim
+import id.my.mediaro.ui.theme.MediaRoSpacing
+import id.my.mediaro.ui.theme.MediaRoOnMediaScrim
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 
@@ -213,13 +216,13 @@ fun MediaRoPlayerScreen(
 
     BackHandler(onBack = onClose)
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(MediaRoMediaScrim)) {
         AndroidView(
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    setShutterBackgroundColor(MediaRoMediaScrim.toArgb())
                     this.player = player
                 }
             },
@@ -263,13 +266,13 @@ fun MediaRoPlayerScreen(
             Surface(
                 modifier = Modifier.align(Alignment.Center),
                 shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.62f),
+                color = MediaRoMediaScrim.copy(alpha = 0.62f),
             ) {
                 Text(
                     text = if (seconds >= 0) "+${abs(seconds)}s" else "-${abs(seconds)}s",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = MediaRoSpacing.md, vertical = MediaRoSpacing.sm),
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
+                    color = MediaRoOnMediaScrim,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -279,15 +282,15 @@ fun MediaRoPlayerScreen(
             Surface(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(top = 80.dp),
+                    .padding(top = MediaRoSpacing.xxl + MediaRoSpacing.xl),
                 shape = MaterialTheme.shapes.large,
-                color = Color.Black.copy(alpha = 0.62f),
+                color = MediaRoMediaScrim.copy(alpha = 0.62f),
             ) {
                 Text(
                     text = value,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = MediaRoSpacing.md, vertical = MediaRoSpacing.xs),
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
+                    color = MediaRoOnMediaScrim,
                 )
             }
         }
@@ -303,26 +306,26 @@ fun MediaRoPlayerScreen(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent),
+                            listOf(MediaRoMediaScrim.copy(alpha = 0.72f), MediaRoMediaScrim.copy(alpha = 0f)),
                         ),
                     )
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = MediaRoSpacing.xs, vertical = MediaRoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onClose) {
                     Icon(
                         painter = painterResource(R.drawable.ic_close),
                         contentDescription = stringResource(R.string.player_close),
-                        tint = Color.White,
+                        tint = MediaRoOnMediaScrim,
                     )
                 }
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(MediaRoSpacing.xxs))
                 Text(
                     text = displayName,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
+                    color = MediaRoOnMediaScrim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -340,10 +343,10 @@ fun MediaRoPlayerScreen(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f)),
+                            listOf(MediaRoMediaScrim.copy(alpha = 0f), MediaRoMediaScrim.copy(alpha = 0.82f)),
                         ),
                     )
-                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                    .padding(horizontal = MediaRoSpacing.sm, vertical = MediaRoSpacing.md),
             ) {
                 val safeDuration = durationMs.coerceAtLeast(1L)
                 Slider(
@@ -354,9 +357,9 @@ fun MediaRoPlayerScreen(
                     },
                     valueRange = 0f..safeDuration.toFloat(),
                     colors = SliderDefaults.colors(
-                        thumbColor = Color.White,
-                        activeTrackColor = Color.White,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.32f),
+                        thumbColor = MediaRoOnMediaScrim,
+                        activeTrackColor = MediaRoOnMediaScrim,
+                        inactiveTrackColor = MediaRoOnMediaScrim.copy(alpha = 0.32f),
                     ),
                 )
                 Row(
@@ -367,17 +370,17 @@ fun MediaRoPlayerScreen(
                     Text(
                         text = formatTime(positionMs),
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.86f),
+                        color = MediaRoOnMediaScrim.copy(alpha = 0.86f),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
                             onClick = { seekBy(-10_000L) },
-                            modifier = Modifier.size(44.dp),
+                            modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_replay_10),
                                 contentDescription = stringResource(R.string.player_rewind),
-                                tint = Color.White,
+                                tint = MediaRoOnMediaScrim,
                             )
                         }
                         IconButton(
@@ -394,25 +397,25 @@ fun MediaRoPlayerScreen(
                                 contentDescription = stringResource(
                                     if (isPlaying) R.string.player_pause else R.string.player_play,
                                 ),
-                                tint = Color.White,
+                                tint = MediaRoOnMediaScrim,
                                 modifier = Modifier.size(34.dp),
                             )
                         }
                         IconButton(
                             onClick = { seekBy(10_000L) },
-                            modifier = Modifier.size(44.dp),
+                            modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_forward_10),
                                 contentDescription = stringResource(R.string.player_forward),
-                                tint = Color.White,
+                                tint = MediaRoOnMediaScrim,
                             )
                         }
                     }
                     Text(
                         text = formatTime(durationMs),
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.86f),
+                        color = MediaRoOnMediaScrim.copy(alpha = 0.86f),
                     )
                 }
                 Row(
@@ -422,7 +425,7 @@ fun MediaRoPlayerScreen(
                     Text(
                         text = stringResource(R.string.player_gesture_hint),
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.62f),
+                        color = MediaRoOnMediaScrim.copy(alpha = 0.62f),
                     )
                 }
             }
@@ -432,13 +435,13 @@ fun MediaRoPlayerScreen(
             Surface(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(24.dp),
+                    .padding(MediaRoSpacing.lg),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(MediaRoSpacing.md),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -446,20 +449,20 @@ fun MediaRoPlayerScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
                     Text(
                         text = stringResource(R.string.player_error_body),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
                     Text(
                         text = message,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
+                    Row(horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs)) {
                         androidx.compose.material3.TextButton(
                             onClick = {
                                 playerError = null

@@ -3,9 +3,7 @@ package id.my.mediaro.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,18 +66,9 @@ fun MediaRoBrandMark(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     iconSize: Dp = 24.dp,
-    inverted: Boolean = false,
 ) {
-    val container = if (inverted) {
-        Color.White.copy(alpha = 0.16f)
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
-    val content = if (inverted) {
-        Color.White
-    } else {
-        MaterialTheme.colorScheme.onPrimary
-    }
+    val container = MaterialTheme.colorScheme.primary
+    val content = MaterialTheme.colorScheme.onPrimary
     Surface(
         modifier = modifier.size(size),
         shape = MaterialTheme.shapes.medium,
@@ -228,50 +217,6 @@ fun MediaRoSectionHeader(
             Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
             trailing()
         }
-    }
-}
-
-@Composable
-fun MediaRoSurface(
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    shape: Shape = MaterialTheme.shapes.medium,
-    contentPadding: PaddingValues = PaddingValues(MediaRoSpacing.md),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = shape,
-        color = color,
-    ) {
-        Column(
-            modifier = Modifier.padding(contentPadding),
-            content = content,
-        )
-    }
-}
-
-@Composable
-fun MediaRoCard(
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(MediaRoSpacing.md),
-    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    border: BorderStroke? = null,
-    shape: Shape = MaterialTheme.shapes.medium,
-    elevation: Dp = 0.dp,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = shape,
-        color = color,
-        border = border,
-        shadowElevation = elevation,
-    ) {
-        Column(
-            modifier = Modifier.padding(contentPadding),
-            content = content,
-        )
     }
 }
 
@@ -470,78 +415,6 @@ fun MediaRoStatusTag(
 }
 
 @Composable
-fun MediaRoInfoRow(
-    @DrawableRes iconRes: Int,
-    title: String,
-    description: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-    ) {
-        MediaRoIconTile(iconRes = iconRes, size = 40.dp, iconSize = 20.dp)
-        Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-fun MediaRoActionRow(
-    @DrawableRes iconRes: Int,
-    title: String,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = MediaRoSpacing.md, vertical = MediaRoSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MediaRoIconTile(iconRes = iconRes, size = 40.dp, iconSize = 20.dp)
-        Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
-        Icon(
-            painter = painterResource(R.drawable.ic_chevron_right),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
 fun MediaRoFilterRow(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
@@ -707,48 +580,4 @@ fun MediaRoPrimaryButton(
         }
         Text(text = text, style = MaterialTheme.typography.labelLarge)
     }
-}
-
-@Composable
-fun MediaRoSummaryTile(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    tone: MediaRoStatusTone = MediaRoStatusTone.NEUTRAL,
-) {
-    val container = tone.containerColor()
-    val content = tone.contentColor()
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = container,
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = MediaRoSpacing.sm, vertical = MediaRoSpacing.xs),
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = content,
-                maxLines = 1,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = content.copy(alpha = 0.82f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-fun MediaRoChip(
-    text: String,
-    modifier: Modifier = Modifier,
-    tone: MediaRoStatusTone = MediaRoStatusTone.NEUTRAL,
-) {
-    MediaRoStatusTag(text = text, modifier = modifier, tone = tone)
 }

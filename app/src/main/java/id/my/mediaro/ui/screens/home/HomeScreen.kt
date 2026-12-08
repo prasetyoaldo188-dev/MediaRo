@@ -104,6 +104,8 @@ import id.my.mediaro.ui.components.MediaRoStatusTag
 import id.my.mediaro.ui.components.MediaRoStatusTone
 import id.my.mediaro.ui.components.MediaRoUrlResultCard
 import id.my.mediaro.ui.components.MediaRoVideoPreviewDialog
+import id.my.mediaro.ui.theme.MediaRoMediaScrim
+import id.my.mediaro.ui.theme.MediaRoOnMediaScrim
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.ByteSizeFormatter
@@ -797,8 +799,8 @@ private fun HeroMediaCard(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.Black.copy(alpha = 0.08f),
-                                Color.Black.copy(alpha = 0.72f),
+                                MediaRoMediaScrim.copy(alpha = 0.08f),
+                                MediaRoMediaScrim.copy(alpha = 0.72f),
                             ),
                         ),
                     ),
@@ -809,7 +811,7 @@ private fun HeroMediaCard(
                     .align(Alignment.TopStart)
                     .padding(MediaRoSpacing.md),
                 shape = MaterialTheme.shapes.extraSmall,
-                color = Color.Black.copy(alpha = 0.72f),
+                color = MediaRoMediaScrim.copy(alpha = 0.72f),
             ) {
                 Text(
                     text = platformLabel(media.platform),
@@ -818,7 +820,7 @@ private fun HeroMediaCard(
                         vertical = MediaRoSpacing.xxs,
                     ),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
+                    color = MediaRoOnMediaScrim,
                 )
             }
 
@@ -832,13 +834,13 @@ private fun HeroMediaCard(
                         .align(Alignment.Center)
                         .size(64.dp),
                     shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.56f),
+                    color = MediaRoMediaScrim.copy(alpha = 0.56f),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             painter = painterResource(R.drawable.ic_play),
                             contentDescription = stringResource(R.string.home_preview_play),
-                            tint = Color.White,
+                            tint = MediaRoOnMediaScrim,
                             modifier = Modifier.size(30.dp),
                         )
                     }
@@ -851,7 +853,7 @@ private fun HeroMediaCard(
                     .align(Alignment.BottomStart)
                     .padding(MediaRoSpacing.md),
                 style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
+                color = MediaRoOnMediaScrim,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -92,6 +92,8 @@ import id.my.mediaro.ui.components.MediaRoFilterChip
 import id.my.mediaro.ui.components.MediaRoFilterRow
 import id.my.mediaro.ui.components.MediaRoHeader
 import id.my.mediaro.ui.components.MediaRoPrimaryButton
+import id.my.mediaro.ui.theme.MediaRoMediaScrim
+import id.my.mediaro.ui.theme.MediaRoOnMediaScrim
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.ByteSizeFormatter
@@ -582,12 +584,12 @@ private fun FileGridItem(
                         .align(Alignment.BottomEnd)
                         .padding(MediaRoSpacing.xs)
                         .background(
-                            Color.Black.copy(alpha = 0.66f),
+                            MediaRoMediaScrim.copy(alpha = 0.66f),
                             MaterialTheme.shapes.extraSmall,
                         )
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = MediaRoSpacing.xs, vertical = MediaRoSpacing.xxs),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
+                    color = MediaRoOnMediaScrim,
                 )
             }
         }
@@ -657,7 +659,7 @@ private fun MediaPreviewSheet(
                     .fillMaxWidth()
                     .aspectRatio(if (media.mediaType == MediaType.IMAGE) 1f else 16f / 9f)
                     .clip(MaterialTheme.shapes.medium)
-                    .background(Color.Black),
+                    .background(MediaRoMediaScrim),
                 contentAlignment = Alignment.Center,
             ) {
                 when (media.mediaType) {
@@ -676,7 +678,7 @@ private fun MediaPreviewSheet(
                     else -> Icon(
                         painter = painterResource(R.drawable.ic_folder),
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = MediaRoOnMediaScrim,
                         modifier = Modifier.size(36.dp),
                     )
                 }

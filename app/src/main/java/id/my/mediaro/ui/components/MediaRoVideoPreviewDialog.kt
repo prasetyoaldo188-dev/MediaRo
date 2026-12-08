@@ -2,7 +2,6 @@
 
 package id.my.mediaro.ui.components
 
-import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -48,6 +48,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import id.my.mediaro.R
+import id.my.mediaro.ui.theme.MediaRoMediaScrim
+import id.my.mediaro.ui.theme.MediaRoOnMediaScrim
+import id.my.mediaro.ui.theme.MediaRoPineLight
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import kotlinx.coroutines.delay
 
@@ -104,22 +107,22 @@ fun MediaRoVideoPreviewDialog(
                 .fillMaxWidth(0.94f)
                 .padding(MediaRoSpacing.md),
             shape = MaterialTheme.shapes.extraLarge,
-            color = Color(0xFF0B0F10),
-            contentColor = Color.White,
+            color = MediaRoMediaScrim,
+            contentColor = MediaRoOnMediaScrim,
             shadowElevation = 24.dp,
         ) {
             Column {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.Black),
+                        .background(MediaRoMediaScrim),
                 ) {
                     AndroidView(
                         factory = { viewContext ->
                             PlayerView(viewContext).apply {
                                 useController = false
                                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                setShutterBackgroundColor(AndroidColor.BLACK)
+                                setShutterBackgroundColor(MediaRoMediaScrim.toArgb())
                                 this.player = player
                             }
                         },
@@ -127,7 +130,7 @@ fun MediaRoVideoPreviewDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
-                            .background(Color.Black),
+                            .background(MediaRoMediaScrim),
                     )
 
                     if (isBuffering && !hasError) {
@@ -135,7 +138,7 @@ fun MediaRoVideoPreviewDialog(
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .size(36.dp),
-                            color = Color.White,
+                            color = MediaRoOnMediaScrim,
                             strokeWidth = 3.dp,
                         )
                     }
@@ -152,12 +155,12 @@ fun MediaRoVideoPreviewDialog(
                                 text = stringResource(R.string.home_preview_error),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
+                                color = MediaRoOnMediaScrim,
                             )
                             Text(
                                 text = stringResource(R.string.home_preview_error_body),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.72f),
+                                color = MediaRoOnMediaScrim.copy(alpha = 0.72f),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -169,13 +172,13 @@ fun MediaRoVideoPreviewDialog(
                             .align(Alignment.TopEnd)
                             .padding(MediaRoSpacing.xs),
                         shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.52f),
+                        color = MediaRoMediaScrim.copy(alpha = 0.52f),
                     ) {
                         IconButton(onClick = onDismiss) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_close),
                                 contentDescription = stringResource(R.string.home_preview_close),
-                                tint = Color.White,
+                                tint = MediaRoOnMediaScrim,
                             )
                         }
                     }
@@ -186,7 +189,7 @@ fun MediaRoVideoPreviewDialog(
                             .fillMaxWidth()
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                                    listOf(Color.Transparent, MediaRoMediaScrim.copy(alpha = 0.78f)),
                                 ),
                             )
                             .padding(
@@ -200,7 +203,7 @@ fun MediaRoVideoPreviewDialog(
                             text = title,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = MediaRoOnMediaScrim,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -224,14 +227,14 @@ fun MediaRoVideoPreviewDialog(
                         },
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = MediaRoOnMediaScrim.copy(alpha = 0.78f),
                     )
                     Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
                     Text(
                         text = stringResource(R.string.home_preview_badge),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF80D4D3),
+                        color = MediaRoPineLight,
                     )
                 }
             }

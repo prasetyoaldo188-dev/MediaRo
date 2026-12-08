@@ -411,7 +411,7 @@ private fun DownloadTaskRow(
                         progress = { task.progressFraction ?: 0f },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(4.dp),
+                            .height(MediaRoSpacing.xxs),
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
                 }

@@ -122,7 +122,7 @@ fun MediaRoApp(
     var contentVisible by remember { mutableStateOf(false) }
     val contentAlpha by animateFloatAsState(
         targetValue = if (contentVisible) 1f else 0f,
-        animationSpec = tween(durationMillis = 420),
+        animationSpec = tween(durationMillis = 260),
         label = "app-content-fade",
     )
     LaunchedEffect(Unit) { contentVisible = true }
@@ -341,8 +341,10 @@ fun MediaRoApp(
                         targetState = destination,
                         modifier = Modifier.fillMaxSize(),
                         transitionSpec = {
-                            (fadeIn(tween(200)) + slideInHorizontally(tween(220)) { it / 14 })
-                                .togetherWith(fadeOut(tween(140)))
+                            val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                            (fadeIn(tween(180)) +
+                                slideInHorizontally(tween(180)) { it / 16 * direction })
+                                .togetherWith(fadeOut(tween(120)))
                         },
                         label = "main-tab",
                     ) { target ->

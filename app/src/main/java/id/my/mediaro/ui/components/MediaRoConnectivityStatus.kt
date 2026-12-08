@@ -27,10 +27,9 @@ import id.my.mediaro.ui.theme.MediaRoSpacing
 fun MediaRoConnectivityStatus(
     status: NetworkStatus,
     modifier: Modifier = Modifier,
-    onBrand: Boolean = false,
     showDetail: Boolean = true,
 ) {
-    val appearance = statusAppearance(status.state, onBrand)
+    val appearance = statusAppearance(status.state)
 
     Row(
         modifier = modifier,
@@ -54,11 +53,7 @@ fun MediaRoConnectivityStatus(
                 Text(
                     text = "· $detail",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (onBrand) {
-                        Color.White.copy(alpha = 0.86f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
             }
@@ -92,30 +87,7 @@ private fun transportLabelRes(transport: NetworkTransport): Int = when (transpor
 }
 
 @Composable
-private fun statusAppearance(
-    state: NetworkState,
-    onBrand: Boolean,
-): ConnectivityAppearance {
-    if (onBrand) {
-        val ext = LocalMediaRoExtendedColors.current
-        return ConnectivityAppearance(
-            labelRes = when (state) {
-                NetworkState.UNKNOWN -> R.string.network_status_unknown
-                NetworkState.OFFLINE -> R.string.network_status_offline
-                NetworkState.LOCAL_ONLY -> R.string.network_status_local_only
-                NetworkState.INTERNET_UNVERIFIED -> R.string.network_status_unverified
-                NetworkState.CAPTIVE_PORTAL -> R.string.network_status_captive_portal
-                NetworkState.ONLINE -> R.string.network_status_online
-            },
-            contentColor = Color.White,
-            indicatorColor = when (state) {
-                NetworkState.ONLINE -> ext.heroGlow
-                NetworkState.OFFLINE -> ext.heroHighlight
-                else -> Color.White
-            },
-        )
-    }
-
+private fun statusAppearance(state: NetworkState): ConnectivityAppearance {
     return when (state) {
         NetworkState.UNKNOWN -> ConnectivityAppearance(
             labelRes = R.string.network_status_unknown,

@@ -1,7 +1,5 @@
 <resources>
     <string name="app_name">MediaRo</string>
-    <string name="app_full_name">MediaRo: Social Downloader</string>
-    <string name="app_tagline">Social Downloader</string>
 
     <string name="nav_home">Beranda</string>
     <string name="nav_downloads">Unduhan</string>
@@ -19,33 +17,15 @@
 
     <string name="home_title">Simpan media sosial, tetap di perangkatmu.</string>
     <string name="home_subtitle">Tempel satu tautan publik. MediaRo mengenali platform, membaca referensi media, lalu menyiapkan unduhan tanpa akun dan tanpa cloud.</string>
-    <string name="home_hero_title">Unduh Media Sosial</string>
-    <string name="home_hero_subtitle">Tempel tautan, pilih platform, lalu simpan media favoritmu.</string>
-    <string name="home_platform_section">Pilih Platform</string>
-    <string name="home_platform_section_hint">Ketuk kartu untuk memilih platform.</string>
-    <string name="home_platform_tiktok_desc">Video &amp; foto</string>
-    <string name="home_platform_instagram_desc">Reels &amp; foto</string>
-    <string name="home_platform_youtube_desc">Video &amp; Shorts</string>
-    <string name="home_server_section">Pilih Server</string>
-    <string name="home_server_primary_body">Koneksi langsung · paling cepat</string>
-    <string name="home_server_selected">Server dipilih</string>
     <string name="home_input_title">Tempel tautan</string>
-    <string name="home_input_body">Tautan diperiksa di perangkat, lalu media yang tersedia langsung dimuat.</string>
-    <string name="home_hero_pill_local">Local-first</string>
-    <string name="home_hero_pill_account">Tanpa akun</string>
     <string name="home_url_placeholder">https://...</string>
     <string name="home_paste">Tempel dari papan klip</string>
     <string name="home_clear">Bersihkan tautan</string>
     <string name="home_analyze">Periksa tautan</string>
-    <string name="home_privacy_title">Tetap lokal</string>
-    <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu memeriksa tautan, MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.</string>
     <string name="home_version">MediaRo %1$s</string>
     <string name="home_quality_button">Unduh</string>
-    <string name="home_server_label">Server</string>
-    <string name="home_server_primary">Server 1 (Cepat)</string>
     <string name="home_quality_title">Pilih kualitas</string>
     <string name="home_quality_body">Hanya kualitas 720p ke atas yang ditampilkan. Audio Only tersedia jika platform menyediakannya.</string>
-    <string name="home_quality_body_short">%1$d kualitas tersedia</string>
     <string name="home_quality_audio_only">Audio Only</string>
     <string name="home_quality_video">Video</string>
     <string name="home_quality_image">Gambar</string>
@@ -61,13 +41,7 @@
     <string name="home_preview_error">Pratinjau tidak dapat diputar</string>
     <string name="home_preview_error_body">Tautan media mungkin sudah kedaluwarsa. Periksa tautan lagi lalu coba unduh.</string>
 
-    <string name="url_result_platform">Platform</string>
-    <string name="url_result_kind">Jenis</string>
-    <string name="url_result_host">Domain</string>
-    <string name="url_result_link">Tautan</string>
-    <string name="url_multiple_choose">Pilih satu tautan untuk diperiksa:</string>
     <string name="url_multiple_select">Pilih</string>
-    <string name="url_download_unavailable">Periksa tautan untuk melihat referensi media yang bisa diunduh.</string>
 
     <string name="url_platform_tiktok">TikTok</string>
     <string name="url_platform_instagram">Instagram</string>
@@ -78,14 +52,6 @@
     <string name="url_platform_reddit">Reddit</string>
     <string name="url_platform_unknown">Belum didukung</string>
 
-    <string name="url_kind_video">Video</string>
-    <string name="url_kind_short_video">Video pendek</string>
-    <string name="url_kind_post">Postingan</string>
-    <string name="url_kind_profile">Profil</string>
-    <string name="url_kind_pin">Pin</string>
-    <string name="url_kind_subreddit_post">Postingan Reddit</string>
-    <string name="url_kind_short_link">Tautan pendek</string>
-    <string name="url_kind_unknown">Tidak diketahui</string>
 
     <string name="url_tag_recognized">Dikenali</string>
     <string name="url_tag_valid">Valid</string>
@@ -165,20 +131,6 @@
     <string name="scraper_cancelled_title">Pemeriksaan dibatalkan</string>
     <string name="scraper_cancelled_body">Tidak ada permintaan yang dilanjutkan.</string>
 
-    <string name="scraper_result_platform">Platform</string>
-    <string name="scraper_result_kind">Jenis</string>
-    <string name="scraper_result_domain">Domain</string>
-    <string name="scraper_result_short_link">Tautan pendek</string>
-    <string name="scraper_result_short_link_value">Sudah diarahkan</string>
-    <string name="scraper_result_title">Judul</string>
-    <string name="scraper_result_description">Deskripsi</string>
-    <string name="scraper_result_site">Situs</string>
-    <string name="scraper_result_author">Penulis</string>
-    <string name="scraper_result_canonical">Canonical</string>
-    <string name="scraper_result_preview">Gambar pratinjau</string>
-    <string name="scraper_result_empty_metadata">Halaman ini tidak memuat metadata publik yang bisa ditampilkan.</string>
-    <string name="scraper_result_metadata_only">Hanya metadata. Tidak ada referensi media yang bisa diunduh.</string>
-    <string name="scraper_result_media_available">Referensi media ditemukan. Tekan Unduh pada media yang ingin disimpan.</string>
 
     <string name="media_section_title_found">Media ditemukan</string>
     <string name="media_section_title_partial">Sebagian media ditemukan</string>
@@ -242,7 +194,6 @@
     <string name="network_unmetered">Tidak berbayar</string>
 
     <string name="downloads_title">Unduhan</string>
-    <string name="downloads_subtitle">Antrean, progres, dan riwayat unduhan tersimpan lokal di perangkat.</string>
     <string name="downloads_action_failed">Tindakan unduhan tidak dapat dijalankan. Coba lagi.</string>
     <string name="downloads_action_failed_title">Tindakan tidak berhasil</string>
     <string name="downloads_item_actions">Aksi unduhan</string>
@@ -252,10 +203,6 @@
     <string name="downloads_filter_queued">Antrean</string>
     <string name="downloads_filter_completed">Selesai</string>
     <string name="downloads_filter_failed">Gagal</string>
-    <string name="downloads_summary_total">Total</string>
-    <string name="downloads_summary_active">Aktif</string>
-    <string name="downloads_summary_completed">Selesai</string>
-    <string name="downloads_summary_failed">Gagal</string>
     <string name="downloads_summary_line">%1$d file aktif, %2$d selesai</string>
     <string name="downloads_summary_line_empty">Belum ada unduhan. Mulai dari Beranda.</string>
     <string name="download_delete_title">Hapus unduhan?</string>
@@ -270,8 +217,6 @@
     <string name="downloads_empty_completed_body">Unduhan yang berhasil akan tersimpan di riwayat ini.</string>
     <string name="downloads_empty_failed_title">Tidak ada unduhan gagal</string>
     <string name="downloads_empty_failed_body">Jika ada unduhan gagal, penyebabnya akan dicatat di sini.</string>
-    <string name="downloads_info_title">Riwayat lokal</string>
-    <string name="downloads_info_body">URL sumber aktif dienkripsi di perangkat. File selesai disimpan di penyimpanan media sistem atau penyimpanan aplikasi.</string>
 
     <string name="files_title">File Saya</string>
     <string name="files_subtitle">File yang disimpan lewat MediaRo akan muncul di sini.</string>
@@ -297,23 +242,14 @@
     <string name="files_empty_audio_body">Audio yang kamu simpan akan muncul di sini.</string>
     <string name="files_empty_image_title">Belum ada gambar</string>
     <string name="files_empty_image_body">Gambar yang kamu simpan akan muncul di sini.</string>
-    <string name="files_info_title">Penyimpanan lokal</string>
-    <string name="files_info_body">File tidak diunggah ke cloud. Pengelolaan penyimpanan mengikuti sistem Android.</string>
 
     <string name="settings_title">Pengaturan</string>
     <string name="settings_subtitle">Atur tampilan dan pelajari cara MediaRo bekerja.</string>
     <string name="settings_appearance_title">Tampilan</string>
-    <string name="settings_appearance_desc">Pilihan tema disimpan di perangkat dan bertahan setelah aplikasi ditutup.</string>
     <string name="settings_appearance_note">Warna mengikuti pilihan di atas.</string>
     <string name="settings_theme_system">Ikuti sistem</string>
-    <string name="settings_theme_system_desc">Berganti otomatis mengikuti pengaturan perangkat.</string>
-    <string name="settings_theme_system_short">Otomatis</string>
     <string name="settings_theme_light">Terang</string>
-    <string name="settings_theme_light_desc">Latar terang dengan aksen teal.</string>
-    <string name="settings_theme_light_short">Teal muda</string>
     <string name="settings_theme_dark">Gelap</string>
-    <string name="settings_theme_dark_desc">Latar midnight untuk lingkungan minim cahaya.</string>
-    <string name="settings_theme_dark_short">Midnight</string>
     <string name="settings_privacy_title">Privasi dan bantuan</string>
     <string name="settings_privacy">Kebijakan privasi</string>
     <string name="settings_privacy_description">Cara MediaRo menangani data.</string>
@@ -348,7 +284,6 @@
     <string name="download_status_validating">Memeriksa tautan</string>
     <string name="download_status_waiting_network">Menunggu jaringan</string>
     <string name="download_status_downloading">Mengunduh</string>
-    <string name="download_status_running">Mengunduh</string>
     <string name="download_status_running_unknown">Mengunduh…</string>
     <string name="download_status_retry_wait">Menunggu percobaan ulang</string>
     <string name="download_status_paused">Dijeda</string>
@@ -391,7 +326,6 @@
     <string name="download_error_storage">File tidak dapat disimpan di perangkat.</string>
     <string name="download_error_insufficient_storage">Ruang penyimpanan tidak mencukupi.</string>
     <string name="download_error_expired_link">Tautan sudah kedaluwarsa atau tidak lagi tersedia. Tempel tautan publik baru.</string>
-    <string name="download_needs_action_body">Server meminta akses yang tidak dapat MediaRo penuhi. Buka sumber publik atau tempel tautan publik baru, lalu coba lagi.</string>
     <string name="download_error_encryption">URL sumber tidak dapat dibaca dengan aman. Mulai ulang unduhan.</string>
     <string name="download_error_manifest">Manifest HLS/DASH tidak didukung untuk unduhan langsung.</string>
     <string name="download_error_interrupted">Unduhan terhenti dan dapat dilanjutkan.</string>
@@ -402,7 +336,6 @@
 
     <string name="files_action_open">Buka</string>
     <string name="files_action_share">Bagikan</string>
-    <string name="files_more_actions">Tindakan lainnya</string>
     <string name="files_share_chooser">Bagikan file dengan</string>
     <string name="files_share_failed">Tidak ada aplikasi yang dapat membagikan file ini.</string>
     <string name="files_action_export">Ekspor</string>
@@ -415,7 +348,6 @@
     <string name="files_permission_title">Izinkan akses file</string>
     <string name="files_permission_body">MediaRo perlu membaca folder MediaRo agar file yang sudah diunduh tetap terlihat setelah aplikasi dipasang ulang.</string>
     <string name="files_permission_action">Izinkan akses</string>
-    <string name="files_permission_denied">Akses file tidak diberikan. File tetap tersimpan di perangkat.</string>
     <string name="storage_permission_denied">Izin penyimpanan dibutuhkan agar file dapat diunduh.</string>
     <string name="files_open_missing">File sudah tidak ada di perangkat.</string>
     <string name="files_export_success">File diekspor.</string>
@@ -426,17 +358,12 @@
     <string name="clipboard_detected">Tautan terdeteksi di papan klip.</string>
     <string name="clipboard_detected_action">Periksa</string>
 
-    <string name="home_batch_toggle">Massal</string>
-    <string name="home_batch_menu">Mode massal</string>
     <string name="home_batch_exit">Kembali ke satu tautan</string>
     <string name="home_batch_action">Beberapa tautan sekaligus</string>
     <string name="home_supported_platforms">TikTok, Instagram, YouTube, X, dan Reddit.</string>
     <string name="home_analyze_loading">Memeriksa tautan…</string>
     <string name="home_media_audio">Audio</string>
-    <string name="home_quality_choose">Pilih kualitas</string>
     <string name="home_footer_note">Tautan diperiksa di perangkat. Tanpa akun, tanpa cloud.</string>
-    <string name="home_more_options">Opsi beranda</string>
-    <string name="home_batch_input_title">Tempel beberapa tautan</string>
     <string name="home_batch_input_body">Satu tautan per baris, maksimal 12 tautan. MediaRo memeriksa semuanya secara berurutan.</string>
     <string name="home_batch_placeholder">https://...\nhttps://...</string>
     <string name="home_analyze_batch">Periksa semua tautan</string>
@@ -446,19 +373,11 @@
     <string name="home_batch_item_failed">Tidak bisa dibaca</string>
     <string name="home_batch_clear">Bersihkan hasil</string>
     <string name="home_download_all">Unduh semua (%1$d)</string>
-    <string name="home_download_best">Unduh kualitas terbaik (%1$s)</string>
-    <string name="home_download_best_no_label">Unduh kualitas terbaik</string>
     <string name="home_offline_title">Kamu sedang offline</string>
     <string name="home_offline_body">Pemeriksaan tautan butuh internet. File yang sudah diunduh tetap bisa dibuka dari File Saya.</string>
     <string name="home_offline_retry">Coba lagi</string>
     <string name="download_batch_started">%1$d unduhan dimulai.</string>
 
-    <string name="settings_palette_title">Palet warna</string>
-    <string name="settings_palette_desc">Pilih aksen aplikasi. Dynamic Color mengikuti wallpaper pada Android 12 ke atas.</string>
-    <string name="settings_palette_dynamic">Dinamis</string>
-    <string name="settings_palette_ocean">Ocean</string>
-    <string name="settings_palette_midnight">Midnight</string>
-    <string name="settings_palette_sunset">Sunset</string>
     <string name="settings_downloads_title">Unduhan</string>
     <string name="settings_smart_quality_title">Kualitas pintar</string>
     <string name="settings_smart_quality_desc">Pilih otomatis kualitas terbaik yang bisa diunduh.</string>
