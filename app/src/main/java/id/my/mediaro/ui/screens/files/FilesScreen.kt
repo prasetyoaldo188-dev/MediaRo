@@ -87,9 +87,8 @@ import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
+import id.my.mediaro.ui.components.MediaRoCategoryFilterRow
 import id.my.mediaro.ui.components.MediaRoEmptyState
-import id.my.mediaro.ui.components.MediaRoFilterChip
-import id.my.mediaro.ui.components.MediaRoFilterRow
 import id.my.mediaro.ui.components.MediaRoHeader
 import id.my.mediaro.ui.components.MediaRoPrimaryButton
 import id.my.mediaro.ui.theme.MediaRoMediaScrim
@@ -436,15 +435,12 @@ private fun FilesScreenContent(
                 }
 
                 Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
-                MediaRoFilterRow {
-                    FileFilter.entries.forEach { item ->
-                        MediaRoFilterChip(
-                            selected = filter == item,
-                            label = stringResource(item.labelRes),
-                            onClick = { filterName = item.name },
-                        )
-                    }
-                }
+                MediaRoCategoryFilterRow(
+                    items = FileFilter.entries,
+                    selected = filter,
+                    onSelect = { item -> filterName = item.name },
+                    label = { item -> stringResource(item.labelRes) },
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

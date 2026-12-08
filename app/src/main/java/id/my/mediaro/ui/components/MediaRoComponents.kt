@@ -430,6 +430,25 @@ fun MediaRoFilterRow(
 }
 
 @Composable
+fun <T> MediaRoCategoryFilterRow(
+    items: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: @Composable (T) -> String,
+    modifier: Modifier = Modifier,
+) {
+    MediaRoFilterRow(modifier = modifier) {
+        items.forEach { item ->
+            MediaRoFilterChip(
+                selected = item == selected,
+                label = label(item),
+                onClick = { onSelect(item) },
+            )
+        }
+    }
+}
+
+@Composable
 fun MediaRoFilterChip(
     selected: Boolean,
     label: String,
@@ -442,7 +461,7 @@ fun MediaRoFilterChip(
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        animationSpec = tween(durationMillis = 120),
+        animationSpec = tween(durationMillis = 180),
         label = "chip-container",
     )
     val contentColor = if (selected) {

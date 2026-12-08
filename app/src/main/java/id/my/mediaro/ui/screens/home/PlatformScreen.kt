@@ -5,6 +5,9 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -108,6 +111,7 @@ import id.my.mediaro.ui.components.MediaRoStatusTone
 import id.my.mediaro.ui.components.MediaRoTopBar
 import id.my.mediaro.ui.components.MediaRoUrlResultCard
 import id.my.mediaro.ui.components.MediaRoVideoPreviewDialog
+import id.my.mediaro.ui.components.urlPlatformIconRes
 import id.my.mediaro.ui.theme.MediaRoMediaScrim
 import id.my.mediaro.ui.theme.MediaRoOnMediaScrim
 import id.my.mediaro.ui.theme.MediaRoSpacing
@@ -117,6 +121,7 @@ import id.my.mediaro.util.ByteSizeFormatter
 private const val MAX_INPUT_LENGTH = 2_048
 private const val MAX_BATCH_INPUT_LENGTH = 8_192
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun PlatformScreen(
     platform: UrlPlatform,
@@ -130,6 +135,8 @@ fun PlatformScreen(
     onDownloadCandidate: (MediaCandidate) -> Unit = {},
     onDownloadBatch: (List<MediaCandidate>) -> Unit = {},
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     BackHandler(onBack = onBack)
     val screenPlatformLabel = platformLabel(platform)
@@ -268,6 +275,27 @@ fun PlatformScreen(
         MediaRoTopBar(
             title = screenPlatformLabel,
             onBack = onBack,
+            trailing = {
+                val sharedIconModifier =
+                    if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+                        with(sharedTransitionScope) {
+                            Modifier.sharedElement(
+                                rememberSharedContentState("platform-icon-${platform.name}"),
+                                animatedVisibilityScope,
+                            )
+                        }
+                    } else {
+                        Modifier
+                    }
+                Icon(
+                    painter = painterResource(urlPlatformIconRes(platform)),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(MediaRoSpacing.lg)
+                        .then(sharedIconModifier),
+                )
+            },
         )
         LazyColumn(
             modifier = Modifier

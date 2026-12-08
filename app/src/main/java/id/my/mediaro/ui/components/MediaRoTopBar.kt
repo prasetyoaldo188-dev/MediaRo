@@ -25,6 +25,7 @@ fun MediaRoTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Box(
         modifier = modifier
@@ -57,6 +58,14 @@ fun MediaRoTopBar(
                     painter = painterResource(R.drawable.ic_arrow_back),
                     contentDescription = stringResource(R.string.action_back),
                 )
+            }
+        }
+        if (trailing != null) {
+            Box(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                contentAlignment = Alignment.Center,
+            ) {
+                trailing()
             }
         }
     }

@@ -6,8 +6,11 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,9 +56,13 @@ import id.my.mediaro.R
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.ui.components.MediaRoHeader
 import id.my.mediaro.ui.components.MediaRoIconTile
+import id.my.mediaro.ui.components.MediaRoNavigationDirection
 import id.my.mediaro.ui.components.MediaRoScreen
 import id.my.mediaro.ui.components.MediaRoSectionHeader
 import id.my.mediaro.ui.components.MediaRoTopBar
+import id.my.mediaro.ui.components.mediaRoNavigationTransform
+import id.my.mediaro.ui.components.mediaRoPressScale
+import id.my.mediaro.ui.components.rememberMediaRoReducedMotion
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 
@@ -129,55 +137,73 @@ fun SettingsScreen(
         Toast.makeText(context, batteryUnavailableMessage, Toast.LENGTH_SHORT).show()
     }
 
+    val reducedMotion = rememberMediaRoReducedMotion()
+
     BackHandler(enabled = category != null) {
         categoryName = null
     }
 
-    if (category == null) {
-        SettingsHome(
-            modifier = modifier,
-            onOpenCategory = { selected ->
-                categoryName = selected.name
-            },
-        )
-    } else {
-        Column(modifier = modifier.fillMaxSize()) {
-            MediaRoTopBar(
-                title = stringResource(category.titleRes),
-                onBack = { categoryName = null },
+    AnimatedContent(
+        targetState = category,
+        modifier = modifier.fillMaxSize(),
+        transitionSpec = {
+            mediaRoNavigationTransform(
+                direction = if (targetState == null) {
+                    MediaRoNavigationDirection.BACK
+                } else {
+                    MediaRoNavigationDirection.FORWARD
+                },
+                reducedMotion = reducedMotion,
             )
-            MediaRoScreen(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(category.descriptionRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        },
+        label = "settings-category",
+    ) { targetCategory ->
+        if (targetCategory == null) {
+            SettingsHome(
+                onOpenCategory = { selected ->
+                    categoryName = selected.name
+                },
+                reducedMotion = reducedMotion,
+            )
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                MediaRoTopBar(
+                    title = stringResource(targetCategory.titleRes),
+                    onBack = { categoryName = null },
                 )
-                Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
-                when (category) {
-                    SettingsCategory.APPEARANCE -> AppearanceSettings(
-                        themeMode = themeMode,
-                        onThemeModeChange = onThemeModeChange,
+                MediaRoScreen(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(targetCategory.descriptionRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+                    when (targetCategory) {
+                        SettingsCategory.APPEARANCE -> AppearanceSettings(
+                            themeMode = themeMode,
+                            onThemeModeChange = onThemeModeChange,
+                        )
 
-                    SettingsCategory.LINKS -> LinksSettings(
-                        clipboardDetectionEnabled = clipboardDetectionEnabled,
-                        onClipboardDetectionChange = onClipboardDetectionChange,
-                        smartQuality = smartQuality,
-                        onSmartQualityChange = onSmartQualityChange,
-                        onOpenBatterySettings = ::openBatterySettings,
-                    )
+                        SettingsCategory.LINKS -> LinksSettings(
+                            clipboardDetectionEnabled = clipboardDetectionEnabled,
+                            onClipboardDetectionChange = onClipboardDetectionChange,
+                            smartQuality = smartQuality,
+                            onSmartQualityChange = onSmartQualityChange,
+                            onOpenBatterySettings = ::openBatterySettings,
+                        )
 
-                    SettingsCategory.PRIVACY -> PrivacySettings(
-                        onOpenDialog = { selected ->
-                            dialogName = selected.name
-                        },
-                    )
+                        SettingsCategory.PRIVACY -> PrivacySettings(
+                            onOpenDialog = { selected ->
+                                dialogName = selected.name
+                            },
+                        )
 
-                    SettingsCategory.HELP -> HelpSettings(
-                        onOpenDialog = { selected ->
-                            dialogName = selected.name
-                        },
-                    )
+                        SettingsCategory.HELP -> HelpSettings(
+                            onOpenDialog = { selected ->
+                                dialogName = selected.name
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -221,6 +247,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHome(
     onOpenCategory: (SettingsCategory) -> Unit,
+    reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
     MediaRoScreen(modifier = modifier) {
@@ -232,6 +259,7 @@ private fun SettingsHome(
         SettingsCategory.entries.forEachIndexed { index, category ->
             SettingsCategoryRow(
                 category = category,
+                reducedMotion = reducedMotion,
                 onClick = { onOpenCategory(category) },
             )
             if (index < SettingsCategory.entries.lastIndex) {
@@ -246,12 +274,20 @@ private fun SettingsHome(
 @Composable
 private fun SettingsCategoryRow(
     category: SettingsCategory,
+    reducedMotion: Boolean,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .mediaRoPressScale(interactionSource, reducedMotion)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .heightIn(min = MediaRoSpacing.xxl)
             .padding(vertical = MediaRoSpacing.sm)
             .testTag("settings-category-${category.name.lowercase()}"),

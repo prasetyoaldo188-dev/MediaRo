@@ -1,6 +1,9 @@
 package id.my.mediaro.ui.screens.home
 
-import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,30 +36,36 @@ import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.UrlPlatform
 import id.my.mediaro.ui.components.MediaRoConnectivityStatus
 import id.my.mediaro.ui.components.MediaRoTopBar
+import id.my.mediaro.ui.components.mediaRoPressScale
+import id.my.mediaro.ui.components.rememberMediaRoReducedMotion
+import id.my.mediaro.ui.components.urlPlatformIconRes
 import id.my.mediaro.ui.components.urlPlatformLabelRes
 import id.my.mediaro.ui.theme.MediaRoSpacing
 
 private data class PlatformEntry(
     val platform: UrlPlatform,
-    @DrawableRes val iconRes: Int,
 )
 
 private val platformEntries = listOf(
-    PlatformEntry(UrlPlatform.TIKTOK, R.drawable.ic_tiktok),
-    PlatformEntry(UrlPlatform.INSTAGRAM, R.drawable.ic_instagram),
-    PlatformEntry(UrlPlatform.YOUTUBE, R.drawable.ic_youtube),
-    PlatformEntry(UrlPlatform.X, R.drawable.ic_x),
-    PlatformEntry(UrlPlatform.REDDIT, R.drawable.ic_reddit),
-    PlatformEntry(UrlPlatform.FACEBOOK, R.drawable.ic_facebook),
-    PlatformEntry(UrlPlatform.PINTEREST, R.drawable.ic_pinterest),
+    PlatformEntry(UrlPlatform.TIKTOK),
+    PlatformEntry(UrlPlatform.INSTAGRAM),
+    PlatformEntry(UrlPlatform.YOUTUBE),
+    PlatformEntry(UrlPlatform.X),
+    PlatformEntry(UrlPlatform.REDDIT),
+    PlatformEntry(UrlPlatform.FACEBOOK),
+    PlatformEntry(UrlPlatform.PINTEREST),
 )
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun PlatformPickerScreen(
     networkStatus: NetworkStatus,
     onSelectPlatform: (UrlPlatform) -> Unit,
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
+    val reducedMotion = rememberMediaRoReducedMotion()
     Column(modifier = modifier.fillMaxSize()) {
         MediaRoTopBar(title = stringResource(R.string.app_name))
 
@@ -89,6 +99,9 @@ fun PlatformPickerScreen(
                 PlatformCard(
                     entry = entry,
                     onClick = { onSelectPlatform(entry.platform) },
+                    reducedMotion = reducedMotion,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
                 )
             }
         }
@@ -116,20 +129,37 @@ private fun OfflineNotice(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun PlatformCard(
     entry: PlatformEntry,
     onClick: () -> Unit,
+    reducedMotion: Boolean,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val sharedIconModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedElement(
+                rememberSharedContentState("platform-icon-${entry.platform.name}"),
+                animatedVisibilityScope,
+            )
+        }
+    } else {
+        Modifier
+    }
     Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
+            .mediaRoPressScale(interactionSource, reducedMotion)
             .testTag("platform-card-${entry.platform.name}"),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        interactionSource = interactionSource,
     ) {
         Column(
             modifier = Modifier
@@ -139,10 +169,12 @@ private fun PlatformCard(
             verticalArrangement = Arrangement.Center,
         ) {
             Icon(
-                painter = painterResource(entry.iconRes),
+                painter = painterResource(urlPlatformIconRes(entry.platform)),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(MediaRoSpacing.xxl),
+                modifier = Modifier
+                    .size(MediaRoSpacing.xxl)
+                    .then(sharedIconModifier),
             )
             Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
             Text(

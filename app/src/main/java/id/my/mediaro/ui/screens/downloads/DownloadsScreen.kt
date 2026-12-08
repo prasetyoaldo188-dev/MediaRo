@@ -68,9 +68,8 @@ import id.my.mediaro.domain.model.MediaFormat
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.repository.DownloadTaskRepository
+import id.my.mediaro.ui.components.MediaRoCategoryFilterRow
 import id.my.mediaro.ui.components.MediaRoEmptyState
-import id.my.mediaro.ui.components.MediaRoFilterChip
-import id.my.mediaro.ui.components.MediaRoFilterRow
 import id.my.mediaro.ui.components.MediaRoHeader
 import id.my.mediaro.ui.components.MediaRoMediaThumbnail
 import id.my.mediaro.ui.components.MediaRoNotice
@@ -215,15 +214,12 @@ private fun DownloadsScreenContent(
                     },
                 )
                 Spacer(modifier = Modifier.height(MediaRoSpacing.md))
-                MediaRoFilterRow {
-                    DownloadFilter.entries.forEach { item ->
-                        MediaRoFilterChip(
-                            selected = filter == item,
-                            label = stringResource(item.labelRes),
-                            onClick = { filterName = item.name },
-                        )
-                    }
-                }
+                MediaRoCategoryFilterRow(
+                    items = DownloadFilter.entries,
+                    selected = filter,
+                    onSelect = { item -> filterName = item.name },
+                    label = { item -> stringResource(item.labelRes) },
+                )
                 if (actionFailed) {
                     Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
                     MediaRoNotice(

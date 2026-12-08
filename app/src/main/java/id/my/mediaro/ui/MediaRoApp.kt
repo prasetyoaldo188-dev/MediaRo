@@ -10,12 +10,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -61,6 +59,9 @@ import id.my.mediaro.domain.repository.ScraperRepository
 import id.my.mediaro.domain.repository.SettingsRepository
 import id.my.mediaro.domain.repository.UrlDetectionRepository
 import id.my.mediaro.ui.components.MediaRoBottomBar
+import id.my.mediaro.ui.components.MediaRoNavigationDirection
+import id.my.mediaro.ui.components.mediaRoNavigationTransform
+import id.my.mediaro.ui.components.rememberMediaRoReducedMotion
 import id.my.mediaro.ui.navigation.MediaRoDestination
 import id.my.mediaro.ui.player.MediaRoPlayerScreen
 import id.my.mediaro.ui.screens.downloads.DownloadsScreen
@@ -80,6 +81,7 @@ private data class PlayerRequest(
     val displayName: String,
 )
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun MediaRoApp(
     settingsRepository: SettingsRepository,
@@ -125,6 +127,7 @@ fun MediaRoApp(
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var contentVisible by remember { mutableStateOf(false) }
+    val reducedMotion = rememberMediaRoReducedMotion()
     val contentAlpha by animateFloatAsState(
         targetValue = if (contentVisible) 1f else 0f,
         animationSpec = tween(durationMillis = 260),
@@ -369,45 +372,72 @@ fun MediaRoApp(
                         targetState = destination,
                         modifier = Modifier.fillMaxSize(),
                         transitionSpec = {
-                            val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                            (fadeIn(tween(180)) +
-                                slideInHorizontally(tween(180)) { it / 16 * direction })
-                                .togetherWith(fadeOut(tween(120)))
+                            mediaRoNavigationTransform(
+                                direction = if (targetState.ordinal > initialState.ordinal) {
+                                    MediaRoNavigationDirection.FORWARD
+                                } else {
+                                    MediaRoNavigationDirection.BACK
+                                },
+                                reducedMotion = reducedMotion,
+                            )
                         },
                         label = "main-tab",
                     ) { target ->
                         stateHolder.SaveableStateProvider(target.name) {
                             when (target) {
                                 MediaRoDestination.HOME -> {
-                                    val platform = selectedPlatform
-                                    if (platform == null) {
-                                        PlatformPickerScreen(
-                                            networkStatus = networkStatus,
-                                            onSelectPlatform = { selected ->
-                                                selectedPlatform = selected
+                                    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+                                        val sharedTransitionScope = this
+                                        AnimatedContent(
+                                            targetState = selectedPlatform,
+                                            modifier = Modifier.fillMaxSize(),
+                                            transitionSpec = {
+                                                mediaRoNavigationTransform(
+                                                    direction = if (targetState == null) {
+                                                        MediaRoNavigationDirection.BACK
+                                                    } else {
+                                                        MediaRoNavigationDirection.FORWARD
+                                                    },
+                                                    reducedMotion = reducedMotion,
+                                                )
                                             },
-                                        )
-                                    } else {
-                                        platformStateHolder.SaveableStateProvider(platform.name) {
-                                            PlatformScreen(
-                                                platform = platform,
-                                                networkStatus = networkStatus,
-                                                urlDetectionRepository = urlDetectionRepository,
-                                                scraperRepository = scraperRepository,
-                                                smartQualityEnabled = smartQuality,
-                                                sharedUrlText = pendingClipboardUrl ?: sharedUrlText,
-                                                onSharedUrlConsumed = {
-                                                    pendingClipboardUrl = null
-                                                    onSharedUrlConsumed()
-                                                },
-                                                onBack = { selectedPlatform = null },
-                                                onDownloadCandidate = { candidate ->
-                                                    requestDownload(candidate)
-                                                },
-                                                onDownloadBatch = { candidates ->
-                                                    requestDownloads(candidates)
-                                                },
-                                            )
+                                            label = "platform-navigation",
+                                        ) { platform ->
+                                            val animatedVisibilityScope = this
+                                            if (platform == null) {
+                                                PlatformPickerScreen(
+                                                    networkStatus = networkStatus,
+                                                    onSelectPlatform = { selected ->
+                                                        selectedPlatform = selected
+                                                    },
+                                                    sharedTransitionScope = sharedTransitionScope,
+                                                    animatedVisibilityScope = animatedVisibilityScope,
+                                                )
+                                            } else {
+                                                platformStateHolder.SaveableStateProvider(platform.name) {
+                                                    PlatformScreen(
+                                                        platform = platform,
+                                                        networkStatus = networkStatus,
+                                                        urlDetectionRepository = urlDetectionRepository,
+                                                        scraperRepository = scraperRepository,
+                                                        smartQualityEnabled = smartQuality,
+                                                        sharedUrlText = pendingClipboardUrl ?: sharedUrlText,
+                                                        onSharedUrlConsumed = {
+                                                            pendingClipboardUrl = null
+                                                            onSharedUrlConsumed()
+                                                        },
+                                                        onBack = { selectedPlatform = null },
+                                                        onDownloadCandidate = { candidate ->
+                                                            requestDownload(candidate)
+                                                        },
+                                                        onDownloadBatch = { candidates ->
+                                                            requestDownloads(candidates)
+                                                        },
+                                                        sharedTransitionScope = sharedTransitionScope,
+                                                        animatedVisibilityScope = animatedVisibilityScope,
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
