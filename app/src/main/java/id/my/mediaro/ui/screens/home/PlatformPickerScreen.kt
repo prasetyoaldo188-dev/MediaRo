@@ -1,6 +1,5 @@
 package id.my.mediaro.ui.screens.home
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,20 +153,5 @@ private fun PlatformCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@Composable
-fun PlatformPlaceholderScreen(
-    platform: UrlPlatform,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    BackHandler(onBack = onBack)
-    Column(modifier = modifier.fillMaxSize()) {
-        MediaRoTopBar(
-            title = stringResource(urlPlatformLabelRes(platform)),
-            onBack = onBack,
-        )
     }
 }

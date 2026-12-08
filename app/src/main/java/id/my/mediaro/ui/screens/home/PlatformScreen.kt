@@ -2,6 +2,8 @@ package id.my.mediaro.ui.screens.home
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -45,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,6 +78,7 @@ import coil.compose.AsyncImage
 import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
+import id.my.mediaro.domain.model.DetectedUrl
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.NetworkState
@@ -82,6 +86,7 @@ import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
 import id.my.mediaro.domain.model.ThemeMode
+import id.my.mediaro.domain.model.UrlContentKind
 import id.my.mediaro.domain.model.UrlDetectionResult
 import id.my.mediaro.domain.model.UrlDetectionStatus
 import id.my.mediaro.domain.model.UrlPlatform
@@ -91,8 +96,6 @@ import id.my.mediaro.domain.usecase.HeroMedia
 import id.my.mediaro.domain.usecase.HeroQuality
 import id.my.mediaro.domain.usecase.HeroQualityKind
 import id.my.mediaro.domain.usecase.SmartQualitySelector
-import id.my.mediaro.ui.components.MediaRoBrandMark
-import id.my.mediaro.ui.components.MediaRoConnectivityStatus
 import id.my.mediaro.ui.components.MediaRoIconTile
 import id.my.mediaro.ui.components.MediaRoLoadingGlyph
 import id.my.mediaro.ui.components.MediaRoNotice
@@ -102,6 +105,7 @@ import id.my.mediaro.ui.components.MediaRoShimmer
 import id.my.mediaro.ui.components.MediaRoShimmerLine
 import id.my.mediaro.ui.components.MediaRoStatusTag
 import id.my.mediaro.ui.components.MediaRoStatusTone
+import id.my.mediaro.ui.components.MediaRoTopBar
 import id.my.mediaro.ui.components.MediaRoUrlResultCard
 import id.my.mediaro.ui.components.MediaRoVideoPreviewDialog
 import id.my.mediaro.ui.theme.MediaRoMediaScrim
@@ -114,23 +118,28 @@ private const val MAX_INPUT_LENGTH = 2_048
 private const val MAX_BATCH_INPUT_LENGTH = 8_192
 
 @Composable
-fun HomeScreen(
+fun PlatformScreen(
+    platform: UrlPlatform,
     networkStatus: NetworkStatus = NetworkStatus.unknown(),
     urlDetectionRepository: UrlDetectionRepository,
     scraperRepository: ScraperRepository,
     smartQualityEnabled: Boolean = true,
     sharedUrlText: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
+    onBack: () -> Unit = {},
     onDownloadCandidate: (MediaCandidate) -> Unit = {},
     onDownloadBatch: (List<MediaCandidate>) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    BackHandler(onBack = onBack)
+    val screenPlatformLabel = platformLabel(platform)
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val clipboard = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
     val scraperViewModel: HomeViewModel = viewModel(
+        key = "platform-${platform.name}",
         factory = HomeViewModel.factory(scraperRepository),
     )
     val scraperState by scraperViewModel.uiState.collectAsState()
@@ -138,7 +147,9 @@ fun HomeScreen(
     val batchState by scraperViewModel.batchState.collectAsState()
     var url by rememberSaveable { mutableStateOf("") }
     var batchMode by rememberSaveable { mutableStateOf(false) }
-    var result by remember { mutableStateOf<UrlDetectionResult?>(null) }
+    var result by rememberSaveable(stateSaver = urlDetectionResultSaver) {
+        mutableStateOf<UrlDetectionResult?>(null)
+    }
     var showQualitySheet by rememberSaveable { mutableStateOf(false) }
     var lastAutoSheetResult by rememberSaveable { mutableStateOf<String?>(null) }
     var previewRequest by remember { mutableStateOf<PreviewRequest?>(null) }
@@ -248,120 +259,194 @@ fun HomeScreen(
         }
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = MediaRoSpacing.xxl),
-    ) {
-        item {
-            HomeIntro(
-                networkStatus = networkStatus,
-                value = url,
-                onValueChange = { value ->
-                    val limit = if (batchMode) MAX_BATCH_INPUT_LENGTH else MAX_INPUT_LENGTH
-                    val next = value.take(limit)
-                    if (next != url) {
-                        url = next
-                        result = null
-                        showQualitySheet = false
-                        scraperViewModel.reset()
-                        scraperViewModel.resetBatch()
-                    }
-                },
-                batchMode = batchMode,
-                isLoading = scraperState.isLoading,
-                onPaste = ::pasteFromClipboard,
-                onClear = {
-                    url = ""
-                    result = null
-                    showQualitySheet = false
-                    previewRequest = null
-                    scraperViewModel.reset()
-                    scraperViewModel.resetBatch()
-                    focusManager.clearFocus()
-                },
-                onAnalyze = { runAnalysis(url) },
-                onToggleBatchMode = ::toggleBatchMode,
-            )
-        }
+    val mismatchPlatform = result
+        ?.detectedUrl
+        ?.platform
+        ?.takeIf { it != platform }
 
-        if (networkStatus.state == NetworkState.OFFLINE ||
-            networkStatus.state == NetworkState.LOCAL_ONLY
+    Column(modifier = modifier.fillMaxSize()) {
+        MediaRoTopBar(
+            title = screenPlatformLabel,
+            onBack = onBack,
+        )
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = MediaRoSpacing.xxl),
         ) {
             item {
-                Spacer(modifier = Modifier.height(MediaRoSpacing.md))
-                Column(
-                    modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
-                ) {
-                    MediaRoNotice(
-                        iconRes = R.drawable.ic_info,
-                        title = stringResource(R.string.home_offline_title),
-                        description = stringResource(R.string.home_offline_body),
-                        tone = MediaRoStatusTone.WARNING,
-                        actionLabel = if (url.isNotBlank()) {
-                            stringResource(R.string.home_offline_retry)
-                        } else {
-                            null
-                        },
-                        onAction = if (url.isNotBlank()) {
-                            { runAnalysis(url) }
-                        } else {
-                            null
-                        },
-                    )
+                PlatformComposer(
+                    value = url,
+                    onValueChange = { value ->
+                        val limit = if (batchMode) MAX_BATCH_INPUT_LENGTH else MAX_INPUT_LENGTH
+                        val next = value.take(limit)
+                        if (next != url) {
+                            url = next
+                            result = null
+                            showQualitySheet = false
+                            scraperViewModel.reset()
+                            scraperViewModel.resetBatch()
+                        }
+                    },
+                    batchMode = batchMode,
+                    isLoading = scraperState.isLoading,
+                    onPaste = ::pasteFromClipboard,
+                    onClear = {
+                        url = ""
+                        result = null
+                        showQualitySheet = false
+                        previewRequest = null
+                        scraperViewModel.reset()
+                        scraperViewModel.resetBatch()
+                        focusManager.clearFocus()
+                    },
+                    onAnalyze = { runAnalysis(url) },
+                    onToggleBatchMode = ::toggleBatchMode,
+                )
+            }
+
+            if (mismatchPlatform != null) {
+                item {
+                    Box(
+                        modifier = Modifier.padding(
+                            start = MediaRoSpacing.screenHorizontal,
+                            end = MediaRoSpacing.screenHorizontal,
+                            top = MediaRoSpacing.md,
+                        ),
+                    ) {
+                        MediaRoStatusTag(
+                            text = stringResource(
+                                R.string.home_platform_mismatch,
+                                screenPlatformLabel,
+                            ),
+                            tone = MediaRoStatusTone.WARNING,
+                        )
+                    }
                 }
             }
-        }
 
-        if (!batchMode) {
-            item {
-                Column(
-                    modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
-                ) {
-                    Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
-                    AnimatedVisibility(
-                        visible = scraperState.isLoading,
-                        enter = fadeIn(tween(240)),
-                        exit = fadeOut(tween(120)),
+            if (networkStatus.state == NetworkState.OFFLINE ||
+                networkStatus.state == NetworkState.LOCAL_ONLY
+            ) {
+                item {
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+                    Column(
+                        modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
                     ) {
-                        HeroShimmerCard(onCancel = scraperViewModel::cancel)
+                        MediaRoNotice(
+                            iconRes = R.drawable.ic_info,
+                            title = stringResource(R.string.home_offline_title),
+                            description = stringResource(R.string.home_offline_body),
+                            tone = MediaRoStatusTone.WARNING,
+                            actionLabel = if (url.isNotBlank()) {
+                                stringResource(R.string.home_offline_retry)
+                            } else {
+                                null
+                            },
+                            onAction = if (url.isNotBlank()) {
+                                { runAnalysis(url) }
+                            } else {
+                                null
+                            },
+                        )
                     }
+                }
+            }
 
-                    AnimatedVisibility(
-                        visible = hero != null && !scraperState.isLoading,
-                        enter = fadeIn(tween(240)),
-                        exit = fadeOut(tween(120)),
+            if (!batchMode) {
+                item {
+                    Column(
+                        modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
                     ) {
-                        hero?.let { media ->
-                            HeroSection(
-                                media = media,
-                                onPlay = { candidate ->
-                                    previewRequest = PreviewRequest(candidate.url, media.title)
-                                },
-                                onChooseQuality = { showQualitySheet = true },
-                            )
+                        Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
+                        AnimatedVisibility(
+                            visible = scraperState.isLoading,
+                            enter = fadeIn(tween(240)),
+                            exit = fadeOut(tween(120)),
+                        ) {
+                            HeroShimmerCard(onCancel = scraperViewModel::cancel)
                         }
-                    }
 
-                    if (!scraperState.isLoading && hero == null && scraperState.result != null) {
-                        val hasCandidates = scraperState.result
-                            ?.mediaExtraction
-                            ?.candidates
-                            ?.isNotEmpty() == true
-                        Spacer(modifier = Modifier.height(MediaRoSpacing.md))
-                        if (hasCandidates) {
-                            NoHdCard(onRetry = { if (url.isNotBlank()) analyze(url) })
-                        } else {
-                            MediaRoScraperResultCard(
-                                state = scraperState,
-                                onCancel = scraperViewModel::cancel,
-                                onRetry = scraperViewModel::retry,
-                            )
+                        AnimatedVisibility(
+                            visible = hero != null && !scraperState.isLoading,
+                            enter = fadeIn(tween(240)),
+                            exit = fadeOut(tween(120)),
+                        ) {
+                            hero?.let { media ->
+                                HeroSection(
+                                    media = media,
+                                    onPlay = { candidate ->
+                                        previewRequest = PreviewRequest(candidate.url, media.title)
+                                    },
+                                    onChooseQuality = { showQualitySheet = true },
+                                )
+                            }
                         }
-                    }
 
-                    result?.let { detection ->
-                        if (detection.detectedUrl == null || !detection.status.canAutoExtract()) {
+                        if (!scraperState.isLoading && hero == null && scraperState.result != null) {
+                            val hasCandidates = scraperState.result
+                                ?.mediaExtraction
+                                ?.candidates
+                                ?.isNotEmpty() == true
                             Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+                            if (hasCandidates) {
+                                NoHdCard(onRetry = { if (url.isNotBlank()) analyze(url) })
+                            } else {
+                                MediaRoScraperResultCard(
+                                    state = scraperState,
+                                    onCancel = scraperViewModel::cancel,
+                                    onRetry = scraperViewModel::retry,
+                                )
+                            }
+                        }
+
+                        result?.let { detection ->
+                            if (detection.detectedUrl == null || !detection.status.canAutoExtract()) {
+                                Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+                                MediaRoUrlResultCard(
+                                    result = detection,
+                                    onSelectCandidate = { candidate ->
+                                        batchMode = false
+                                        analyze(candidate.normalizedUrl)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (batchMode && (batchState.isRunning || batchState.items.isNotEmpty())) {
+                item {
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
+                    Column(
+                        modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
+                    ) {
+                        BatchResultsCard(
+                            state = batchState,
+                            onCancel = scraperViewModel::cancelBatch,
+                            onClear = {
+                                scraperViewModel.resetBatch()
+                                result = null
+                            },
+                            onDownloadAll = { onDownloadBatch(batchState.readyCandidates) },
+                        )
+                    }
+                }
+            }
+
+            if (batchMode &&
+                result != null &&
+                !batchState.isRunning &&
+                batchState.items.isEmpty()
+            ) {
+                item {
+                    result?.let { detection ->
+                        Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+                        Column(
+                            modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
+                        ) {
                             MediaRoUrlResultCard(
                                 result = detection,
                                 onSelectCandidate = { candidate ->
@@ -373,52 +458,7 @@ fun HomeScreen(
                     }
                 }
             }
-        }
 
-        if (batchMode && (batchState.isRunning || batchState.items.isNotEmpty())) {
-            item {
-                Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
-                Column(
-                    modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
-                ) {
-                    BatchResultsCard(
-                        state = batchState,
-                        onCancel = scraperViewModel::cancelBatch,
-                        onClear = {
-                            scraperViewModel.resetBatch()
-                            result = null
-                        },
-                        onDownloadAll = { onDownloadBatch(batchState.readyCandidates) },
-                    )
-                }
-            }
-        }
-
-        if (batchMode &&
-            result != null &&
-            !batchState.isRunning &&
-            batchState.items.isEmpty()
-        ) {
-            item {
-                result?.let { detection ->
-                    Spacer(modifier = Modifier.height(MediaRoSpacing.md))
-                    Column(
-                        modifier = Modifier.padding(horizontal = MediaRoSpacing.screenHorizontal),
-                    ) {
-                        MediaRoUrlResultCard(
-                            result = detection,
-                            onSelectCandidate = { candidate ->
-                                batchMode = false
-                                analyze(candidate.normalizedUrl)
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            HomeFooter()
         }
     }
 
@@ -446,8 +486,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeIntro(
-    networkStatus: NetworkStatus,
+private fun PlatformComposer(
     value: String,
     onValueChange: (String) -> Unit,
     batchMode: Boolean,
@@ -463,43 +502,9 @@ private fun HomeIntro(
             .padding(
                 start = MediaRoSpacing.screenHorizontal,
                 end = MediaRoSpacing.screenHorizontal,
-                top = MediaRoSpacing.lg,
+                top = MediaRoSpacing.md,
             ),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MediaRoBrandMark(size = 32.dp, iconSize = 18.dp)
-            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            if (networkStatus.state != NetworkState.ONLINE) {
-                MediaRoConnectivityStatus(
-                    status = networkStatus,
-                    showDetail = false,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(MediaRoSpacing.xl))
-        Text(
-            text = stringResource(R.string.home_title),
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
-        Text(
-            text = stringResource(R.string.home_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(MediaRoSpacing.lg))
         LinkComposer(
             value = value,
             onValueChange = onValueChange,
@@ -1135,27 +1140,97 @@ private data class PreviewRequest(
     val title: String,
 )
 
+private const val SAVED_STATUS = "status"
+private const val SAVED_DETECTED = "detected"
+private const val SAVED_CANDIDATES = "candidates"
+private const val SAVED_URL = "url"
+private const val SAVED_HOST = "host"
+private const val SAVED_PLATFORM = "platform"
+private const val SAVED_CONTENT_KIND = "contentKind"
+private const val SAVED_SHORT_LINK = "isShortLink"
+
+private val urlDetectionResultSaver = Saver<UrlDetectionResult?, Bundle>(
+    save = { result ->
+        result?.let { value ->
+            Bundle().apply {
+                putString(SAVED_STATUS, value.status.name)
+                value.detectedUrl?.let { putBundle(SAVED_DETECTED, it.toSaveableBundle()) }
+                putParcelableArrayList(
+                    SAVED_CANDIDATES,
+                    ArrayList(value.candidates.map { it.toSaveableBundle() }),
+                )
+            }
+        }
+    },
+    restore = { bundle ->
+        val statusName = bundle.getString(SAVED_STATUS)
+        val status = statusName?.let { name ->
+            UrlDetectionStatus.entries.firstOrNull { it.name == name }
+        }
+        if (status == null) {
+            null
+        } else {
+            UrlDetectionResult(
+                status = status,
+                detectedUrl = bundle.getBundle(SAVED_DETECTED)?.toDetectedUrl(),
+                candidates = bundle.candidateBundles().mapNotNull { it.toDetectedUrl() },
+            )
+        }
+    },
+)
+
+private fun DetectedUrl.toSaveableBundle(): Bundle = Bundle().apply {
+    putString(SAVED_URL, normalizedUrl)
+    putString(SAVED_HOST, host)
+    putString(SAVED_PLATFORM, platform?.name)
+    putString(SAVED_CONTENT_KIND, contentKind.name)
+    putBoolean(SAVED_SHORT_LINK, isShortLink)
+}
+
+@Suppress("DEPRECATION")
+private fun Bundle.candidateBundles(): List<Bundle> =
+    getParcelableArrayList<Bundle>(SAVED_CANDIDATES).orEmpty()
+
+private fun Bundle.toDetectedUrl(): DetectedUrl? {
+    val normalizedUrl = getString(SAVED_URL) ?: return null
+    val host = getString(SAVED_HOST) ?: return null
+    val contentKindName = getString(SAVED_CONTENT_KIND) ?: return null
+    val contentKind = UrlContentKind.entries.firstOrNull { it.name == contentKindName } ?: return null
+    val platformName = getString(SAVED_PLATFORM)
+    return DetectedUrl(
+        normalizedUrl = normalizedUrl,
+        host = host,
+        platform = platformName?.let { name ->
+            UrlPlatform.entries.firstOrNull { it.name == name }
+        },
+        contentKind = contentKind,
+        isShortLink = getBoolean(SAVED_SHORT_LINK),
+    )
+}
+
 private object PreviewScraperRepository : ScraperRepository {
     override suspend fun scrape(url: String): ScraperResult =
         ScraperResult.failure(ScraperStatus.INVALID_URL, requestUrl = url)
 }
 
-@Preview(name = "Beranda Terang", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(name = "Layar Platform Terang", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
-private fun HomeScreenLightPreview() {
+private fun PlatformScreenLightPreview() {
     MediaRoTheme(themeMode = ThemeMode.LIGHT) {
-        HomeScreen(
+        PlatformScreen(
+            platform = UrlPlatform.TIKTOK,
             urlDetectionRepository = UrlDetectionRepositoryImpl(),
             scraperRepository = PreviewScraperRepository,
         )
     }
 }
 
-@Preview(name = "Beranda Gelap", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(name = "Layar Platform Gelap", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
-private fun HomeScreenDarkPreview() {
+private fun PlatformScreenDarkPreview() {
     MediaRoTheme(themeMode = ThemeMode.DARK) {
-        HomeScreen(
+        PlatformScreen(
+            platform = UrlPlatform.TIKTOK,
             urlDetectionRepository = UrlDetectionRepositoryImpl(),
             scraperRepository = PreviewScraperRepository,
         )

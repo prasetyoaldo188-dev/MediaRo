@@ -66,7 +66,7 @@ import id.my.mediaro.ui.player.MediaRoPlayerScreen
 import id.my.mediaro.ui.screens.downloads.DownloadsScreen
 import id.my.mediaro.ui.screens.files.FilesScreen
 import id.my.mediaro.ui.screens.home.PlatformPickerScreen
-import id.my.mediaro.ui.screens.home.PlatformPlaceholderScreen
+import id.my.mediaro.ui.screens.home.PlatformScreen
 import id.my.mediaro.ui.screens.settings.SettingsScreen
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.MediaPermissions
@@ -101,7 +101,7 @@ fun MediaRoApp(
     onDestinationConsumed: () -> Unit = {},
 ) {
     var destinationName by rememberSaveable { mutableStateOf(MediaRoDestination.HOME.name) }
-    var selectedPlatformName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedPlatform by rememberSaveable { mutableStateOf<UrlPlatform?>(null) }
     var pendingClipboardUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var playerRequest by remember { mutableStateOf<PlayerRequest?>(null) }
     val themeModeFlow = remember(settingsRepository) { settingsRepository.observeThemeMode() }
@@ -115,12 +115,8 @@ fun MediaRoApp(
         MediaRoDestination.entries.firstOrNull { it.name == destinationName }
             ?: MediaRoDestination.HOME
     }
-    val selectedPlatform = remember(selectedPlatformName) {
-        selectedPlatformName?.let { name ->
-            UrlPlatform.entries.firstOrNull { it.name == name }
-        }
-    }
     val stateHolder = rememberSaveableStateHolder()
+    val platformStateHolder = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -143,6 +139,7 @@ fun MediaRoApp(
     val openMissingMessage = stringResource(R.string.files_open_missing)
     val clipboardDetectedMessage = stringResource(R.string.clipboard_detected)
     val clipboardActionLabel = stringResource(R.string.clipboard_detected_action)
+    val sharePlatformUnknownMessage = stringResource(R.string.share_platform_unknown)
     var pendingDownloads by remember { mutableStateOf<List<MediaCandidate>>(emptyList()) }
     var knownCompleted by remember { mutableStateOf<Set<String>?>(null) }
 
@@ -269,8 +266,21 @@ fun MediaRoApp(
     fun requestDownload(candidate: MediaCandidate) = requestDownloads(listOf(candidate))
 
     LaunchedEffect(sharedUrlText) {
-        if (!sharedUrlText.isNullOrBlank()) {
-            destinationName = MediaRoDestination.HOME.name
+        val sharedText = sharedUrlText?.trim()
+        if (sharedText.isNullOrEmpty()) {
+            return@LaunchedEffect
+        }
+        val detection = urlDetectionRepository.detect(sharedText)
+        val platform = detection.detectedUrl?.platform
+            ?: detection.candidates.firstOrNull()?.platform
+        destinationName = MediaRoDestination.HOME.name
+        if (platform == null) {
+            selectedPlatform = null
+            onSharedUrlConsumed()
+            scope.launch { snackbarHostState.showSnackbar(sharePlatformUnknownMessage) }
+        } else {
+            pendingClipboardUrl = null
+            selectedPlatform = platform
         }
     }
 
@@ -284,8 +294,17 @@ fun MediaRoApp(
                 duration = SnackbarDuration.Long,
             )
             if (result == SnackbarResult.ActionPerformed) {
-                pendingClipboardUrl = detected
-                destinationName = MediaRoDestination.HOME.name
+                val platform = urlDetectionRepository.detect(detected)
+                    .detectedUrl
+                    ?.platform
+                if (platform != null) {
+                    pendingClipboardUrl = detected
+                    selectedPlatform = platform
+                    destinationName = MediaRoDestination.HOME.name
+                } else {
+                    pendingClipboardUrl = null
+                    snackbarHostState.showSnackbar(sharePlatformUnknownMessage)
+                }
             }
             onClipboardConsumed()
         }
@@ -361,14 +380,31 @@ fun MediaRoApp(
                                         PlatformPickerScreen(
                                             networkStatus = networkStatus,
                                             onSelectPlatform = { selected ->
-                                                selectedPlatformName = selected.name
+                                                selectedPlatform = selected
                                             },
                                         )
                                     } else {
-                                        PlatformPlaceholderScreen(
-                                            platform = platform,
-                                            onBack = { selectedPlatformName = null },
-                                        )
+                                        platformStateHolder.SaveableStateProvider(platform.name) {
+                                            PlatformScreen(
+                                                platform = platform,
+                                                networkStatus = networkStatus,
+                                                urlDetectionRepository = urlDetectionRepository,
+                                                scraperRepository = scraperRepository,
+                                                smartQualityEnabled = smartQuality,
+                                                sharedUrlText = pendingClipboardUrl ?: sharedUrlText,
+                                                onSharedUrlConsumed = {
+                                                    pendingClipboardUrl = null
+                                                    onSharedUrlConsumed()
+                                                },
+                                                onBack = { selectedPlatform = null },
+                                                onDownloadCandidate = { candidate ->
+                                                    requestDownload(candidate)
+                                                },
+                                                onDownloadBatch = { candidates ->
+                                                    requestDownloads(candidates)
+                                                },
+                                            )
+                                        }
                                     }
                                 }
 

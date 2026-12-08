@@ -361,7 +361,7 @@
 
     <string name="home_batch_exit">Kembali ke satu tautan</string>
     <string name="home_batch_action">Beberapa tautan sekaligus</string>
-    <string name="home_supported_platforms">TikTok, Instagram, YouTube, X, dan Reddit.</string>
+    <string name="home_supported_platforms">TikTok, Instagram, YouTube, X, Reddit, Facebook, dan Pinterest.</string>
     <string name="home_analyze_loading">Memeriksa tautan…</string>
     <string name="home_media_audio">Audio</string>
     <string name="home_footer_note">Tautan diperiksa di perangkat. Tanpa akun, tanpa cloud.</string>
@@ -377,6 +377,8 @@
     <string name="home_offline_title">Kamu sedang offline</string>
     <string name="home_offline_body">Pemeriksaan tautan butuh internet. File yang sudah diunduh tetap bisa dibuka dari File Saya.</string>
     <string name="home_offline_retry">Coba lagi</string>
+    <string name="home_platform_mismatch">Tautan ini bukan dari %1$s</string>
+    <string name="share_platform_unknown">Platform tautan belum dikenali.</string>
     <string name="download_batch_started">%1$d unduhan dimulai.</string>
 
     <string name="settings_downloads_title">Unduhan</string>
