@@ -12,7 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +23,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,17 +33,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -62,15 +63,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -92,6 +90,8 @@ import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.ui.components.MediaRoEmptyState
 import id.my.mediaro.ui.components.MediaRoFilterChip
 import id.my.mediaro.ui.components.MediaRoFilterRow
+import id.my.mediaro.ui.components.MediaRoHeader
+import id.my.mediaro.ui.components.MediaRoPrimaryButton
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.ByteSizeFormatter
@@ -264,12 +264,16 @@ fun FilesScreen(
                         deleteTarget = null
                         beginDelete(media)
                     },
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(stringResource(R.string.files_delete_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) {
+                TextButton(
+                    onClick = { deleteTarget = null },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text(stringResource(R.string.dialog_close))
                 }
             },
@@ -319,15 +323,31 @@ private fun FilesScreenContent(
     val filtered = files
         .filter { media -> filter.matches(media.mediaType) && media.matches(query) }
         .sortedWith(sort.comparator())
-    val emptyTitle = when (filter) {
-        FileFilter.ALL -> R.string.files_empty_all_title
-        FileFilter.VIDEO -> R.string.files_empty_video_title
-        FileFilter.AUDIO -> R.string.files_empty_audio_title
-        FileFilter.IMAGE -> R.string.files_empty_image_title
+    val totalBytes = files.sumOf { it.sizeBytes ?: 0L }
+    val summary = when {
+        files.isEmpty() -> stringResource(R.string.files_subtitle)
+        totalBytes > 0L -> stringResource(
+            R.string.files_summary_format,
+            files.size,
+            ByteSizeFormatter.format(totalBytes),
+        )
+
+        else -> stringResource(R.string.files_summary_count, files.size)
     }
-    val emptyDescription = when {
-        query.isNotBlank() -> stringResource(R.string.files_empty_search_body)
-        else -> stringResource(
+    val emptyTitle = if (query.isNotBlank()) {
+        R.string.files_empty_search_title
+    } else {
+        when (filter) {
+            FileFilter.ALL -> R.string.files_empty_all_title
+            FileFilter.VIDEO -> R.string.files_empty_video_title
+            FileFilter.AUDIO -> R.string.files_empty_audio_title
+            FileFilter.IMAGE -> R.string.files_empty_image_title
+        }
+    }
+    val emptyDescription = if (query.isNotBlank()) {
+        stringResource(R.string.files_empty_search_body)
+    } else {
+        stringResource(
             when (filter) {
                 FileFilter.ALL -> R.string.files_empty_all_body
                 FileFilter.VIDEO -> R.string.files_empty_video_body
@@ -343,64 +363,40 @@ private fun FilesScreenContent(
         FileFilter.IMAGE -> R.drawable.ic_image
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .imePadding()
-            .widthIn(max = MediaRoSpacing.contentMaxWidth)
-            .fillMaxWidth(),
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surfaceContainerLow,
-                            MaterialTheme.colorScheme.background,
-                        ),
-                    ),
-                )
-                .padding(
+                .widthIn(max = MediaRoSpacing.contentMaxWidth)
+                .fillMaxSize(),
+        ) {
+            Column(
+                modifier = Modifier.padding(
                     start = MediaRoSpacing.screenHorizontal,
                     end = MediaRoSpacing.screenHorizontal,
                     top = MediaRoSpacing.screenVertical,
                     bottom = MediaRoSpacing.sm,
                 ),
-        ) {
-            Text(
-                text = stringResource(R.string.files_title),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-            Text(
-                text = stringResource(R.string.files_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 12.dp,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    ),
+                MediaRoHeader(
+                    title = stringResource(R.string.files_title),
+                    subtitle = summary,
+                )
+                Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextField(
                         value = query,
                         onValueChange = { value -> query = value },
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .weight(1f)
                             .testTag("files-search-input"),
                         placeholder = { Text(stringResource(R.string.files_search_placeholder)) },
                         leadingIcon = {
@@ -420,100 +416,111 @@ private fun FilesScreenContent(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(28.dp),
+                        shape = CircleShape,
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            disabledContainerColor = Color.Transparent,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                             disabledIndicatorColor = Color.Transparent,
                         ),
                     )
-                }
-                Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
-                FileSortMenu(
-                    sort = sort,
-                    onSortChange = { sortName = it.name },
-                )
-            }
-
-            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
-            MediaRoFilterRow {
-                FileFilter.entries.forEach { item ->
-                    MediaRoFilterChip(
-                        selected = filter == item,
-                        label = stringResource(item.labelRes),
-                        onClick = { filterName = item.name },
+                    Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+                    FileSortMenu(
+                        sort = sort,
+                        onSortChange = { sortName = it.name },
                     )
                 }
-            }
 
-            if (isSyncing) {
-                Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-        }
-
-        when {
-            !hasReadPermission -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = MediaRoSpacing.screenHorizontal),
-                ) {
-                    MediaRoEmptyState(
-                        iconRes = R.drawable.ic_folder,
-                        title = stringResource(R.string.files_permission_title),
-                        description = stringResource(R.string.files_permission_body),
-                        actionLabel = stringResource(R.string.files_permission_action),
-                        onAction = onRequestPermission,
-                    )
-                }
-            }
-
-            filtered.isEmpty() -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = MediaRoSpacing.screenHorizontal),
-                ) {
-                    MediaRoEmptyState(
-                        iconRes = emptyIcon,
-                        title = stringResource(emptyTitle),
-                        description = emptyDescription,
-                        actionLabel = stringResource(
-                            if (filter == FileFilter.ALL && query.isBlank()) {
-                                R.string.action_open_home
-                            } else {
-                                R.string.action_show_all
-                            },
-                        ),
-                        onAction = {
-                            if (filter == FileFilter.ALL && query.isBlank()) {
-                                onOpenHome()
-                            } else {
-                                filterName = FileFilter.ALL.name
-                                query = ""
-                            }
-                        },
-                    )
-                }
-            }
-
-            else -> {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 118.dp),
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    contentPadding = PaddingValues(bottom = MediaRoSpacing.lg),
-                ) {
-                    items(filtered, key = { it.contentUri }) { media ->
-                        FileGridItem(
-                            media = media,
-                            onClick = { previewTarget = media },
+                Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
+                MediaRoFilterRow {
+                    FileFilter.entries.forEach { item ->
+                        MediaRoFilterChip(
+                            selected = filter == item,
+                            label = stringResource(item.labelRes),
+                            onClick = { filterName = item.name },
                         )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                ) {
+                    if (isSyncing) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
+
+            when {
+                !hasReadPermission -> {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = MediaRoSpacing.screenHorizontal),
+                    ) {
+                        MediaRoEmptyState(
+                            iconRes = R.drawable.ic_folder,
+                            title = stringResource(R.string.files_permission_title),
+                            description = stringResource(R.string.files_permission_body),
+                            actionLabel = stringResource(R.string.files_permission_action),
+                            onAction = onRequestPermission,
+                        )
+                    }
+                }
+
+                filtered.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = MediaRoSpacing.screenHorizontal),
+                    ) {
+                        MediaRoEmptyState(
+                            iconRes = emptyIcon,
+                            title = stringResource(emptyTitle),
+                            description = emptyDescription,
+                            actionLabel = stringResource(
+                                if (filter == FileFilter.ALL && query.isBlank()) {
+                                    R.string.action_open_home
+                                } else {
+                                    R.string.action_show_all
+                                },
+                            ),
+                            onAction = {
+                                if (filter == FileFilter.ALL && query.isBlank()) {
+                                    onOpenHome()
+                                } else {
+                                    filterName = FileFilter.ALL.name
+                                    query = ""
+                                }
+                            },
+                        )
+                    }
+                }
+
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 150.dp),
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(MediaRoSpacing.md),
+                        contentPadding = PaddingValues(
+                            start = MediaRoSpacing.screenHorizontal,
+                            end = MediaRoSpacing.screenHorizontal,
+                            top = MediaRoSpacing.xs,
+                            bottom = MediaRoSpacing.lg,
+                        ),
+                    ) {
+                        items(filtered, key = { it.contentUri }) { media ->
+                            FileGridItem(
+                                media = media,
+                                onClick = { previewTarget = media },
+                            )
+                        }
                     }
                 }
             }
@@ -538,42 +545,69 @@ private fun FileGridItem(
     onClick: () -> Unit,
 ) {
     val duration = rememberMediaDurationSeconds(media)
-    Box(
+    Column(
         modifier = Modifier
-            .aspectRatio(1f)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("file-${media.id}"),
-        contentAlignment = Alignment.Center,
     ) {
-        if (media.mediaType == MediaType.VIDEO || media.mediaType == MediaType.IMAGE) {
-            AsyncImage(
-                model = media.contentUri,
-                contentDescription = media.displayName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Icon(
-                painter = painterResource(R.drawable.ic_audio),
-                contentDescription = media.displayName,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(30.dp),
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (media.mediaType == MediaType.VIDEO || media.mediaType == MediaType.IMAGE) {
+                AsyncImage(
+                    model = media.contentUri,
+                    contentDescription = media.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_audio),
+                    contentDescription = media.displayName,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
 
-        duration?.let { seconds ->
-            Text(
-                text = formatDuration(seconds),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .background(Color.Black.copy(alpha = 0.66f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
-            )
+            duration?.takeIf { it > 0L }?.let { seconds ->
+                Text(
+                    text = formatDuration(seconds),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(MediaRoSpacing.xs)
+                        .background(
+                            Color.Black.copy(alpha = 0.66f),
+                            MaterialTheme.shapes.extraSmall,
+                        )
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                )
+            }
         }
+        Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+        Text(
+            text = media.displayName,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
+        Text(
+            text = media.sizeBytes?.let { ByteSizeFormatter.format(it) }
+                ?: stringResource(media.mediaType.labelRes()),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -588,6 +622,7 @@ private fun MediaPreviewSheet(
     onDelete: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val duration = rememberMediaDurationSeconds(media)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -604,24 +639,24 @@ private fun MediaPreviewSheet(
         ) {
             Text(
                 text = media.displayName,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+            Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
             Text(
-                text = friendlyMediaDetails(media),
+                text = friendlyMediaDetails(media, duration),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+            Spacer(modifier = Modifier.height(MediaRoSpacing.md))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(if (media.mediaType == MediaType.IMAGE) 1f else 16f / 9f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.medium)
                     .background(Color.Black),
                 contentAlignment = Alignment.Center,
             ) {
@@ -647,28 +682,45 @@ private fun MediaPreviewSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
+            Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+            MediaRoPrimaryButton(
+                text = stringResource(R.string.files_action_open),
+                onClick = { onDismiss(); onOpen() },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = { onDismiss(); onOpen() }) {
-                    Text(stringResource(R.string.files_action_open))
-                }
-                TextButton(onClick = { onDismiss(); onShare() }) {
+                FilledTonalButton(
+                    onClick = { onDismiss(); onShare() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) {
                     Text(stringResource(R.string.files_action_share))
                 }
-                TextButton(onClick = { onDismiss(); onExport() }) {
+                FilledTonalButton(
+                    onClick = { onDismiss(); onExport() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) {
                     Text(stringResource(R.string.files_action_export))
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = { onDismiss(); onDelete() }) {
-                    Text(
-                        text = stringResource(R.string.files_action_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+            }
+            Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+            TextButton(
+                onClick = { onDismiss(); onDelete() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.files_action_delete),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }
@@ -739,14 +791,20 @@ private fun formatDuration(seconds: Long): String {
     return "%d:%02d".format(Locale.ROOT, safe / 60, safe % 60)
 }
 
-private fun friendlyMediaDetails(media: DownloadedMedia): String {
-    val type = when (media.mediaType) {
-        MediaType.VIDEO -> "Video"
-        MediaType.AUDIO -> "Audio"
-        MediaType.IMAGE -> "Gambar"
-        else -> "Media"
-    }
-    return media.sizeBytes?.let { "$type · ${ByteSizeFormatter.format(it)}" } ?: type
+@Composable
+private fun friendlyMediaDetails(media: DownloadedMedia, durationSeconds: Long?): String {
+    val type = stringResource(media.mediaType.labelRes())
+    val duration = durationSeconds?.takeIf { it > 0L }?.let { formatDuration(it) }
+    val size = media.sizeBytes?.let { ByteSizeFormatter.format(it) }
+    return listOfNotNull(type, duration, size).joinToString(" · ")
+}
+
+@StringRes
+private fun MediaType.labelRes(): Int = when (this) {
+    MediaType.VIDEO -> R.string.media_section_video
+    MediaType.AUDIO -> R.string.media_section_audio
+    MediaType.IMAGE -> R.string.media_section_image
+    else -> R.string.media_section_unknown
 }
 
 @Composable
@@ -758,7 +816,9 @@ private fun FileSortMenu(
     Box {
         IconButton(
             onClick = { expanded = true },
-            modifier = Modifier.testTag("files-sort-button"),
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("files-sort-button"),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_sort),

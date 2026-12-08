@@ -285,7 +285,10 @@
     <string name="files_sort_newest">Terbaru</string>
     <string name="files_sort_oldest">Terlama</string>
     <string name="files_sort_name">Nama A–Z</string>
+    <string name="files_empty_search_title">Tidak ada hasil</string>
     <string name="files_empty_search_body">Tidak ada file yang cocok dengan pencarianmu.</string>
+    <string name="files_summary_format">%1$d file · %2$s</string>
+    <string name="files_summary_count">%1$d file</string>
     <string name="files_empty_all_title">Belum ada file</string>
     <string name="files_empty_all_body">File yang kamu simpan lewat MediaRo akan muncul di sini.</string>
     <string name="files_empty_video_title">Belum ada video</string>
