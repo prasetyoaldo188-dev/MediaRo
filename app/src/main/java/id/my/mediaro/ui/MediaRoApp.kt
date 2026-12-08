@@ -108,6 +108,10 @@ fun MediaRoApp(
     val themeMode by themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
     val smartQualityFlow = remember(settingsRepository) { settingsRepository.observeSmartQuality() }
     val smartQuality by smartQualityFlow.collectAsState(initial = true)
+    val clipboardDetectionFlow = remember(settingsRepository) {
+        settingsRepository.observeClipboardDetectionEnabled()
+    }
+    val clipboardDetectionEnabled by clipboardDetectionFlow.collectAsState(initial = true)
     val networkStatus by networkConnectivityRepository.status.collectAsState()
     val allTasksFlow = remember(downloadTaskRepository) { downloadTaskRepository.observeAll() }
     val allTasks by allTasksFlow.collectAsState(initial = emptyList())
@@ -454,11 +458,17 @@ fun MediaRoApp(
                                 MediaRoDestination.SETTINGS -> SettingsScreen(
                                     themeMode = themeMode,
                                     smartQuality = smartQuality,
+                                    clipboardDetectionEnabled = clipboardDetectionEnabled,
                                     onThemeModeChange = { requestedMode ->
                                         scope.launch { settingsRepository.setThemeMode(requestedMode) }
                                     },
                                     onSmartQualityChange = { enabled ->
                                         scope.launch { settingsRepository.setSmartQuality(enabled) }
+                                    },
+                                    onClipboardDetectionChange = { enabled ->
+                                        scope.launch {
+                                            settingsRepository.setClipboardDetectionEnabled(enabled)
+                                        }
                                     },
                                 )
                             }

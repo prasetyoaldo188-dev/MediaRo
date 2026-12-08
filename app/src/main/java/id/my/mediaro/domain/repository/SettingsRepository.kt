@@ -11,9 +11,13 @@ interface SettingsRepository {
 
     fun observeSmartQuality(): Flow<Boolean>
 
+    fun observeClipboardDetectionEnabled(): Flow<Boolean>
+
     suspend fun setThemeMode(themeMode: ThemeMode)
 
     suspend fun setThemePalette(palette: ThemePalette)
 
     suspend fun setSmartQuality(enabled: Boolean)
+
+    suspend fun setClipboardDetectionEnabled(enabled: Boolean)
 }

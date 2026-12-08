@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 internal val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
 internal val THEME_PALETTE_KEY = stringPreferencesKey("theme_palette")
 internal val SMART_QUALITY_KEY = booleanPreferencesKey("smart_quality")
+internal val CLIPBOARD_DETECTION_ENABLED_KEY = booleanPreferencesKey("clipboard_detection_enabled")
 
 class ThemePreferencesDataSource(
     private val dataStore: DataStore<Preferences>,
@@ -45,6 +46,10 @@ class ThemePreferencesDataSource(
         values[SMART_QUALITY_KEY] ?: true
     }
 
+    val clipboardDetectionEnabled: Flow<Boolean> = preferences.map { values ->
+        values[CLIPBOARD_DETECTION_ENABLED_KEY] ?: true
+    }
+
     suspend fun setThemeMode(themeMode: ThemeMode) {
         dataStore.edit { preferences ->
             preferences[THEME_MODE_KEY] = themeMode.storageValue
@@ -60,6 +65,12 @@ class ThemePreferencesDataSource(
     suspend fun setSmartQuality(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[SMART_QUALITY_KEY] = enabled
+        }
+    }
+
+    suspend fun setClipboardDetectionEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[CLIPBOARD_DETECTION_ENABLED_KEY] = enabled
         }
     }
 

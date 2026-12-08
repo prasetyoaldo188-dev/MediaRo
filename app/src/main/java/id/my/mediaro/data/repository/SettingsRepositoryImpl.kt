@@ -15,6 +15,9 @@ class SettingsRepositoryImpl(
 
     override fun observeSmartQuality(): Flow<Boolean> = themePreferences.smartQuality
 
+    override fun observeClipboardDetectionEnabled(): Flow<Boolean> =
+        themePreferences.clipboardDetectionEnabled
+
     override suspend fun setThemeMode(themeMode: ThemeMode) {
         themePreferences.setThemeMode(themeMode)
     }
@@ -25,5 +28,9 @@ class SettingsRepositoryImpl(
 
     override suspend fun setSmartQuality(enabled: Boolean) {
         themePreferences.setSmartQuality(enabled)
+    }
+
+    override suspend fun setClipboardDetectionEnabled(enabled: Boolean) {
+        themePreferences.setClipboardDetectionEnabled(enabled)
     }
 }

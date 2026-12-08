@@ -16,6 +16,7 @@ import id.my.mediaro.ui.MediaRoApp
 import id.my.mediaro.ui.components.AppUpdateDialog
 import id.my.mediaro.util.ClipboardUrlDetector
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -99,7 +100,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) detectClipboardUrl()
+        if (hasFocus) detectClipboardUrlIfEnabled()
+    }
+
+    private fun detectClipboardUrlIfEnabled() {
+        val repository = (application as MediaRoApplication).container.settingsRepository
+        lifecycleScope.launch {
+            if (repository.observeClipboardDetectionEnabled().first()) {
+                detectClipboardUrl()
+            } else {
+                lastClipboardText = null
+                lastClipboardUrl = null
+            }
+        }
     }
 
     private fun detectClipboardUrl() {

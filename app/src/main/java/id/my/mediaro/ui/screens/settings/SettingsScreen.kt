@@ -3,6 +3,8 @@ package id.my.mediaro.ui.screens.settings
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,6 +24,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,8 +51,10 @@ import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.ui.components.MediaRoHeader
+import id.my.mediaro.ui.components.MediaRoIconTile
 import id.my.mediaro.ui.components.MediaRoScreen
 import id.my.mediaro.ui.components.MediaRoSectionHeader
+import id.my.mediaro.ui.components.MediaRoTopBar
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 
@@ -60,16 +66,51 @@ private enum class SettingsDialog {
     ABOUT,
 }
 
+private enum class SettingsCategory(
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
+    @DrawableRes val iconRes: Int,
+) {
+    APPEARANCE(
+        titleRes = R.string.settings_appearance_title,
+        descriptionRes = R.string.settings_category_appearance_desc,
+        iconRes = R.drawable.ic_settings,
+    ),
+    LINKS(
+        titleRes = R.string.settings_category_links_title,
+        descriptionRes = R.string.settings_category_links_desc,
+        iconRes = R.drawable.ic_link,
+    ),
+    PRIVACY(
+        titleRes = R.string.settings_privacy_title,
+        descriptionRes = R.string.settings_category_privacy_desc,
+        iconRes = R.drawable.ic_shield,
+    ),
+    HELP(
+        titleRes = R.string.settings_category_help_title,
+        descriptionRes = R.string.settings_category_help_desc,
+        iconRes = R.drawable.ic_info,
+    ),
+}
+
 @Composable
 fun SettingsScreen(
     themeMode: ThemeMode,
     smartQuality: Boolean,
+    clipboardDetectionEnabled: Boolean,
     onThemeModeChange: (ThemeMode) -> Unit,
     onSmartQualityChange: (Boolean) -> Unit,
+    onClipboardDetectionChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var dialogName by rememberSaveable { mutableStateOf<String?>(null) }
-    val dialog = dialogName?.let(SettingsDialog::valueOf)
+    var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    val dialog = dialogName?.let { name ->
+        SettingsDialog.entries.firstOrNull { it.name == name }
+    }
+    val category = categoryName?.let { name ->
+        SettingsCategory.entries.firstOrNull { it.name == name }
+    }
     val context = LocalContext.current
     val batteryUnavailableMessage = stringResource(R.string.settings_battery_unavailable)
 
@@ -88,87 +129,58 @@ fun SettingsScreen(
         Toast.makeText(context, batteryUnavailableMessage, Toast.LENGTH_SHORT).show()
     }
 
-    MediaRoScreen(modifier = modifier) {
-        MediaRoHeader(
-            title = stringResource(R.string.settings_title),
-            subtitle = stringResource(R.string.settings_subtitle),
-        )
+    BackHandler(enabled = category != null) {
+        categoryName = null
+    }
 
-        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
-        MediaRoSectionHeader(title = stringResource(R.string.settings_appearance_title))
-        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-        ThemeModeSelector(
-            themeMode = themeMode,
-            onThemeModeChange = onThemeModeChange,
+    if (category == null) {
+        SettingsHome(
+            modifier = modifier,
+            onOpenCategory = { selected ->
+                categoryName = selected.name
+            },
         )
-        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-        Text(
-            text = stringResource(R.string.settings_appearance_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
-        MediaRoSectionHeader(title = stringResource(R.string.settings_downloads_title))
-        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-        SettingsSwitchRow(
-            title = stringResource(R.string.settings_smart_quality_title),
-            description = stringResource(R.string.settings_smart_quality_desc),
-            checked = smartQuality,
-            onCheckedChange = onSmartQualityChange,
-        )
-        SettingsActionRow(
-            title = stringResource(R.string.settings_battery_title),
-            description = stringResource(R.string.settings_battery_desc),
-            onClick = { openBatterySettings() },
-        )
-
-        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
-        MediaRoSectionHeader(title = stringResource(R.string.settings_privacy_title))
-        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
-        SettingsActionRow(
-            title = stringResource(R.string.settings_privacy),
-            description = stringResource(R.string.settings_privacy_description),
-            onClick = { dialogName = SettingsDialog.PRIVACY.name },
-        )
-        SettingsActionRow(
-            title = stringResource(R.string.settings_permissions),
-            description = stringResource(R.string.settings_permissions_description),
-            onClick = { dialogName = SettingsDialog.PERMISSIONS.name },
-        )
-        SettingsActionRow(
-            title = stringResource(R.string.settings_third_party),
-            description = stringResource(R.string.settings_third_party_description),
-            onClick = { dialogName = SettingsDialog.THIRD_PARTY.name },
-        )
-        SettingsActionRow(
-            title = stringResource(R.string.settings_help),
-            description = stringResource(R.string.settings_help_description),
-            onClick = { dialogName = SettingsDialog.HELP.name },
-        )
-        SettingsActionRow(
-            title = stringResource(R.string.settings_about),
-            description = stringResource(R.string.settings_about_description),
-            onClick = { dialogName = SettingsDialog.ABOUT.name },
-        )
-
-        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(R.drawable.ic_mediaro_mark),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
+    } else {
+        Column(modifier = modifier.fillMaxSize()) {
+            MediaRoTopBar(
+                title = stringResource(category.titleRes),
+                onBack = { categoryName = null },
             )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-            Text(
-                text = stringResource(R.string.settings_version_format, BuildConfig.VERSION_NAME),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            MediaRoScreen(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(category.descriptionRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+                when (category) {
+                    SettingsCategory.APPEARANCE -> AppearanceSettings(
+                        themeMode = themeMode,
+                        onThemeModeChange = onThemeModeChange,
+                    )
+
+                    SettingsCategory.LINKS -> LinksSettings(
+                        clipboardDetectionEnabled = clipboardDetectionEnabled,
+                        onClipboardDetectionChange = onClipboardDetectionChange,
+                        smartQuality = smartQuality,
+                        onSmartQualityChange = onSmartQualityChange,
+                        onOpenBatterySettings = ::openBatterySettings,
+                    )
+
+                    SettingsCategory.PRIVACY -> PrivacySettings(
+                        onOpenDialog = { selected ->
+                            dialogName = selected.name
+                        },
+                    )
+
+                    SettingsCategory.HELP -> HelpSettings(
+                        onOpenDialog = { selected ->
+                            dialogName = selected.name
+                        },
+                    )
+                }
+            }
         }
-        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
     }
 
     when (dialog) {
@@ -207,6 +219,176 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsHome(
+    onOpenCategory: (SettingsCategory) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    MediaRoScreen(modifier = modifier) {
+        MediaRoHeader(
+            title = stringResource(R.string.settings_title),
+            subtitle = stringResource(R.string.settings_subtitle),
+        )
+        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+        SettingsCategory.entries.forEachIndexed { index, category ->
+            SettingsCategoryRow(
+                category = category,
+                onClick = { onOpenCategory(category) },
+            )
+            if (index < SettingsCategory.entries.lastIndex) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCategoryRow(
+    category: SettingsCategory,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = MediaRoSpacing.xxl)
+            .padding(vertical = MediaRoSpacing.sm)
+            .testTag("settings-category-${category.name.lowercase()}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MediaRoIconTile(iconRes = category.iconRes)
+        Spacer(modifier = Modifier.width(MediaRoSpacing.md))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(category.titleRes),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+            Text(
+                text = stringResource(category.descriptionRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(MediaRoSpacing.lg),
+        )
+    }
+}
+
+@Composable
+private fun AppearanceSettings(
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+) {
+    ThemeModeSelector(
+        themeMode = themeMode,
+        onThemeModeChange = onThemeModeChange,
+    )
+    Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+    Text(
+        text = stringResource(R.string.settings_appearance_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun LinksSettings(
+    clipboardDetectionEnabled: Boolean,
+    onClipboardDetectionChange: (Boolean) -> Unit,
+    smartQuality: Boolean,
+    onSmartQualityChange: (Boolean) -> Unit,
+    onOpenBatterySettings: () -> Unit,
+) {
+    MediaRoSectionHeader(title = stringResource(R.string.settings_links_detection_title))
+    Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+    SettingsSwitchRow(
+        title = stringResource(R.string.settings_clipboard_title),
+        description = stringResource(R.string.settings_clipboard_desc),
+        checked = clipboardDetectionEnabled,
+        onCheckedChange = onClipboardDetectionChange,
+        modifier = Modifier.testTag("settings-clipboard-toggle"),
+    )
+    Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+    Text(
+        text = stringResource(R.string.settings_clipboard_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+    MediaRoSectionHeader(title = stringResource(R.string.settings_downloads_title))
+    Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+    SettingsSwitchRow(
+        title = stringResource(R.string.settings_smart_quality_title),
+        description = stringResource(R.string.settings_smart_quality_desc),
+        checked = smartQuality,
+        onCheckedChange = onSmartQualityChange,
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.settings_battery_title),
+        description = stringResource(R.string.settings_battery_desc),
+        onClick = onOpenBatterySettings,
+    )
+}
+
+@Composable
+private fun PrivacySettings(onOpenDialog: (SettingsDialog) -> Unit) {
+    SettingsActionRow(
+        title = stringResource(R.string.settings_privacy),
+        description = stringResource(R.string.settings_privacy_description),
+        onClick = { onOpenDialog(SettingsDialog.PRIVACY) },
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.settings_permissions),
+        description = stringResource(R.string.settings_permissions_description),
+        onClick = { onOpenDialog(SettingsDialog.PERMISSIONS) },
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.settings_third_party),
+        description = stringResource(R.string.settings_third_party_description),
+        onClick = { onOpenDialog(SettingsDialog.THIRD_PARTY) },
+    )
+}
+
+@Composable
+private fun HelpSettings(onOpenDialog: (SettingsDialog) -> Unit) {
+    SettingsActionRow(
+        title = stringResource(R.string.settings_help),
+        description = stringResource(R.string.settings_help_description),
+        onClick = { onOpenDialog(SettingsDialog.HELP) },
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.settings_about),
+        description = stringResource(R.string.settings_about_description),
+        onClick = { onOpenDialog(SettingsDialog.ABOUT) },
+    )
+    Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painter = painterResource(R.drawable.ic_mediaro_mark),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(MediaRoSpacing.md),
+        )
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+        Text(
+            text = stringResource(R.string.settings_version_format, BuildConfig.VERSION_NAME),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun ThemeModeSelector(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
@@ -224,7 +406,7 @@ private fun ThemeModeSelector(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = MediaRoSpacing.xxl)
                         .background(
                             color = if (selected) {
                                 MaterialTheme.colorScheme.primary
@@ -264,16 +446,17 @@ private fun SettingsSwitchRow(
     description: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .toggleable(
                 value = checked,
                 onValueChange = onCheckedChange,
                 role = Role.Switch,
             )
-            .heightIn(min = 56.dp)
+            .heightIn(min = MediaRoSpacing.xxl)
             .padding(vertical = MediaRoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -309,7 +492,7 @@ private fun SettingsActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp)
+            .heightIn(min = MediaRoSpacing.xxl)
             .padding(vertical = MediaRoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -332,7 +515,7 @@ private fun SettingsActionRow(
             painter = painterResource(R.drawable.ic_chevron_right),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(MediaRoSpacing.lg),
         )
     }
 }
@@ -355,7 +538,7 @@ private fun MediaRoInfoDialog(
         confirmButton = {
             TextButton(
                 onClick = onClose,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = MediaRoSpacing.xxl),
             ) {
                 Text(stringResource(R.string.dialog_close))
             }
@@ -386,8 +569,10 @@ private fun SettingsScreenLightPreview() {
         SettingsScreen(
             themeMode = ThemeMode.LIGHT,
             smartQuality = true,
+            clipboardDetectionEnabled = true,
             onThemeModeChange = {},
             onSmartQualityChange = {},
+            onClipboardDetectionChange = {},
         )
     }
 }
@@ -399,8 +584,10 @@ private fun SettingsScreenDarkPreview() {
         SettingsScreen(
             themeMode = ThemeMode.DARK,
             smartQuality = true,
+            clipboardDetectionEnabled = true,
             onThemeModeChange = {},
             onSmartQualityChange = {},
+            onClipboardDetectionChange = {},
         )
     }
 }

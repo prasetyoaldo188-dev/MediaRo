@@ -92,6 +92,27 @@ class ThemePreferencesDataSourceTest {
     }
 
     @Test
+    fun clipboardDetectionDefaultsOnAndCanBeDisabled() = runTest {
+        assertEquals(true, dataSource.clipboardDetectionEnabled.first())
+
+        dataSource.setClipboardDetectionEnabled(false)
+        assertEquals(false, dataSource.clipboardDetectionEnabled.first())
+
+        dataSource.setClipboardDetectionEnabled(true)
+        assertEquals(true, dataSource.clipboardDetectionEnabled.first())
+    }
+
+    @Test
+    fun repositoryExposesClipboardDetection() = runTest {
+        val repository = SettingsRepositoryImpl(dataSource)
+
+        assertEquals(true, repository.observeClipboardDetectionEnabled().first())
+
+        repository.setClipboardDetectionEnabled(false)
+        assertEquals(false, repository.observeClipboardDetectionEnabled().first())
+    }
+
+    @Test
     fun invalidStoredValueFallsBackToSystem() = runTest {
         dataStore.edit { preferences ->
             preferences[THEME_MODE_KEY] = "unsupported"
