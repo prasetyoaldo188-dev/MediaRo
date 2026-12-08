@@ -411,13 +411,9 @@ fun MediaRoApp(
 
                                 MediaRoDestination.SETTINGS -> SettingsScreen(
                                     themeMode = themeMode,
-                                    themePalette = themePalette,
                                     smartQuality = smartQuality,
                                     onThemeModeChange = { requestedMode ->
                                         scope.launch { settingsRepository.setThemeMode(requestedMode) }
-                                    },
-                                    onThemePaletteChange = { palette ->
-                                        scope.launch { settingsRepository.setThemePalette(palette) }
                                     },
                                     onSmartQualityChange = { enabled ->
                                         scope.launch { settingsRepository.setSmartQuality(enabled) }

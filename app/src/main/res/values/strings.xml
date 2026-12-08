@@ -304,6 +304,7 @@
     <string name="settings_subtitle">Atur tampilan dan pelajari cara MediaRo bekerja.</string>
     <string name="settings_appearance_title">Tampilan</string>
     <string name="settings_appearance_desc">Pilihan tema disimpan di perangkat dan bertahan setelah aplikasi ditutup.</string>
+    <string name="settings_appearance_note">Warna mengikuti pilihan di atas.</string>
     <string name="settings_theme_system">Ikuti sistem</string>
     <string name="settings_theme_system_desc">Berganti otomatis mengikuti pengaturan perangkat.</string>
     <string name="settings_theme_system_short">Otomatis</string>
