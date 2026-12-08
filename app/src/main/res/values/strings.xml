@@ -245,8 +245,6 @@
     <string name="downloads_subtitle">Antrean, progres, dan riwayat unduhan tersimpan lokal di perangkat.</string>
     <string name="downloads_action_failed">Tindakan unduhan tidak dapat dijalankan. Coba lagi.</string>
     <string name="downloads_action_failed_title">Tindakan tidak berhasil</string>
-    <string name="downloads_loading_title">Memuat unduhan…</string>
-    <string name="downloads_loading_body">Menyiapkan antrean dari perangkat.</string>
     <string name="downloads_item_actions">Aksi unduhan</string>
     <string name="downloads_swipe_delete">Geser untuk menghapus</string>
     <string name="downloads_filter_all">Semua</string>

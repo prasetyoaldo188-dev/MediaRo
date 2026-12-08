@@ -42,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,13 +74,10 @@ import id.my.mediaro.ui.components.MediaRoFilterRow
 import id.my.mediaro.ui.components.MediaRoHeader
 import id.my.mediaro.ui.components.MediaRoMediaThumbnail
 import id.my.mediaro.ui.components.MediaRoNotice
-import id.my.mediaro.ui.components.MediaRoShimmer
-import id.my.mediaro.ui.components.MediaRoShimmerLine
 import id.my.mediaro.ui.components.MediaRoStatusTone
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.ByteSizeFormatter
-import kotlinx.coroutines.delay
 
 private enum class DownloadFilter(@StringRes val labelRes: Int) {
     ALL(R.string.downloads_filter_all),
@@ -106,21 +102,9 @@ fun DownloadsScreen(
     )
     val tasks by viewModel.tasks.collectAsState()
     val actionFailed by viewModel.actionFailed.collectAsState()
-    var initialLoading by rememberSaveable { mutableStateOf(true) }
-
-    LaunchedEffect(tasks.isNotEmpty()) {
-        if (tasks.isNotEmpty()) {
-            initialLoading = false
-        }
-    }
-    LaunchedEffect(Unit) {
-        delay(300)
-        initialLoading = false
-    }
 
     DownloadsScreenContent(
         tasks = tasks,
-        isLoading = initialLoading,
         actionFailed = actionFailed,
         onDismissActionFailure = viewModel::acknowledgeActionFailure,
         onOpenHome = onOpenHome,
@@ -137,7 +121,6 @@ fun DownloadsScreen(
 @Composable
 private fun DownloadsScreenContent(
     tasks: List<DownloadTask>,
-    isLoading: Boolean,
     actionFailed: Boolean,
     onDismissActionFailure: () -> Unit,
     onOpenHome: () -> Unit,
@@ -221,10 +204,10 @@ private fun DownloadsScreenContent(
             ) {
                 MediaRoHeader(
                     title = stringResource(R.string.downloads_title),
-                    subtitle = when {
-                        isLoading -> stringResource(R.string.downloads_loading_title)
-                        tasks.isEmpty() -> stringResource(R.string.downloads_summary_line_empty)
-                        else -> stringResource(
+                    subtitle = if (tasks.isEmpty()) {
+                        stringResource(R.string.downloads_summary_line_empty)
+                    } else {
+                        stringResource(
                             R.string.downloads_summary_line,
                             tasks.count { it.status.isActive },
                             tasks.count { it.status == DownloadStatus.COMPLETED },
@@ -255,13 +238,6 @@ private fun DownloadsScreenContent(
             }
 
             when {
-                isLoading -> DownloadsLoadingState(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = MediaRoSpacing.screenHorizontal),
-                )
-
                 filtered.isEmpty() -> Box(
                     modifier = Modifier
                         .weight(1f)
@@ -310,40 +286,6 @@ private fun DownloadsScreenContent(
                             onDelete = { pendingDelete = task },
                         )
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DownloadsLoadingState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.testTag("downloads-loading"),
-        verticalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
-    ) {
-        Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
-        Text(
-            text = stringResource(R.string.downloads_loading_body),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        repeat(3) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = MediaRoSpacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MediaRoShimmer(
-                    modifier = Modifier.size(56.dp),
-                    shape = MaterialTheme.shapes.small,
-                )
-                Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-                Column(modifier = Modifier.weight(1f)) {
-                    MediaRoShimmerLine(width = 180.dp, height = 14.dp)
-                    Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
-                    MediaRoShimmerLine(width = 120.dp, height = 12.dp)
                 }
             }
         }
@@ -697,7 +639,6 @@ private fun DownloadsScreenLightPreview() {
     MediaRoTheme(themeMode = ThemeMode.LIGHT) {
         DownloadsScreenContent(
             tasks = previewTasks(),
-            isLoading = false,
             actionFailed = false,
             onDismissActionFailure = {},
             onOpenHome = {},
@@ -717,7 +658,6 @@ private fun DownloadsScreenDarkPreview() {
     MediaRoTheme(themeMode = ThemeMode.DARK) {
         DownloadsScreenContent(
             tasks = previewTasks(),
-            isLoading = false,
             actionFailed = false,
             onDismissActionFailure = {},
             onOpenHome = {},
