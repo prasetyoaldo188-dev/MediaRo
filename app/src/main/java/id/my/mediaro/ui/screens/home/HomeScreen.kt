@@ -138,12 +138,14 @@ fun HomeScreen(
     var batchMode by rememberSaveable { mutableStateOf(false) }
     var result by remember { mutableStateOf<UrlDetectionResult?>(null) }
     var showQualitySheet by rememberSaveable { mutableStateOf(false) }
+    var lastAutoSheetResult by rememberSaveable { mutableStateOf<String?>(null) }
     var previewRequest by remember { mutableStateOf<PreviewRequest?>(null) }
 
     fun analyze(input: String) {
         val trimmed = input.trim()
         focusManager.clearFocus()
         showQualitySheet = false
+        lastAutoSheetResult = null
         previewRequest = null
         if (trimmed.isEmpty()) {
             result = null
@@ -170,6 +172,7 @@ fun HomeScreen(
         val trimmed = input.trim()
         focusManager.clearFocus()
         showQualitySheet = false
+        lastAutoSheetResult = null
         previewRequest = null
         if (trimmed.isEmpty()) {
             result = null
@@ -233,6 +236,14 @@ fun HomeScreen(
         batchMode = false
         analyze(sharedText)
         onSharedUrlConsumed()
+    }
+
+    LaunchedEffect(hero, scraperState.result?.requestUrl) {
+        val resultKey = scraperState.result?.requestUrl
+        if (hero != null && resultKey != null && resultKey != lastAutoSheetResult) {
+            lastAutoSheetResult = resultKey
+            showQualitySheet = true
+        }
     }
 
     LazyColumn(
@@ -325,7 +336,6 @@ fun HomeScreen(
                                     previewRequest = PreviewRequest(candidate.url, media.title)
                                 },
                                 onChooseQuality = { showQualitySheet = true },
-                                onDownloadCandidate = onDownloadCandidate,
                             )
                         }
                     }
@@ -701,7 +711,6 @@ private fun HeroSection(
     media: HeroMedia,
     onPlay: (MediaCandidate) -> Unit,
     onChooseQuality: () -> Unit,
-    onDownloadCandidate: (MediaCandidate) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
     val best = media.qualities.firstOrNull()
@@ -738,29 +747,17 @@ private fun HeroSection(
             )
         }
         Spacer(modifier = Modifier.height(MediaRoSpacing.md))
-        if (best != null) {
-            MediaRoPrimaryButton(
-                text = stringResource(R.string.home_quality_button),
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onDownloadCandidate(best.candidate)
-                },
-                iconRes = R.drawable.ic_download,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("home-quality-button"),
-            )
-        }
-        TextButton(
-            onClick = onChooseQuality,
-            modifier = Modifier.heightIn(min = 48.dp),
-            contentPadding = PaddingValues(horizontal = 0.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.home_quality_choose),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
+        MediaRoPrimaryButton(
+            text = stringResource(R.string.home_quality_button),
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onChooseQuality()
+            },
+            iconRes = R.drawable.ic_download,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home-quality-button"),
+        )
     }
 }
 
