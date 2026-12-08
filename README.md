@@ -7,7 +7,7 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 ## Status pengembangan
 
 - Phase 1 (Foundation): selesai dan terverifikasi CI (unit test, lint, dan debug APK).
-- Phase 2 (UI/UX design system): selesai. Material 3, empat layar, navigasi bawah, tema terang/gelap, empty state, dan dokumentasi desain tersedia.
+- Phase 2 (UI/UX design system): selesai. Material 3, empat layar, navigasi bawah, tema terang/gelap, dan empty state.
 - Phase 3 (Local storage system): implemented. Room menyimpan metadata unduhan dan Preferences DataStore menyimpan tema secara persisten.
 - Phase 4 (Network & connectivity system): implemented. Beranda menampilkan status konektivitas, repository menyediakan `StateFlow`, dan OkHttp client menolak koneksi non-HTTPS.
 - Phase 5 (URL detection engine): implemented. Beranda memeriksa tautan secara lokal, mengenali platform dan jenis konten, serta menerima teks dari Android Sharesheet. Tidak ada request jaringan saat pemeriksaan.
@@ -17,11 +17,13 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 7 - Media extractor: implemented. Beranda menampilkan kandidat video, audio, dan gambar dari Open Graph, Twitter Card, HTML, JSON-LD, dan data publik platform. URL divalidasi tanpa koneksi, DRM hanya dideteksi, dan manifest tidak diambil.
 - Platform dengan parser khusus: TikTok, Instagram, YouTube, X, dan Reddit. Facebook dan Pinterest secara eksplisit memakai jalur generik Open Graph/HTML; tidak ada ekstraktor platform kosong yang didaftarkan sebagai didukung.
 - Phase 8 - Download manager: implemented. Media yang eligible dapat diunduh dengan validasi ulang URL/DNS/pengalihan, progres nyata, jeda/lanjutkan/coba lagi/batalkan, notifikasi, penyimpanan MediaStore/SAF, dan riwayat lokal. URL sumber aktif dienkripsi dengan Android Keystore.
-- Pasca-Phase 8 - Repository hardening: implemented pada branch `maintenance/full-repository-hardening`. Kapasitas penyimpanan tidak lagi diabaikan saat pemeriksaan gagal, pemeriksaan kapasitas untuk panjang tidak diketahui dan perhitungan byte yang aman dari overflow ditambahkan, finalisasi MediaStore memverifikasi ukuran sebelum publikasi, penyimpanan riwayat menjadi bagian dari jalur sukses, status ekstraksi platform tidak lagi menelan error, dan Facebook/Pinterest secara eksplisit memakai jalur generik. Detail: [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md).
-- Phase 9 - MediaRo rebranding dan arsitektur: implemented pada branch `feature/phase-9-mediaro`. Identitas aplikasi menjadi MediaRo dengan applicationId/namespace `id.my.mediaro`, seluruh paket, kelas, resource, path unduhan, kanal notifikasi, kunci Keystore, schema Room, CI, dan dokumentasi diselaraskan. Ekstraksi dan unduhan tetap modular dan local-first. Keputusan arsitektur dicatat pada ADR. Detail: [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md).
+- Pasca-Phase 8 - Repository hardening: implemented pada branch `maintenance/full-repository-hardening`. Kapasitas penyimpanan tidak lagi diabaikan saat pemeriksaan gagal, pemeriksaan kapasitas untuk panjang tidak diketahui dan perhitungan byte yang aman dari overflow ditambahkan, finalisasi MediaStore memverifikasi ukuran sebelum publikasi, penyimpanan riwayat menjadi bagian dari jalur sukses, status ekstraksi platform tidak lagi menelan error, dan Facebook/Pinterest secara eksplisit memakai jalur generik.
+- Phase 9 - MediaRo rebranding dan arsitektur: implemented pada branch `feature/phase-9-mediaro`. Identitas aplikasi menjadi MediaRo dengan applicationId/namespace `id.my.mediaro`, seluruh paket, kelas, resource, path unduhan, kanal notifikasi, kunci Keystore, schema Room, CI, dan dokumentasi diselaraskan. Ekstraksi dan unduhan tetap modular dan local-first. Keputusan arsitektur historis tidak lagi disimpan sebagai dokumen terpisah.
 - Phase 10 - CDN request spoofing dan fallback URL: implemented secara kode pada branch `feature/ssstik-provider-integration`; build, unit test, lint, dan Room schema terverifikasi di GitHub Actions; live test dan device test belum dijalankan. Unduhan ke CDN TikTok/Instagram memakai header browser selayaknya permintaan media publik. Jika URL utama ditolak 401/403, engine mencoba URL alternatif dari kandidat yang sama sebelum menyerah. Fallback disimpan terenkripsi di Room v5; aksi pengguna tersedia saat semua URL ditolak.
-- Phase 11 - Provider ssstik.io untuk TikTok: implemented secara kode pada branch `feature/ssstik-provider-integration`; build, unit test, lint, dan APK debug terverifikasi di GitHub Actions; live HTTP provider terverifikasi; device test belum dijalankan. Untuk kandidat TikTok, `DownloadCoordinator` meminta tautan unduhan tanpa watermark ke ssstik.io memakai token sesi dan cookie in-memory, lalu menyimpan URL asli sebagai fallback. Pengaturan memuat disclaimer layanan pihak ketiga. Detail: [docs/adr/0004-ssstik-provider-adopted.md](docs/adr/0004-ssstik-provider-adopted.md).
-- Phase 12 - Premium UX dan pemutar media: implemented secara kode pada branch `feature/premium-mediastore-overhaul`; build, unit test, dan lint terverifikasi di GitHub Actions; device test belum dijalankan. Tahap 1 menambahkan palet tema Ocean/Midnight/Sunset + Dynamic Color dengan fallback API lama, Beranda hero satu kartu dengan search bar mengambang dan filter video 720p+, bottom sheet kualitas, pratinjau Media3 5 detik, shimmer loading, deteksi tautan papan klip, mode unduh massal hingga 12 tautan, pemilihan kualitas pintar, pemutar Media3 in-app dengan gestur kecerahan/volume, cache gambar Coil, wake lock unduhan, serta layar pemulihan crash di proses terpisah. Rilis memakai R8 dan signing config dari environment variable. Detail: [docs/PHASE-12-PREMIUM-OVERHAUL.md](docs/PHASE-12-PREMIUM-OVERHAUL.md).
+- Phase 11 - Provider ssstik.io untuk TikTok: implemented secara kode pada branch `feature/ssstik-provider-integration`; build, unit test, lint, dan APK debug terverifikasi di GitHub Actions; live HTTP provider terverifikasi; device test belum dijalankan. Untuk kandidat TikTok, `DownloadCoordinator` meminta tautan unduhan tanpa watermark ke ssstik.io memakai token sesi dan cookie in-memory, lalu menyimpan URL asli sebagai fallback. Pengaturan memuat disclaimer layanan pihak ketiga.
+- Phase 12 - Premium UX dan pemutar media: implemented secara kode pada branch `feature/premium-mediastore-overhaul`; build, unit test, dan lint terverifikasi di GitHub Actions; device test belum dijalankan. Tahap 1 menambahkan palet tema Ocean/Midnight/Sunset + Dynamic Color dengan fallback API lama, Beranda hero satu kartu dengan search bar mengambang dan filter video 720p+, bottom sheet kualitas, pratinjau Media3 5 detik, shimmer loading, deteksi tautan papan klip, mode unduh massal hingga 12 tautan, pemilihan kualitas pintar, pemutar Media3 in-app dengan gestur kecerahan/volume, cache gambar Coil, wake lock unduhan, serta layar pemulihan crash di proses terpisah. Rilis memakai R8 dan signing config dari environment variable. Palet tema lama dan komponen dekoratif kemudian disederhanakan pada redesign UI Tahap 0–5.
+
+Redesign antarmuka Tahap 0–5 menyelaraskan tema Pine, komponen bersama, dan navigasi bawah pada keempat layar utama.
 
 Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, tombol metadata aktif setelah tautan valid, dan tombol Unduh hanya tampil untuk kandidat yang eligible. Kandidat media tetap ditandai sebagai referensi yang belum diverifikasi jaringan sampai proses unduhan memvalidasi ulang tautan, DNS, pengalihan, tipe konten, dan tanda tangan file.
 
@@ -65,8 +67,6 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 
 Batas yang disengaja: tidak ada backend, akun, cloud, telemetry, proxy, cookie extraction, DRM bypass, paywall/CAPTCHA/anti-bot bypass, atau penggabungan HLS/DASH. Unduhan langsung hanya untuk referensi media tunggal yang lolos validasi.
 
-Detail implementasi ada di [docs/PHASE-8-DOWNLOAD-MANAGER.md](docs/PHASE-8-DOWNLOAD-MANAGER.md).
-
 ## Teknologi
 
 | Komponen | Versi |
@@ -108,14 +108,15 @@ Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistr
 
 Navigasi utama menggunakan bottom navigation dengan empat destinasi yang semuanya tersedia:
 
-1. **Beranda**: header gradien dengan indikator konektivitas, search bar mengambang, input/paste tautan, pemeriksaan lokal, satu kartu hero media dengan filter 720p+, bottom sheet kualitas, pratinjau 5 detik, catatan privasi, serta mode massal lewat menu tambahan.
-2. **Riwayat**: antrean nyata dengan filter Semua/Aktif/Dijeda/Selesai/Gagal/Dibatalkan, progres byte, status, error, dan aksi jeda/lanjutkan/coba lagi/batalkan/hapus/buka.
-3. **Galeri**: daftar file selesai dengan filter Semua/Video/Audio/Gambar, buka, ekspor lewat SAF, dan hapus dengan konfirmasi.
-4. **Pengaturan**: pemilih tema Sistem/Terang/Gelap, palet Ocean/Midnight/Sunset/Dynamic, kualitas pintar, akses pengaturan baterai, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
+1. **Beranda**: header dengan indikator konektivitas, input/paste tautan, pemeriksaan lokal, satu kartu hero media dengan filter 720p+, bottom sheet kualitas, pratinjau 5 detik, catatan privasi, serta mode massal lewat menu tambahan.
+2. **Unduhan**: antrean nyata dengan filter Semua/Aktif/Antrean/Dijeda/Selesai/Gagal/Dibatalkan, progres byte, status, error, dan aksi jeda/lanjutkan/coba lagi/batalkan/hapus/buka.
+3. **File Saya**: grid file selesai dengan pencarian, urutan Terbaru/Terlama/Nama, filter Semua/Video/Audio/Gambar, pratinjau, buka, bagikan, ekspor lewat SAF, dan hapus dengan konfirmasi.
+4. **Pengaturan**: pemilih tema Sistem/Terang/Gelap, kualitas pintar, akses pengaturan baterai, dialog kebijakan privasi, izin aplikasi, layanan pihak ketiga, bantuan, dan informasi versi.
 
 Perilaku navigasi:
 
-- Destinasi aktif ditandai dengan indikator, warna, dan label.
+- Destinasi aktif ditandai dengan indikator `primaryContainer`, warna, dan label.
+- Perpindahan tab memakai fade dan slide singkat 120–180 ms.
 - State layar disimpan selama perpindahan tab menggunakan `rememberSaveableStateHolder`.
 - Tombol kembali dari tab selain Beranda mengembalikan pengguna ke Beranda.
 - Pilihan tema berlaku langsung dan disimpan di Preferences DataStore, sehingga bertahan setelah aplikasi dibuka ulang.
@@ -127,17 +128,15 @@ Perilaku navigasi:
 
 ## Design system
 
-- Palet utama berasal dari identitas teal MediaRo `#0B756E`, dengan aksen teal terang pada mode gelap dan palet pilihan Ocean, Midnight, Sunset, atau Dynamic Color.
+- Palet utama memakai Pine `#0E5A4C` pada mode terang dan `#7CD7BF` pada mode gelap. Tidak ada pilihan palet dekoratif; warna semantik hanya untuk status.
 - Warna semantik Material 3 mencakup background, surface, surface container, outline, primary, secondary, dan error.
 - Tipografi memakai font sistem dengan skala display, headline, title, body, dan label.
-- Radius dibatasi pada 6, 10, 14, 20, dan 28 dp; chip filter menggunakan bentuk kapsul karena fungsi seleksinya.
-- Komponen bersama: top bar, bottom bar, card, section header, icon tile, status tag, info row, action row, filter chip, empty state, dan dialog informasi.
+- Skala jarak kelipatan 4 dp (4/8/12/16/24/32/48) dan radius 4/8/12/16/24 dp; chip filter memakai bentuk kapsul karena fungsi seleksinya.
+- Komponen bersama: header layar, bottom bar, section header, icon tile, thumbnail, status tag, notice, filter row/chip, empty state, primary button, info dialog, dan dialog pratinjau media.
 - Ikon berupa vector drawable kustom; tidak memakai library ikon tambahan.
-- Gradient hanya dipakai pada hero Beranda dan scrim pemutar; glass surface terbatas pada bottom bar. Tidak ada data contoh palsu.
+- Scrim gelap hanya dipakai di atas media, pratinjau, dan pemutar. Tidak ada glassmorphism, bayangan dekoratif, atau data contoh palsu.
 - Kontras teks dan batas kontrol mengikuti WCAG AA; target sentuh utama minimal 48 dp.
-- Layout memakai lebar maksimum 680 dp, scroll vertikal, safe inset, dan `imePadding` agar tetap nyaman di layar sempit maupun lebar.
-
-Detail keputusan desain ada di [docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md](docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md).
+- Layout memakai lebar maksimum 640 dp, scroll vertikal, safe inset, dan `imePadding` agar tetap nyaman di layar sempit maupun lebar.
 
 ## Struktur project
 
@@ -158,102 +157,32 @@ Struktur direktori ringkas:
 
 ```text
 MediaRo/
-├── .github/workflows/android-ci.yml
-├── app/
-│   ├── build.gradle.kts
-│   └── src/
-│       ├── main/
-│       │   ├── AndroidManifest.xml
-│       │   ├── java/id/my/mediaro/
-│       │   │   ├── MediaRoApplication.kt
-│       │   │   ├── MainActivity.kt
-│       │   │   ├── data/
-│       │   │   │   ├── download/
-│       │   │   │   │   ├── crypto/
-│       │   │   │   │   ├── engine/
-│       │   │   │   │   ├── http/
-│       │   │   │   │   ├── network/
-│       │   │   │   │   ├── notification/
-│       │   │   │   │   ├── scheduler/
-│       │   │   │   │   ├── storage/
-│       │   │   │   │   ├── DownloadContentValidator.kt
-│       │   │   │   │   ├── DownloadCoordinator.kt
-│       │   │   │   │   ├── DownloadFileNameSanitizer.kt
-│       │   │   │   │   └── MediaSignatureValidator.kt
-│       │   │   │   ├── local/database/
-│       │   │   │   ├── local/preferences/
-│       │   │   │   ├── media/
-│       │   │   │   ├── network/connectivity/
-│       │   │   │   ├── network/http/
-│       │   │   │   ├── repository/
-│       │   │   │   ├── scraper/
-│       │   │   │   └── url/
-│       │   │   ├── di/AppContainer.kt
-│       │   │   ├── domain/
-│       │   │   │   ├── model/
-│       │   │   │   │   └── Download*.kt
-│       │   │   │   └── repository/DownloadTaskRepository.kt
-│       │   │   └── ui/
-│       │   │       ├── MediaRoApp.kt
-│       │   │       ├── components/
-│       │   │       │   ├── MediaRoComponents.kt
-│       │   │       │   ├── MediaRoConnectivityStatus.kt
-│       │   │       │   ├── MediaRoMediaCandidatesSection.kt
-│       │   │       │   ├── MediaRoScraperResultCard.kt
-│       │   │       │   └── MediaRoUrlResultCard.kt
-│       │   │       ├── navigation/MediaRoDestination.kt
-│       │   │       ├── screens/
-│       │   │       │   ├── home/HomeScreen.kt
-│       │   │       │   ├── downloads/
-│       │   │       │   │   ├── DownloadsScreen.kt
-│       │   │       │   │   └── DownloadsViewModel.kt
-│       │   │       │   ├── files/FilesScreen.kt
-│       │   │       │   └── settings/SettingsScreen.kt
-│       │   │       └── theme/
-│       │   │           ├── Color.kt
-│       │   │           ├── Shape.kt
-│       │   │           ├── Theme.kt
-│       │   │           └── Type.kt
-│       │   └── res/
-│       │       ├── drawable/
-│       │       ├── mipmap-anydpi-v26/
-│       │       ├── values/
-│       │       ├── values-night/
-│       │       └── xml/
-│       │           ├── file_paths.xml
-│       │           └── network_security_config.xml
-│       ├── schemas/
-│       ├── test/java/id/my/mediaro/
-│       │   ├── AppIdentityTest.kt
-│       │   ├── data/
-│       │   │   ├── download/
-│       │   │   └── repository/DownloadTaskRepositoryTest.kt
-│       │   ├── domain/model/
-│       │   │   ├── DownloadEligibilityTest.kt
-│       │   │   └── DownloadTaskTest.kt
-│       │   └── ui/navigation/MediaRoDestinationTest.kt
-│       └── androidTest/java/id/my/mediaro/
-│           ├── MediaRoMediaCandidatesSectionTest.kt
-│           └── MainActivityTest.kt
+├── .github/workflows/
+│   ├── android-ci.yml
+│   ├── android-release.yml
+│   └── codeql.yml
+├── app/src/main/
+│   ├── java/id/my/mediaro/
+│   │   ├── data/
+│   │   ├── di/
+│   │   ├── domain/
+│   │   ├── ui/
+│   │   │   ├── components/
+│   │   │   ├── navigation/
+│   │   │   ├── player/
+│   │   │   ├── screens/
+│   │   │   └── theme/
+│   │   ├── util/
+│   │   ├── MainActivity.kt
+│   │   └── MediaRoApplication.kt
+│   └── res/
+│       ├── drawable/
+│       ├── mipmap-anydpi-v26/
+│       ├── values/
+│       ├── values-night/
+│       └── xml/
 ├── docs/
-│   ├── PHASE-1-FOUNDATION.md
-│   ├── PHASE-2-UI-UX-DESIGN-SYSTEM.md
-│   ├── PHASE-3-LOCAL-STORAGE.md
-│   ├── PHASE-4-NETWORK-CONNECTIVITY.md
-│   ├── PHASE-5-URL-DETECTION.md
-│   ├── PHASE-6-SCRAPER-ENGINE.md
-│   ├── PHASE-7-MEDIA-EXTRACTOR.md
-│   ├── PHASE-8-DOWNLOAD-MANAGER.md
-│   ├── PHASE-9-MEDIARO.md
-│   ├── PHASE-9-QA-REPORT.md
-│   ├── PHASE-1-EMBEDDED-JSON-PARSER.md
-│   ├── TIKTOK-EXTRACTION-AUDIT.md
-│   ├── SSSTIK-FEASIBILITY.md
-│   └── adr/
-│       ├── 0001-kotlin-only-core.md
-│       ├── 0002-no-third-party-extractor.md
-│       ├── 0003-ssstik-provider-no-go.md
-│       └── 0004-ssstik-provider-adopted.md
+│   └── RELEASE-SIGNING.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -317,24 +246,6 @@ Workflow `.github/workflows/android-release.yml` adalah jalur signed release. Wo
 
 ## Dokumentasi
 
-- [docs/PHASE-1-FOUNDATION.md](docs/PHASE-1-FOUNDATION.md)
-- [docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md](docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md)
-- [docs/PHASE-3-LOCAL-STORAGE.md](docs/PHASE-3-LOCAL-STORAGE.md)
-- [docs/PHASE-4-NETWORK-CONNECTIVITY.md](docs/PHASE-4-NETWORK-CONNECTIVITY.md)
-- [docs/PHASE-5-URL-DETECTION.md](docs/PHASE-5-URL-DETECTION.md)
-- [docs/PHASE-6-SCRAPER-ENGINE.md](docs/PHASE-6-SCRAPER-ENGINE.md)
-- [docs/PHASE-7-MEDIA-EXTRACTOR.md](docs/PHASE-7-MEDIA-EXTRACTOR.md)
-- [docs/PHASE-8-DOWNLOAD-MANAGER.md](docs/PHASE-8-DOWNLOAD-MANAGER.md)
-- [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md)
-- [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md)
-- [docs/PHASE-9-QA-REPORT.md](docs/PHASE-9-QA-REPORT.md)
-- [docs/PHASE-1-EMBEDDED-JSON-PARSER.md](docs/PHASE-1-EMBEDDED-JSON-PARSER.md)
-- [docs/TIKTOK-EXTRACTION-AUDIT.md](docs/TIKTOK-EXTRACTION-AUDIT.md)
-- [docs/SSSTIK-FEASIBILITY.md](docs/SSSTIK-FEASIBILITY.md)
-- [docs/adr/0001-kotlin-only-core.md](docs/adr/0001-kotlin-only-core.md)
-- [docs/adr/0002-no-third-party-extractor.md](docs/adr/0002-no-third-party-extractor.md)
-- [docs/adr/0003-ssstik-provider-no-go.md](docs/adr/0003-ssstik-provider-no-go.md)
-- [docs/adr/0004-ssstik-provider-adopted.md](docs/adr/0004-ssstik-provider-adopted.md)
-- [docs/RELEASE-SIGNING.md](docs/RELEASE-SIGNING.md)
+- [docs/RELEASE-SIGNING.md](docs/RELEASE-SIGNING.md): prosedur signed release, secret, dan verifikasi APK.
 
-Dokumen Phase 1 sampai Phase 8 adalah arsip historis. Nama dan applicationId lama pada dokumen tersebut sengaja dipertahankan untuk merekam kondisi saat fase itu dikerjakan. Identitas yang berlaku saat ini adalah MediaRo `id.my.mediaro`.
+Dokumentasi fase historis tidak lagi disimpan di repository. Ringkasan status, navigasi, dan design system yang berlaku ada di README ini. Identitas yang berlaku adalah MediaRo `id.my.mediaro`.
