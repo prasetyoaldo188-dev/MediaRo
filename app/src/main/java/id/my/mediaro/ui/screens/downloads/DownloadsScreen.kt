@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,14 +27,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -51,19 +52,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import id.my.mediaro.R
 import id.my.mediaro.data.download.DownloadCoordinator
 import id.my.mediaro.domain.model.DownloadError
@@ -76,9 +72,16 @@ import id.my.mediaro.domain.repository.DownloadTaskRepository
 import id.my.mediaro.ui.components.MediaRoEmptyState
 import id.my.mediaro.ui.components.MediaRoFilterChip
 import id.my.mediaro.ui.components.MediaRoFilterRow
+import id.my.mediaro.ui.components.MediaRoHeader
+import id.my.mediaro.ui.components.MediaRoMediaThumbnail
+import id.my.mediaro.ui.components.MediaRoNotice
+import id.my.mediaro.ui.components.MediaRoShimmer
+import id.my.mediaro.ui.components.MediaRoShimmerLine
+import id.my.mediaro.ui.components.MediaRoStatusTone
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.ByteSizeFormatter
+import kotlinx.coroutines.delay
 
 private enum class DownloadFilter(@StringRes val labelRes: Int) {
     ALL(R.string.downloads_filter_all),
@@ -103,20 +106,23 @@ fun DownloadsScreen(
     )
     val tasks by viewModel.tasks.collectAsState()
     val actionFailed by viewModel.actionFailed.collectAsState()
-    val context = LocalContext.current
-    LaunchedEffect(actionFailed) {
-        if (actionFailed) {
-            Toast.makeText(
-                context,
-                R.string.downloads_action_failed,
-                Toast.LENGTH_SHORT,
-            ).show()
-            viewModel.acknowledgeActionFailure()
+    var initialLoading by rememberSaveable { mutableStateOf(true) }
+
+    LaunchedEffect(tasks.isNotEmpty()) {
+        if (tasks.isNotEmpty()) {
+            initialLoading = false
         }
+    }
+    LaunchedEffect(Unit) {
+        delay(300)
+        initialLoading = false
     }
 
     DownloadsScreenContent(
         tasks = tasks,
+        isLoading = initialLoading,
+        actionFailed = actionFailed,
+        onDismissActionFailure = viewModel::acknowledgeActionFailure,
         onOpenHome = onOpenHome,
         onOpenTask = onOpenTask,
         onPause = viewModel::pause,
@@ -131,6 +137,9 @@ fun DownloadsScreen(
 @Composable
 private fun DownloadsScreenContent(
     tasks: List<DownloadTask>,
+    isLoading: Boolean,
+    actionFailed: Boolean,
+    onDismissActionFailure: () -> Unit,
     onOpenHome: () -> Unit,
     onOpenTask: (DownloadTask) -> Unit,
     onPause: (String) -> Unit,
@@ -175,117 +184,166 @@ private fun DownloadsScreenContent(
                         pendingDelete = null
                         onDelete(task.id)
                     },
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(stringResource(R.string.download_action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(
+                    onClick = { pendingDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text(stringResource(R.string.dialog_close))
                 }
             },
         )
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .imePadding()
-            .widthIn(max = MediaRoSpacing.contentMaxWidth)
-            .fillMaxWidth(),
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter,
     ) {
         Column(
-            modifier = Modifier.padding(
-                start = MediaRoSpacing.screenHorizontal,
-                end = MediaRoSpacing.screenHorizontal,
-                top = MediaRoSpacing.screenVertical,
-                bottom = MediaRoSpacing.sm,
-            ),
+            modifier = Modifier
+                .widthIn(max = MediaRoSpacing.contentMaxWidth)
+                .fillMaxSize(),
         ) {
-            Text(
-                text = stringResource(R.string.downloads_title),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-            Text(
-                text = if (tasks.isEmpty()) {
-                    stringResource(R.string.downloads_summary_line_empty)
-                } else {
-                    stringResource(
-                        R.string.downloads_summary_line,
-                        tasks.count { it.status.isActive },
-                        tasks.count { it.status == DownloadStatus.COMPLETED },
-                    )
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.md))
-            MediaRoFilterRow {
-                DownloadFilter.entries.forEach { item ->
-                    MediaRoFilterChip(
-                        selected = filter == item,
-                        label = stringResource(item.labelRes),
-                        onClick = { filterName = item.name },
+            Column(
+                modifier = Modifier.padding(
+                    start = MediaRoSpacing.screenHorizontal,
+                    end = MediaRoSpacing.screenHorizontal,
+                    top = MediaRoSpacing.screenVertical,
+                    bottom = MediaRoSpacing.sm,
+                ),
+            ) {
+                MediaRoHeader(
+                    title = stringResource(R.string.downloads_title),
+                    subtitle = when {
+                        isLoading -> stringResource(R.string.downloads_loading_title)
+                        tasks.isEmpty() -> stringResource(R.string.downloads_summary_line_empty)
+                        else -> stringResource(
+                            R.string.downloads_summary_line,
+                            tasks.count { it.status.isActive },
+                            tasks.count { it.status == DownloadStatus.COMPLETED },
+                        )
+                    },
+                )
+                Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+                MediaRoFilterRow {
+                    DownloadFilter.entries.forEach { item ->
+                        MediaRoFilterChip(
+                            selected = filter == item,
+                            label = stringResource(item.labelRes),
+                            onClick = { filterName = item.name },
+                        )
+                    }
+                }
+                if (actionFailed) {
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
+                    MediaRoNotice(
+                        iconRes = R.drawable.ic_info,
+                        title = stringResource(R.string.downloads_action_failed_title),
+                        description = stringResource(R.string.downloads_action_failed),
+                        tone = MediaRoStatusTone.ERROR,
+                        actionLabel = stringResource(R.string.dialog_close),
+                        onAction = onDismissActionFailure,
                     )
                 }
             }
-            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-        }
 
-        if (filtered.isEmpty()) {
-            Box(
+            when {
+                isLoading -> DownloadsLoadingState(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = MediaRoSpacing.screenHorizontal),
+                )
+
+                filtered.isEmpty() -> Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = MediaRoSpacing.screenHorizontal),
+                ) {
+                    MediaRoEmptyState(
+                        iconRes = emptyIcon(filter),
+                        title = stringResource(emptyTitle),
+                        description = stringResource(emptyDescription),
+                        actionLabel = stringResource(
+                            if (filter == DownloadFilter.ALL) {
+                                R.string.action_open_home
+                            } else {
+                                R.string.action_show_all
+                            },
+                        ),
+                        onAction = {
+                            if (filter == DownloadFilter.ALL) {
+                                onOpenHome()
+                            } else {
+                                filterName = DownloadFilter.ALL.name
+                            }
+                        },
+                    )
+                }
+
+                else -> LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        start = MediaRoSpacing.screenHorizontal,
+                        end = MediaRoSpacing.screenHorizontal,
+                        top = MediaRoSpacing.xs,
+                        bottom = MediaRoSpacing.lg,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(MediaRoSpacing.sm),
+                ) {
+                    items(filtered, key = { it.id }) { task ->
+                        DownloadTaskRow(
+                            task = task,
+                            onOpen = { onOpenTask(task) },
+                            onPause = { onPause(task.id) },
+                            onResume = { onResume(task.id) },
+                            onRetry = { onRetry(task.id) },
+                            onCancel = { onCancel(task.id) },
+                            onDelete = { pendingDelete = task },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadsLoadingState(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.testTag("downloads-loading"),
+        verticalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
+    ) {
+        Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+        Text(
+            text = stringResource(R.string.downloads_loading_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        repeat(3) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = MediaRoSpacing.screenHorizontal),
+                    .padding(vertical = MediaRoSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                MediaRoEmptyState(
-                    iconRes = R.drawable.ic_download,
-                    title = stringResource(emptyTitle),
-                    description = stringResource(emptyDescription),
-                    actionLabel = stringResource(
-                        if (filter == DownloadFilter.ALL) {
-                            R.string.action_open_home
-                        } else {
-                            R.string.action_show_all
-                        },
-                    ),
-                    onAction = {
-                        if (filter == DownloadFilter.ALL) {
-                            onOpenHome()
-                        } else {
-                            filterName = DownloadFilter.ALL.name
-                        }
-                    },
+                MediaRoShimmer(
+                    modifier = Modifier.size(56.dp),
+                    shape = MaterialTheme.shapes.small,
                 )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(
-                    start = MediaRoSpacing.screenHorizontal,
-                    end = MediaRoSpacing.screenHorizontal,
-                    top = MediaRoSpacing.xs,
-                    bottom = MediaRoSpacing.lg,
-                ),
-            ) {
-                items(filtered, key = { it.id }) { task ->
-                    DownloadTaskRow(
-                        task = task,
-                        onOpen = { onOpenTask(task) },
-                        onPause = { onPause(task.id) },
-                        onResume = { onResume(task.id) },
-                        onRetry = { onRetry(task.id) },
-                        onCancel = { onCancel(task.id) },
-                        onDelete = { pendingDelete = task },
-                        modifier = Modifier.animateItem(),
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    )
+                Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+                Column(modifier = Modifier.weight(1f)) {
+                    MediaRoShimmerLine(width = 180.dp, height = 14.dp)
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+                    MediaRoShimmerLine(width = 120.dp, height = 12.dp)
                 }
             }
         }
@@ -316,6 +374,34 @@ private fun DownloadTaskRow(
             }
         },
     )
+    val quickAction = when {
+        task.status.canPause -> DownloadQuickAction(
+            labelRes = R.string.download_action_pause,
+            iconRes = R.drawable.ic_pause,
+            action = onPause,
+        )
+
+        task.status.canResume && task.isSourceUrlAvailable -> DownloadQuickAction(
+            labelRes = R.string.download_action_resume,
+            iconRes = R.drawable.ic_play,
+            action = onResume,
+        )
+
+        task.status.canRetry && task.isSourceUrlAvailable -> DownloadQuickAction(
+            labelRes = R.string.download_action_retry,
+            iconRes = R.drawable.ic_download,
+            action = onRetry,
+        )
+
+        task.status == DownloadStatus.COMPLETED &&
+            !task.destinationUri.isNullOrBlank() -> DownloadQuickAction(
+            labelRes = R.string.download_action_open,
+            iconRes = R.drawable.ic_play,
+            action = onOpen,
+        )
+
+        else -> null
+    }
 
     SwipeToDismissBox(
         state = dismissState,
@@ -324,6 +410,7 @@ private fun DownloadTaskRow(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.errorContainer)
                     .padding(horizontal = MediaRoSpacing.md),
                 contentAlignment = Alignment.CenterEnd,
@@ -340,66 +427,72 @@ private fun DownloadTaskRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 72.dp)
                 .background(MaterialTheme.colorScheme.background)
-                .padding(vertical = MediaRoSpacing.sm),
+                .padding(vertical = MediaRoSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DownloadThumbnail(
+            MediaRoMediaThumbnail(
                 uri = task.destinationUri,
                 mediaType = task.mediaType,
+                size = 56.dp,
             )
             Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = task.displayName,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.size(2.dp))
+                Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
                 Text(
-                    text = friendlyDetails(task),
+                    text = statusLine(task),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.size(6.dp))
-                val progress = when {
-                    task.status == DownloadStatus.COMPLETED -> 1f
-                    else -> task.progressFraction ?: 0f
+                if (task.status.isFailure && task.error != null) {
+                    Text(
+                        text = stringResource(errorRes(task.error)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp),
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                )
+                if (task.status.isActive) {
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+                    LinearProgressIndicator(
+                        progress = { task.progressFraction ?: 0f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp),
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+                }
             }
-            Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
-            if (task.status == DownloadStatus.DOWNLOADING) {
-                val percent = task.progressFraction?.let { (it * 100).toInt() }
-                Text(
-                    text = percent?.let { "$it%" } ?: stringResource(R.string.download_status_running_unknown),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                )
-            } else {
-                Icon(
-                    painter = painterResource(statusIcon(task.status)),
-                    contentDescription = null,
-                    tint = statusTint(task.status),
-                    modifier = Modifier.size(20.dp),
-                )
+            Spacer(modifier = Modifier.width(MediaRoSpacing.xxs))
+            quickAction?.let { action ->
+                IconButton(
+                    onClick = action.action,
+                    modifier = Modifier.size(48.dp),
+                    colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                ) {
+                    Icon(
+                        painter = painterResource(action.iconRes),
+                        contentDescription = stringResource(action.labelRes),
+                    )
+                }
             }
             Box {
                 IconButton(
                     onClick = { menuOpen = true },
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_more_vert),
@@ -428,42 +521,11 @@ private fun DownloadTaskRow(
     }
 }
 
-@Composable
-private fun DownloadThumbnail(
-    uri: String?,
-    mediaType: MediaType,
-) {
-    val fallbackIcon = when (mediaType) {
-        MediaType.VIDEO -> R.drawable.ic_video
-        MediaType.AUDIO -> R.drawable.ic_audio
-        MediaType.IMAGE -> R.drawable.ic_image
-        else -> R.drawable.ic_folder
-    }
-    Box(
-        modifier = Modifier
-            .size(52.dp)
-            .clip(RoundedCornerShape(8.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (uri.isNullOrBlank() || mediaType == MediaType.AUDIO) {
-            Icon(
-                painter = painterResource(fallbackIcon),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
-        } else {
-            AsyncImage(
-                model = uri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                placeholder = painterResource(fallbackIcon),
-                error = painterResource(fallbackIcon),
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-    }
-}
+private data class DownloadQuickAction(
+    @StringRes val labelRes: Int,
+    @DrawableRes val iconRes: Int,
+    val action: () -> Unit,
+)
 
 @Composable
 private fun DownloadActionMenu(
@@ -541,45 +603,77 @@ private fun openDownloadInBrowser(context: Context, url: String) {
 }
 
 @Composable
-private fun friendlyDetails(task: DownloadTask): String {
-    val type = stringResource(
-        when (task.mediaType) {
-            MediaType.VIDEO -> R.string.media_section_video
-            MediaType.AUDIO -> R.string.media_section_audio
-            MediaType.IMAGE -> R.string.media_section_image
-            else -> R.string.media_section_unknown
-        },
-    )
-    val size = task.totalBytes?.takeIf { it > 0L }
-        ?: task.downloadedBytes.takeIf { it > 0L }
-    return size?.let { "$type · ${ByteSizeFormatter.format(it)}" } ?: type
-}
-
-@DrawableRes
-private fun statusIcon(status: DownloadStatus): Int = when (status) {
-    DownloadStatus.COMPLETED -> R.drawable.ic_check
-    DownloadStatus.FAILED,
-    DownloadStatus.NEEDS_USER_ACTION,
-    DownloadStatus.INSUFFICIENT_STORAGE -> R.drawable.ic_close
-
-    DownloadStatus.PAUSED,
-    DownloadStatus.CANCELLED,
-    DownloadStatus.RETRY_WAIT,
-    DownloadStatus.WAITING_FOR_NETWORK -> R.drawable.ic_pause
-
-    DownloadStatus.QUEUED,
-    DownloadStatus.VALIDATING,
-    DownloadStatus.DOWNLOADING -> R.drawable.ic_download
+private fun statusLine(task: DownloadTask): String {
+    val status = stringResource(statusLabelRes(task.status))
+    val percent = task.progressFraction
+        ?.takeIf { task.status.isActive || task.status == DownloadStatus.PAUSED }
+        ?.let { "${(it * 100).toInt()}%" }
+    val details = sizeDetails(task).takeIf { it.isNotBlank() }
+    return listOfNotNull(status, percent, details).joinToString(" · ")
 }
 
 @Composable
-private fun statusTint(status: DownloadStatus) = when (status) {
-    DownloadStatus.COMPLETED -> MaterialTheme.colorScheme.primary
-    DownloadStatus.FAILED,
-    DownloadStatus.NEEDS_USER_ACTION,
-    DownloadStatus.INSUFFICIENT_STORAGE -> MaterialTheme.colorScheme.error
+private fun sizeDetails(task: DownloadTask): String {
+    val total = task.totalBytes?.takeIf { it > 0L }
+    val downloaded = task.downloadedBytes.takeIf { it > 0L }
+    return when {
+        total != null && downloaded != null &&
+            (task.status.isActive || task.status == DownloadStatus.PAUSED) ->
+            "${ByteSizeFormatter.format(downloaded)} / ${ByteSizeFormatter.format(total)}"
 
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
+        total != null -> ByteSizeFormatter.format(total)
+        downloaded != null -> ByteSizeFormatter.format(downloaded)
+        else -> ""
+    }
+}
+
+@StringRes
+private fun statusLabelRes(status: DownloadStatus): Int = when (status) {
+    DownloadStatus.QUEUED -> R.string.download_status_queued
+    DownloadStatus.VALIDATING -> R.string.download_status_validating
+    DownloadStatus.WAITING_FOR_NETWORK -> R.string.download_status_waiting_network
+    DownloadStatus.DOWNLOADING -> R.string.download_status_downloading
+    DownloadStatus.PAUSED -> R.string.download_status_paused
+    DownloadStatus.RETRY_WAIT -> R.string.download_status_retry_wait
+    DownloadStatus.COMPLETED -> R.string.download_status_completed
+    DownloadStatus.FAILED -> R.string.download_status_failed
+    DownloadStatus.CANCELLED -> R.string.download_status_cancelled
+    DownloadStatus.NEEDS_USER_ACTION -> R.string.download_status_needs_user_action
+    DownloadStatus.INSUFFICIENT_STORAGE -> R.string.download_status_insufficient_storage
+}
+
+@StringRes
+private fun errorRes(error: DownloadError): Int = when (error) {
+    DownloadError.INVALID_URL -> R.string.download_error_invalid_url
+    DownloadError.UNSAFE_URL -> R.string.download_error_unsafe_url
+    DownloadError.DNS_REJECTED -> R.string.download_error_dns
+    DownloadError.REDIRECT_REJECTED -> R.string.download_error_redirect
+    DownloadError.NETWORK_UNAVAILABLE -> R.string.download_error_network
+    DownloadError.TIMEOUT -> R.string.download_error_timeout
+    DownloadError.HTTP_ERROR -> R.string.download_error_http
+    DownloadError.ACCESS_RESTRICTED -> R.string.download_error_access
+    DownloadError.CONTENT_TYPE_REJECTED -> R.string.download_error_content_type
+    DownloadError.CONTENT_SIGNATURE_MISMATCH -> R.string.download_error_signature
+    DownloadError.CONTENT_ENCODING_REJECTED -> R.string.download_error_encoding
+    DownloadError.STORAGE_ERROR -> R.string.download_error_storage
+    DownloadError.INSUFFICIENT_STORAGE -> R.string.download_error_insufficient_storage
+    DownloadError.EXPIRED_LINK -> R.string.download_error_expired_link
+    DownloadError.ENCRYPTION_ERROR -> R.string.download_error_encryption
+    DownloadError.UNSUPPORTED_MANIFEST -> R.string.download_error_manifest
+    DownloadError.INTERRUPTED -> R.string.download_error_interrupted
+    DownloadError.UNKNOWN -> R.string.download_error_unknown
+}
+
+@DrawableRes
+private fun emptyIcon(filter: DownloadFilter): Int = when (filter) {
+    DownloadFilter.ALL,
+    DownloadFilter.ACTIVE,
+    DownloadFilter.QUEUED -> R.drawable.ic_download
+
+    DownloadFilter.PAUSED,
+    DownloadFilter.CANCELLED -> R.drawable.ic_pause
+    DownloadFilter.COMPLETED -> R.drawable.ic_check
+    DownloadFilter.FAILED -> R.drawable.ic_close
 }
 
 private fun DownloadFilter.matches(status: DownloadStatus): Boolean = when (this) {
@@ -603,6 +697,9 @@ private fun DownloadsScreenLightPreview() {
     MediaRoTheme(themeMode = ThemeMode.LIGHT) {
         DownloadsScreenContent(
             tasks = previewTasks(),
+            isLoading = false,
+            actionFailed = false,
+            onDismissActionFailure = {},
             onOpenHome = {},
             onOpenTask = {},
             onPause = {},
@@ -620,6 +717,9 @@ private fun DownloadsScreenDarkPreview() {
     MediaRoTheme(themeMode = ThemeMode.DARK) {
         DownloadsScreenContent(
             tasks = previewTasks(),
+            isLoading = false,
+            actionFailed = false,
+            onDismissActionFailure = {},
             onOpenHome = {},
             onOpenTask = {},
             onPause = {},
