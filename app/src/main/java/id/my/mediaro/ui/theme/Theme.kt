@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import id.my.mediaro.domain.model.ThemeMode
-import id.my.mediaro.domain.model.ThemePalette
 
 private val LightColors = lightColorScheme(
     primary = MediaRoPine,
@@ -94,11 +93,9 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF2C352E),
 )
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun MediaRoTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    themePalette: ThemePalette = ThemePalette.DYNAMIC,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {

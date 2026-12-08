@@ -53,7 +53,6 @@ import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.ThemeMode
-import id.my.mediaro.domain.model.ThemePalette
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
 import id.my.mediaro.domain.repository.NetworkConnectivityRepository
@@ -104,8 +103,6 @@ fun MediaRoApp(
     var playerRequest by remember { mutableStateOf<PlayerRequest?>(null) }
     val themeModeFlow = remember(settingsRepository) { settingsRepository.observeThemeMode() }
     val themeMode by themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
-    val themePaletteFlow = remember(settingsRepository) { settingsRepository.observeThemePalette() }
-    val themePalette by themePaletteFlow.collectAsState(initial = ThemePalette.DYNAMIC)
     val smartQualityFlow = remember(settingsRepository) { settingsRepository.observeSmartQuality() }
     val smartQuality by smartQualityFlow.collectAsState(initial = true)
     val networkStatus by networkConnectivityRepository.status.collectAsState()
@@ -310,7 +307,7 @@ fun MediaRoApp(
         }
     }
 
-    MediaRoTheme(themeMode = themeMode, themePalette = themePalette) {
+    MediaRoTheme(themeMode = themeMode) {
         BackHandler(enabled = destination != MediaRoDestination.HOME) {
             destinationName = MediaRoDestination.HOME.name
         }
