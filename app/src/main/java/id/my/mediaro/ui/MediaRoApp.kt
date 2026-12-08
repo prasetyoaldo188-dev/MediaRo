@@ -53,6 +53,7 @@ import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.ThemeMode
+import id.my.mediaro.domain.model.UrlPlatform
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
 import id.my.mediaro.domain.repository.NetworkConnectivityRepository
@@ -64,7 +65,8 @@ import id.my.mediaro.ui.navigation.MediaRoDestination
 import id.my.mediaro.ui.player.MediaRoPlayerScreen
 import id.my.mediaro.ui.screens.downloads.DownloadsScreen
 import id.my.mediaro.ui.screens.files.FilesScreen
-import id.my.mediaro.ui.screens.home.HomeScreen
+import id.my.mediaro.ui.screens.home.PlatformPickerScreen
+import id.my.mediaro.ui.screens.home.PlatformPlaceholderScreen
 import id.my.mediaro.ui.screens.settings.SettingsScreen
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.MediaPermissions
@@ -99,6 +101,7 @@ fun MediaRoApp(
     onDestinationConsumed: () -> Unit = {},
 ) {
     var destinationName by rememberSaveable { mutableStateOf(MediaRoDestination.HOME.name) }
+    var selectedPlatformName by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingClipboardUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var playerRequest by remember { mutableStateOf<PlayerRequest?>(null) }
     val themeModeFlow = remember(settingsRepository) { settingsRepository.observeThemeMode() }
@@ -111,6 +114,11 @@ fun MediaRoApp(
     val destination = remember(destinationName) {
         MediaRoDestination.entries.firstOrNull { it.name == destinationName }
             ?: MediaRoDestination.HOME
+    }
+    val selectedPlatform = remember(selectedPlatformName) {
+        selectedPlatformName?.let { name ->
+            UrlPlatform.entries.firstOrNull { it.name == name }
+        }
     }
     val stateHolder = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
@@ -347,23 +355,22 @@ fun MediaRoApp(
                     ) { target ->
                         stateHolder.SaveableStateProvider(target.name) {
                             when (target) {
-                                MediaRoDestination.HOME -> HomeScreen(
-                                    networkStatus = networkStatus,
-                                    urlDetectionRepository = urlDetectionRepository,
-                                    scraperRepository = scraperRepository,
-                                    smartQualityEnabled = smartQuality,
-                                    sharedUrlText = pendingClipboardUrl ?: sharedUrlText,
-                                    onSharedUrlConsumed = {
-                                        pendingClipboardUrl = null
-                                        onSharedUrlConsumed()
-                                    },
-                                    onDownloadCandidate = { candidate ->
-                                        requestDownload(candidate)
-                                    },
-                                    onDownloadBatch = { candidates ->
-                                        requestDownloads(candidates)
-                                    },
-                                )
+                                MediaRoDestination.HOME -> {
+                                    val platform = selectedPlatform
+                                    if (platform == null) {
+                                        PlatformPickerScreen(
+                                            networkStatus = networkStatus,
+                                            onSelectPlatform = { selected ->
+                                                selectedPlatformName = selected.name
+                                            },
+                                        )
+                                    } else {
+                                        PlatformPlaceholderScreen(
+                                            platform = platform,
+                                            onBack = { selectedPlatformName = null },
+                                        )
+                                    }
+                                }
 
                                 MediaRoDestination.DOWNLOADS -> DownloadsScreen(
                                     repository = downloadTaskRepository,

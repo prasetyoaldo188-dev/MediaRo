@@ -13,6 +13,7 @@
 
     <string name="action_open_home">Buka Beranda</string>
     <string name="action_show_all">Tampilkan semua</string>
+    <string name="action_back">Kembali</string>
     <string name="dialog_close">Tutup</string>
 
     <string name="home_title">Simpan media sosial, tetap di perangkatmu.</string>
