@@ -312,13 +312,17 @@ class SsstikProvider(
     }
 }
 
-private const val SESSION_CONNECT_TIMEOUT_SECONDS = 15L
-private const val SESSION_CALL_TIMEOUT_SECONDS = 25L
+private const val SESSION_CONNECT_TIMEOUT_SECONDS = 5L
+private const val SESSION_READ_TIMEOUT_SECONDS = 8L
+private const val SESSION_WRITE_TIMEOUT_SECONDS = 8L
+private const val SESSION_CALL_TIMEOUT_SECONDS = 10L
 
 private fun defaultSsstikClient(cookieJar: CookieJar): OkHttpClient =
     MediaRoHttpClient.create()
         .newBuilder()
         .cookieJar(cookieJar)
         .connectTimeout(SESSION_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(SESSION_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .writeTimeout(SESSION_WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .callTimeout(SESSION_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()

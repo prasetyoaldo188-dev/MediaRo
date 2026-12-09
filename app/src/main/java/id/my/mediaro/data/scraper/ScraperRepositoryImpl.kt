@@ -29,7 +29,9 @@ import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class ScraperRepositoryImpl(
@@ -41,7 +43,16 @@ class ScraperRepositoryImpl(
         defaultMediaExtractionEngine(htmlMetadataParser),
 ) : ScraperRepository {
     override suspend fun scrape(url: String): ScraperResult = withContext(Dispatchers.IO) {
-        scrapeInternal(url)
+        try {
+            withTimeout(SCRAPE_TIMEOUT_MILLIS) {
+                scrapeInternal(url)
+            }
+        } catch (timeout: TimeoutCancellationException) {
+            ScraperResult.failure(
+                status = ScraperStatus.TIMEOUT,
+                requestUrl = url,
+            )
+        }
     }
 
     private suspend fun scrapeInternal(url: String): ScraperResult {
@@ -191,6 +202,10 @@ class ScraperRepositoryImpl(
 
     private inline fun <reified T : Throwable> Throwable.hasCause(): Boolean =
         generateSequence(this as Throwable?) { it.cause }.any { it is T }
+
+    private companion object {
+        const val SCRAPE_TIMEOUT_MILLIS = 15_000L
+    }
 }
 
 private fun defaultMediaExtractionEngine(parser: HtmlMetadataParser): MediaExtractionEngine {
