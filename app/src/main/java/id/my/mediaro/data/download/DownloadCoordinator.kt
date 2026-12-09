@@ -339,12 +339,14 @@ class DownloadCoordinator(
         } catch (error: Exception) {
             return PreparedRequest(request, DownloadError.PROVIDER_UNAVAILABLE)
         }
-        if (result !is SsstikResult.Success) {
-            return PreparedRequest(request, result.reason.toProviderDownloadError())
+        val success = result as? SsstikResult.Success
+        if (success == null) {
+            val failure = result as SsstikResult.Failure
+            return PreparedRequest(request, failure.reason.toProviderDownloadError())
         }
         val primary = when (request.mediaType) {
-            MediaType.VIDEO -> result.videoUrl
-            MediaType.AUDIO -> result.audioUrl
+            MediaType.VIDEO -> success.videoUrl
+            MediaType.AUDIO -> success.audioUrl
             else -> null
         } ?: return PreparedRequest(request)
         val fallbacks = buildList {
