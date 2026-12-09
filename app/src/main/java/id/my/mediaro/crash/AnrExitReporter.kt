@@ -55,5 +55,5 @@ internal fun formatMainThreadTopFrame(trace: String?): String? {
     return null
 }
 
-private val URL_PATTERN = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://\S+""")
+private val URL_PATTERN = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://[^\s)]+""")
 private const val MAX_SUMMARY_CHARS = 240
