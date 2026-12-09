@@ -141,6 +141,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload release test mapping
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mediaro-release-test-mapping
+          path: app/build/outputs/mapping/releaseTest/mapping.txt
+          if-no-files-found: error
+          retention-days: 30
+
   signed-release:
     name: Build signed release
     if: startsWith(github.ref, 'refs/tags/v')
