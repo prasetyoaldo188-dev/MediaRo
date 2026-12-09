@@ -318,7 +318,7 @@ fun PlatformScreen(
                         url = ""
                         result = null
                         showQualitySheet = false
-                                        scraperViewModel.reset()
+                        scraperViewModel.reset()
                         scraperViewModel.resetBatch()
                         focusManager.clearFocus()
                     },
