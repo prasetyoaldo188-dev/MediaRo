@@ -7,6 +7,7 @@ import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import id.my.mediaro.crash.AnrExitReporter
 import id.my.mediaro.crash.CrashHandler
 import id.my.mediaro.di.AppContainer
 
@@ -20,6 +21,7 @@ class MediaRoApplication : Application(), ImageLoaderFactory {
         CrashHandler.install(this)
         container = AppContainer(this)
         container.recoverDownloads()
+        AnrExitReporter.reportIfNeeded(this)
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)

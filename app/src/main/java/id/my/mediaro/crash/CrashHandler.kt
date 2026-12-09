@@ -18,6 +18,7 @@ object CrashHandler {
     const val EXTRA_LOG_PATH = "mediaro.extra.crash_log_path"
     const val EXTRA_SUMMARY = "mediaro.extra.crash_summary"
     private const val MAX_LOG_CHARS = 64_000
+    private const val ANR_LOG_FILE_NAME = "last-anr.txt"
 
     fun install(context: Context) {
         val appContext = context.applicationContext
@@ -48,6 +49,15 @@ object CrashHandler {
         return runCatching {
             File(path).takeIf { it.isFile }?.readText()?.take(MAX_LOG_CHARS)
         }.getOrNull()
+    }
+
+    fun writeAnrSummary(context: Context, summary: String) {
+        val directory = File(context.filesDir, "crash").apply { mkdirs() }
+        val report = buildString {
+            appendLine("MediaRo ANR report")
+            appendLine("main=$summary")
+        }
+        File(directory, ANR_LOG_FILE_NAME).writeText(report.take(MAX_LOG_CHARS))
     }
 
     private fun writeLog(context: Context, thread: Thread, throwable: Throwable): File {
