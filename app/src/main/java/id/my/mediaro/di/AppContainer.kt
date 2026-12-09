@@ -26,6 +26,7 @@ import id.my.mediaro.data.media.MediaUrlValidator
 import id.my.mediaro.data.media.PlatformMediaExtractorRegistry
 import id.my.mediaro.data.network.connectivity.AndroidNetworkMonitor
 import id.my.mediaro.data.network.http.MediaRoHttpClient
+import id.my.mediaro.data.provider.ScraperProviderTikTokResolver
 import id.my.mediaro.data.provider.SsstikProvider
 import id.my.mediaro.data.repository.DownloadCleanupRepositoryImpl
 import id.my.mediaro.data.repository.DownloadHistoryRepositoryImpl
@@ -41,6 +42,8 @@ import id.my.mediaro.data.scraper.transport.ScraperHttpClient
 import id.my.mediaro.data.update.GitHubUpdateChecker
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
 import id.my.mediaro.domain.model.AppUpdate
+import id.my.mediaro.domain.provider.ScraperProviderFactory
+import id.my.mediaro.domain.provider.ScraperServer
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
 import id.my.mediaro.domain.repository.NetworkConnectivityRepository
@@ -83,6 +86,16 @@ class AppContainer(context: Context) {
     val downloadCleanupRepository = DownloadCleanupRepositoryImpl(database.downloadCleanupDao())
 
     private val ssstikProvider = SsstikProvider()
+    private val scraperProviderFactory = ScraperProviderFactory(
+        servers = listOf(
+            ScraperServer(
+                id = ScraperProviderFactory.DEFAULT_SERVER_ID,
+                label = ssstikProvider.displayName,
+                provider = ssstikProvider,
+            ),
+        ),
+    )
+    private val tikTokLinkResolver = ScraperProviderTikTokResolver(scraperProviderFactory)
 
     private val downloadEngine = DownloadEngine(
         repository = downloadTaskRepository,
@@ -102,7 +115,7 @@ class AppContainer(context: Context) {
         notifier = downloadNotificationManager,
         executor = downloadEngine,
         cleanupRepository = downloadCleanupRepository,
-        tikTokLinkResolver = ssstikProvider,
+        tikTokLinkResolver = tikTokLinkResolver,
     )
 
     fun recoverDownloads() {

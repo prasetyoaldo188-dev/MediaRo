@@ -5,6 +5,9 @@ import id.my.mediaro.data.download.scheduler.DownloadScheduler
 import id.my.mediaro.data.download.storage.DownloadStorage
 import id.my.mediaro.data.download.storage.DownloadStorageTarget
 import id.my.mediaro.data.download.storage.StoredDownload
+import id.my.mediaro.data.provider.SsstikFailureReason
+import id.my.mediaro.data.provider.SsstikResult
+import id.my.mediaro.data.provider.TikTokDownloadLinkResolver
 import id.my.mediaro.domain.model.DownloadError
 import id.my.mediaro.domain.model.DownloadRequest
 import id.my.mediaro.domain.model.DownloadStateMachine
@@ -13,6 +16,7 @@ import id.my.mediaro.domain.model.DownloadTask
 import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.model.MediaFormat
 import id.my.mediaro.domain.model.MediaType
+import id.my.mediaro.domain.model.UrlPlatform
 import id.my.mediaro.domain.repository.DownloadCreateResult
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
@@ -35,6 +39,36 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DownloadCoordinatorTest {
+    @Test
+    fun providerFailureFallsBackAndReportsProviderError() = runTest {
+        val repository = FakeTaskRepository()
+        val coordinator = coordinator(
+            repository = repository,
+            executor = FailingExecutor(repository, DownloadError.NETWORK_UNAVAILABLE),
+            resolver = FakeResolver(
+                SsstikResult.Failure(SsstikFailureReason.RATE_LIMITED),
+            ),
+        )
+        val request = DownloadRequest(
+            sourceUrl = "https://cdn.example.com/original.mp4",
+            displayName = "video.mp4",
+            sourceHost = "cdn.example.com",
+            mediaType = MediaType.VIDEO,
+            format = MediaFormat.MP4,
+            mimeType = "video/mp4",
+            platform = UrlPlatform.TIKTOK,
+            pageUrl = "https://www.tiktok.com/@user/video/123",
+        )
+
+        val task = coordinator.start(request)
+        coordinator.startJob(task.id, this)
+        advanceUntilIdle()
+
+        assertEquals("https://cdn.example.com/original.mp4", repository.createdRequests.single().sourceUrl)
+        assertEquals(DownloadStatus.FAILED, repository.tasks.getValue(task.id).status)
+        assertEquals(DownloadError.PROVIDER_UNAVAILABLE, repository.tasks.getValue(task.id).error)
+    }
+
     @Test
     fun boundsConcurrentExecutionsAndQueuesTheRest() = runTest {
         val executor = GatedExecutor()
@@ -711,6 +745,7 @@ class DownloadCoordinatorTest {
         notifier: FakeNotifier = FakeNotifier(),
         cleanup: FakeCleanupRepository = FakeCleanupRepository(),
         executor: DownloadTaskExecutor,
+        resolver: TikTokDownloadLinkResolver? = null,
     ) = DownloadCoordinator(
         repository = repository,
         historyRepository = history,
@@ -719,6 +754,7 @@ class DownloadCoordinatorTest {
         notifier = notifier,
         executor = executor,
         cleanupRepository = cleanup,
+        tikTokLinkResolver = resolver,
         currentTimeMillis = { 1_000L },
         cleanupDispatcher = Dispatchers.Unconfined,
     )
@@ -764,6 +800,28 @@ class DownloadCoordinatorTest {
         }
     }
 
+    private class FailingExecutor(
+        private val repository: FakeTaskRepository,
+        private val error: DownloadError,
+    ) : DownloadTaskExecutor {
+        override suspend fun execute(taskId: String) {
+            val task = repository.getById(taskId) ?: return
+            repository.updateStatus(
+                id = taskId,
+                status = DownloadStatus.FAILED,
+                error = error,
+                retryCount = task.retryCount,
+                updatedAtEpochMillis = 2L,
+            )
+        }
+    }
+
+    private class FakeResolver(
+        private val result: SsstikResult,
+    ) : TikTokDownloadLinkResolver {
+        override suspend fun resolve(videoPageUrl: String, locale: String): SsstikResult = result
+    }
+
     private class FakeScheduler : DownloadScheduler {
         val scheduled = mutableListOf<String>()
         val cancelled = mutableListOf<String>()
@@ -799,6 +857,7 @@ class DownloadCoordinatorTest {
 
     private class FakeTaskRepository(vararg initial: DownloadTask) : DownloadTaskRepository {
         val tasks = initial.associateByTo(linkedMapOf()) { it.id }
+        val createdRequests = mutableListOf<DownloadRequest>()
         var interrupted = emptyList<DownloadTask>()
 
         override fun observeAll(): Flow<List<DownloadTask>> = flowOf(tasks.values.toList())
@@ -808,8 +867,34 @@ class DownloadCoordinatorTest {
         override suspend fun create(request: DownloadRequest): DownloadTask =
             error("create tidak dipakai")
 
-        override suspend fun createIfAbsent(request: DownloadRequest): DownloadCreateResult =
-            error("createIfAbsent tidak dipakai")
+        override suspend fun createIfAbsent(request: DownloadRequest): DownloadCreateResult {
+            createdRequests += request
+            val created = DownloadTask(
+                id = "task-${tasks.size + 1}",
+                displayName = request.displayName,
+                sourceHost = request.sourceHost,
+                mediaType = request.mediaType,
+                format = request.format,
+                mimeType = request.mimeType,
+                sourceUrl = request.sourceUrl,
+                status = DownloadStatus.QUEUED,
+                totalBytes = null,
+                downloadedBytes = 0L,
+                destinationUri = null,
+                partialPath = null,
+                etag = null,
+                lastModified = null,
+                contentType = null,
+                error = null,
+                retryCount = 0,
+                createdAtEpochMillis = 1L,
+                updatedAtEpochMillis = 1L,
+                completedAtEpochMillis = null,
+                fallbackUrls = request.fallbackUrls,
+            )
+            tasks[created.id] = created
+            return DownloadCreateResult(created, created = true)
+        }
 
         override suspend fun updateProgress(
             id: String,

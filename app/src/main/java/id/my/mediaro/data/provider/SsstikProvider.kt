@@ -9,7 +9,9 @@ import id.my.mediaro.domain.model.MediaStream
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.PlatformType
 import id.my.mediaro.domain.provider.ScraperProvider
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +24,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.jsoup.Jsoup
 
 sealed interface SsstikResult {
@@ -46,7 +49,14 @@ enum class SsstikFailureReason {
     INVALID_LINK,
     UNEXPECTED_RESPONSE,
     NETWORK_ERROR,
+    TIMEOUT,
+    RESPONSE_TOO_LARGE,
 }
+
+class SsstikProviderException(
+    val reason: SsstikFailureReason,
+    message: String,
+) : IOException(message)
 
 interface TikTokDownloadLinkResolver {
     suspend fun resolve(
@@ -84,7 +94,12 @@ class SsstikProvider(
                     }
                 }
                 if (streams.isEmpty()) {
-                    Result.failure(IllegalStateException("Media tidak ditemukan."))
+                    Result.failure(
+                        SsstikProviderException(
+                            reason = SsstikFailureReason.UNEXPECTED_RESPONSE,
+                            message = SsstikFailureReason.UNEXPECTED_RESPONSE.userMessage(),
+                        ),
+                    )
                 } else {
                     Result.success(
                         MediaResponse(
@@ -97,7 +112,10 @@ class SsstikProvider(
             }
 
             is SsstikResult.Failure -> Result.failure(
-                IllegalStateException("Gagal mengambil media: ${result.reason.name}"),
+                SsstikProviderException(
+                    reason = result.reason,
+                    message = result.reason.userMessage(),
+                ),
             )
         }
     }
@@ -110,6 +128,10 @@ class SsstikProvider(
             ?: return@withContext SsstikResult.Failure(SsstikFailureReason.INVALID_INPUT)
         try {
             resolveInternal(pageUrl, locale.ifBlank { DEFAULT_LOCALE })
+        } catch (error: SsstikResponseTooLargeException) {
+            SsstikResult.Failure(SsstikFailureReason.RESPONSE_TOO_LARGE)
+        } catch (error: InterruptedIOException) {
+            SsstikResult.Failure(SsstikFailureReason.TIMEOUT)
         } catch (error: IOException) {
             SsstikResult.Failure(SsstikFailureReason.NETWORK_ERROR)
         }
@@ -131,7 +153,7 @@ class SsstikProvider(
                     httpStatus = response.code,
                 )
             }
-            val token = extractToken(response.body.string())
+            val token = extractToken(readBody(response, MAX_PROVIDER_RESPONSE_BYTES))
                 ?: return@execute SsstikResult.Failure(SsstikFailureReason.TOKEN_MISSING)
             convert(pageUrl, locale, token)
         }
@@ -174,7 +196,7 @@ class SsstikProvider(
                     httpStatus = response.code,
                 )
             }
-            val html = response.body.string()
+            val html = readBody(response, MAX_PROVIDER_RESPONSE_BYTES)
             if (html.contains(RICKROLL_MARKER)) {
                 return@execute SsstikResult.Failure(
                     reason = SsstikFailureReason.INVALID_LINK,
@@ -254,6 +276,28 @@ class SsstikProvider(
     private fun <T> execute(request: Request, block: (okhttp3.Response) -> T): T =
         client.newCall(request).execute().use(block)
 
+    private fun readBody(response: Response, maxBytes: Long): String {
+        val body = response.body
+        if (body.contentLength() > maxBytes) {
+            throw SsstikResponseTooLargeException()
+        }
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(BODY_BUFFER_BYTES)
+        body.byteStream().use { input ->
+            var total = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                total += read
+                if (total > maxBytes) {
+                    throw SsstikResponseTooLargeException()
+                }
+                output.write(buffer, 0, read)
+            }
+        }
+        return output.toByteArray().toString(Charsets.UTF_8)
+    }
+
     private fun origin(): String {
         val defaultPort = if (baseUrl.isHttps) HTTPS_PORT else HTTP_PORT
         return if (baseUrl.port == defaultPort) {
@@ -312,6 +356,26 @@ class SsstikProvider(
     }
 }
 
+private class SsstikResponseTooLargeException : IOException()
+
+internal fun SsstikFailureReason.userMessage(): String = when (this) {
+    SsstikFailureReason.INVALID_INPUT -> "Tautan TikTok tidak valid."
+    SsstikFailureReason.INVALID_LINK ->
+        "Layanan pengambil tautan tidak menemukan media untuk tautan ini. Pastikan video publik dan coba lagi."
+    SsstikFailureReason.RATE_LIMITED ->
+        "Layanan pengambil tautan sedang membatasi permintaan. Coba lagi nanti."
+    SsstikFailureReason.NETWORK_ERROR,
+    SsstikFailureReason.TIMEOUT -> "Layanan pengambil tautan tidak bisa dijangkau. Periksa jaringan lalu coba lagi."
+
+    SsstikFailureReason.LANDING_FAILED,
+    SsstikFailureReason.TOKEN_MISSING,
+    SsstikFailureReason.CONVERT_FAILED,
+    SsstikFailureReason.UNEXPECTED_RESPONSE,
+    SsstikFailureReason.RESPONSE_TOO_LARGE -> "Layanan pengambil tautan sedang bermasalah. Coba lagi nanti."
+}
+
+private const val MAX_PROVIDER_RESPONSE_BYTES = 1L * 1024L * 1024L
+private const val BODY_BUFFER_BYTES = 16 * 1024
 private const val SESSION_CONNECT_TIMEOUT_SECONDS = 5L
 private const val SESSION_READ_TIMEOUT_SECONDS = 8L
 private const val SESSION_WRITE_TIMEOUT_SECONDS = 8L

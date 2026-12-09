@@ -18,6 +18,7 @@ enum class DownloadError {
     ENCRYPTION_ERROR,
     UNSUPPORTED_MANIFEST,
     INTERRUPTED,
+    PROVIDER_UNAVAILABLE,
     UNKNOWN,
     ;
 

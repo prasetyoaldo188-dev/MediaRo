@@ -157,6 +157,31 @@ class SsstikProviderTest {
     }
 
     @Test
+    fun reportsOversizedResponse() = runTest {
+        val server = MockWebServer()
+        val certificates = certificates()
+        server.useHttps(certificates.server.sslSocketFactory())
+        server.start()
+        try {
+            server.enqueue(htmlResponse("a".repeat(1_048_577)))
+            val provider = provider(
+                server,
+                certificates.client,
+                SsstikProvider.InMemoryCookieJar(),
+            )
+
+            val result = provider.resolve(pageUrl, "id")
+
+            assertEquals(
+                SsstikFailureReason.RESPONSE_TOO_LARGE,
+                (result as SsstikResult.Failure).reason,
+            )
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
     fun rejectsNonTikTokPageUrlWithoutNetwork() = runTest {
         val server = MockWebServer()
         val certificates = certificates()

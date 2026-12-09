@@ -4,6 +4,7 @@ import id.my.mediaro.data.download.engine.DownloadFailure
 import id.my.mediaro.data.download.notification.DownloadNotifier
 import id.my.mediaro.data.download.scheduler.DownloadScheduler
 import id.my.mediaro.data.download.storage.DownloadStorage
+import id.my.mediaro.data.provider.SsstikFailureReason
 import id.my.mediaro.data.provider.SsstikResult
 import id.my.mediaro.data.provider.TikTokDownloadLinkResolver
 import id.my.mediaro.domain.model.DownloadError
@@ -49,6 +50,7 @@ class DownloadCoordinator(
 ) {
     private val jobs = ConcurrentHashMap<String, Job>()
     private val taskLocks = ConcurrentHashMap<String, Mutex>()
+    private val providerFailures = ConcurrentHashMap<String, DownloadError>()
     private val downloadSlots = Semaphore(MAX_CONCURRENT_DOWNLOADS)
     private val cleanup = DownloadCleanupManager(
         repository = repository,
@@ -65,8 +67,11 @@ class DownloadCoordinator(
 
     suspend fun start(request: DownloadRequest): DownloadTask {
         val prepared = prepareRequest(request)
-        val creation = repository.createIfAbsent(prepared)
+        val creation = repository.createIfAbsent(prepared.request)
         val task = creation.task
+        if (creation.created) {
+            prepared.providerError?.let { providerFailures[task.id] = it }
+        }
         if (!creation.created) {
             when {
                 task.status.canResume -> resume(task.id)
@@ -100,7 +105,13 @@ class DownloadCoordinator(
                     }
                     if (!admitted) return@launch
                     downloadSlots.withPermit {
-                        executor.execute(taskId)
+                        try {
+                            executor.execute(taskId)
+                            applyProviderFailure(taskId)
+                        } catch (error: Throwable) {
+                            providerFailures.remove(taskId)
+                            throw error
+                        }
                     }
                 } finally {
                     synchronized(this@DownloadCoordinator) {
@@ -207,6 +218,7 @@ class DownloadCoordinator(
 
     suspend fun cancel(taskId: String) {
         withTaskLock(taskId) {
+            providerFailures.remove(taskId)
             val task = repository.getById(taskId) ?: return@withTaskLock
             if (!task.status.canCancel) return@withTaskLock
             jobs.remove(taskId)?.cancelAndJoin()
@@ -244,6 +256,7 @@ class DownloadCoordinator(
 
     suspend fun delete(taskId: String) {
         withTaskLock(taskId) {
+            providerFailures.remove(taskId)
             val task = repository.getById(taskId)
             jobs.remove(taskId)?.cancelAndJoin()
             val latest = repository.getById(taskId) ?: task
@@ -312,24 +325,28 @@ class DownloadCoordinator(
         }
     }
 
-    private suspend fun prepareRequest(request: DownloadRequest): DownloadRequest {
-        val resolver = tikTokLinkResolver ?: return request
-        if (request.platform != UrlPlatform.TIKTOK) return request
-        if (request.mediaType != MediaType.VIDEO && request.mediaType != MediaType.AUDIO) return request
-        val pageUrl = request.pageUrl?.takeIf { it.isNotBlank() } ?: return request
+    private suspend fun prepareRequest(request: DownloadRequest): PreparedRequest {
+        val resolver = tikTokLinkResolver ?: return PreparedRequest(request)
+        if (request.platform != UrlPlatform.TIKTOK) return PreparedRequest(request)
+        if (request.mediaType != MediaType.VIDEO && request.mediaType != MediaType.AUDIO) {
+            return PreparedRequest(request)
+        }
+        val pageUrl = request.pageUrl?.takeIf { it.isNotBlank() } ?: return PreparedRequest(request)
         val result = try {
             resolver.resolve(pageUrl, tikTokLocale)
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
             throw cancellation
         } catch (error: Exception) {
-            return request
+            return PreparedRequest(request, DownloadError.PROVIDER_UNAVAILABLE)
         }
-        if (result !is SsstikResult.Success) return request
+        if (result !is SsstikResult.Success) {
+            return PreparedRequest(request, result.reason.toProviderDownloadError())
+        }
         val primary = when (request.mediaType) {
             MediaType.VIDEO -> result.videoUrl
             MediaType.AUDIO -> result.audioUrl
             else -> null
-        } ?: return request
+        } ?: return PreparedRequest(request)
         val fallbacks = buildList {
             add(request.sourceUrl)
             addAll(request.fallbackUrls)
@@ -340,7 +357,34 @@ class DownloadCoordinator(
             .distinct()
             .take(MAX_PROVIDER_FALLBACKS)
             .toList()
-        return request.copy(sourceUrl = primary, fallbackUrls = fallbacks)
+        return PreparedRequest(request.copy(sourceUrl = primary, fallbackUrls = fallbacks))
+    }
+
+    private suspend fun applyProviderFailure(taskId: String) {
+        val error = providerFailures.remove(taskId) ?: return
+        val task = repository.getById(taskId) ?: return
+        if (task.status != DownloadStatus.FAILED) return
+        if (task.error !in PROVIDER_OVERWRITABLE_ERRORS) return
+        repository.updateStatus(
+            id = taskId,
+            status = DownloadStatus.FAILED,
+            error = error,
+            retryCount = task.retryCount,
+            updatedAtEpochMillis = currentTimeMillis(),
+        )
+    }
+
+    private fun SsstikFailureReason.toProviderDownloadError(): DownloadError? = when (this) {
+        SsstikFailureReason.INVALID_INPUT -> null
+        SsstikFailureReason.INVALID_LINK -> DownloadError.EXPIRED_LINK
+        SsstikFailureReason.LANDING_FAILED,
+        SsstikFailureReason.TOKEN_MISSING,
+        SsstikFailureReason.CONVERT_FAILED,
+        SsstikFailureReason.RATE_LIMITED,
+        SsstikFailureReason.UNEXPECTED_RESPONSE,
+        SsstikFailureReason.NETWORK_ERROR,
+        SsstikFailureReason.TIMEOUT,
+        SsstikFailureReason.RESPONSE_TOO_LARGE -> DownloadError.PROVIDER_UNAVAILABLE
     }
 
     private fun scheduleSafely(task: DownloadTask): Boolean =
@@ -351,6 +395,7 @@ class DownloadCoordinator(
     }
 
     private suspend fun failScheduling(task: DownloadTask): DownloadTask {
+        providerFailures.remove(task.id)
         repository.updateStatus(
             id = task.id,
             status = DownloadStatus.FAILED,
@@ -365,8 +410,25 @@ class DownloadCoordinator(
 
     fun activeJob(taskId: String): Job? = jobs[taskId]
 
+    private data class PreparedRequest(
+        val request: DownloadRequest,
+        val providerError: DownloadError? = null,
+    )
+
     private companion object {
         const val MAX_CONCURRENT_DOWNLOADS = 2
         const val MAX_PROVIDER_FALLBACKS = 4
+
+        val PROVIDER_OVERWRITABLE_ERRORS = setOf(
+            DownloadError.INVALID_URL,
+            DownloadError.UNSAFE_URL,
+            DownloadError.DNS_REJECTED,
+            DownloadError.REDIRECT_REJECTED,
+            DownloadError.NETWORK_UNAVAILABLE,
+            DownloadError.TIMEOUT,
+            DownloadError.HTTP_ERROR,
+            DownloadError.ACCESS_RESTRICTED,
+            DownloadError.EXPIRED_LINK,
+        )
     }
 }
