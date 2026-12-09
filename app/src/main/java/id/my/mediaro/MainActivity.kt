@@ -16,6 +16,7 @@ import id.my.mediaro.ui.MediaRoApp
 import id.my.mediaro.ui.components.AppUpdateDialog
 import id.my.mediaro.util.ClipboardUrlDetector
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -44,17 +45,6 @@ class MainActivity : ComponentActivity() {
         sharedUrlText.value = SharedTextExtractor.extractText(this, intent)
         requestedDestination.value = intent.getStringExtra(EXTRA_DESTINATION)
         requestedDownloadTaskId.value = intent.getStringExtra(EXTRA_DOWNLOAD_TASK_ID)
-        if (savedInstanceState == null) {
-            lifecycleScope.launch {
-                availableUpdate.value = try {
-                    container.appUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (_: Exception) {
-                    null
-                }
-            }
-        }
         setContent {
             MediaRoApp(
                 settingsRepository = container.settingsRepository,
@@ -86,6 +76,18 @@ class MainActivity : ComponentActivity() {
                     update = update,
                     onDismiss = { availableUpdate.value = null },
                 )
+            }
+        }
+        if (savedInstanceState == null) {
+            lifecycleScope.launch {
+                delay(UPDATE_CHECK_START_DELAY_MILLIS)
+                availableUpdate.value = try {
+                    container.checkForUpdateIfDue(BuildConfig.VERSION_NAME)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    null
+                }
             }
         }
     }
@@ -134,5 +136,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_DESTINATION = "mediaro.extra.destination"
         const val EXTRA_DOWNLOAD_TASK_ID = "mediaro.extra.download_task_id"
+        private const val UPDATE_CHECK_START_DELAY_MILLIS = 500L
     }
 }

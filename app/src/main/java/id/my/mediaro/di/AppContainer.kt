@@ -40,7 +40,7 @@ import id.my.mediaro.data.scraper.transport.OkHttpScraperTransport
 import id.my.mediaro.data.scraper.transport.ScraperHttpClient
 import id.my.mediaro.data.update.GitHubUpdateChecker
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
-import id.my.mediaro.domain.repository.AppUpdateRepository
+import id.my.mediaro.domain.model.AppUpdate
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
 import id.my.mediaro.domain.repository.NetworkConnectivityRepository
@@ -51,7 +51,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
+import kotlinx.coroutines.withContext
 
 class AppContainer(context: Context) {
     private val applicationContext = context.applicationContext
@@ -118,12 +118,27 @@ class AppContainer(context: Context) {
 
     val urlDetectionRepository: UrlDetectionRepository = UrlDetectionRepositoryImpl()
 
-    val httpClient: OkHttpClient = MediaRoHttpClient.create()
+    private val httpClient by lazy { MediaRoHttpClient.create() }
 
-    val appUpdateChecker: AppUpdateRepository = GitHubUpdateChecker(
-        client = httpClient,
-        userAgent = "MediaRo/${BuildConfig.VERSION_NAME} (+https://github.com/prasetyoaldo188-dev/MediaRo)",
-    )
+    private val appUpdateChecker by lazy {
+        GitHubUpdateChecker(
+            client = httpClient,
+            userAgent = "MediaRo/${BuildConfig.VERSION_NAME} (+https://github.com/prasetyoaldo188-dev/MediaRo)",
+        )
+    }
+
+    suspend fun checkForUpdateIfDue(
+        currentVersion: String,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): AppUpdate? = withContext(Dispatchers.IO) {
+        val lastChecked = themePreferences.readLastUpdateCheckEpochMillis()
+        val elapsed = lastChecked?.let { nowMillis - it }
+        if (elapsed != null && elapsed >= 0 && elapsed < UPDATE_CHECK_INTERVAL_MILLIS) {
+            return@withContext null
+        }
+        themePreferences.setLastUpdateCheckEpochMillis(nowMillis)
+        appUpdateChecker.checkForUpdate(currentVersion)
+    }
 
     private val scraperHttpClient = ScraperHttpClient.create()
     private val htmlMetadataParser = HtmlMetadataParser()
@@ -147,4 +162,8 @@ class AppContainer(context: Context) {
         htmlMetadataParser = htmlMetadataParser,
         mediaExtractionEngine = mediaExtractionEngine,
     )
+
+    private companion object {
+        const val UPDATE_CHECK_INTERVAL_MILLIS = 6L * 60L * 60L * 1000L
+    }
 }

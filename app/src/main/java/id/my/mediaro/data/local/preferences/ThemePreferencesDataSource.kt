@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import id.my.mediaro.domain.model.ThemeMode
@@ -15,12 +16,14 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 internal val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
 internal val THEME_PALETTE_KEY = stringPreferencesKey("theme_palette")
 internal val SMART_QUALITY_KEY = booleanPreferencesKey("smart_quality")
 internal val CLIPBOARD_DETECTION_ENABLED_KEY = booleanPreferencesKey("clipboard_detection_enabled")
+internal val LAST_UPDATE_CHECK_EPOCH_MILLIS_KEY = longPreferencesKey("last_update_check_epoch_millis")
 
 class ThemePreferencesDataSource(
     private val dataStore: DataStore<Preferences>,
@@ -71,6 +74,15 @@ class ThemePreferencesDataSource(
     suspend fun setClipboardDetectionEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[CLIPBOARD_DETECTION_ENABLED_KEY] = enabled
+        }
+    }
+
+    suspend fun readLastUpdateCheckEpochMillis(): Long? =
+        preferences.first()[LAST_UPDATE_CHECK_EPOCH_MILLIS_KEY]
+
+    suspend fun setLastUpdateCheckEpochMillis(epochMillis: Long) {
+        dataStore.edit { preferences ->
+            preferences[LAST_UPDATE_CHECK_EPOCH_MILLIS_KEY] = epochMillis
         }
     }
 

@@ -3,6 +3,7 @@ package id.my.mediaro.data.update
 import id.my.mediaro.domain.model.AppUpdate
 import id.my.mediaro.domain.repository.AppUpdateRepository
 import id.my.mediaro.domain.usecase.VersionComparator
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -13,10 +14,18 @@ import okhttp3.Request
 import org.json.JSONObject
 
 class GitHubUpdateChecker(
-    private val client: OkHttpClient,
+    client: OkHttpClient,
     private val endpoint: HttpUrl = DEFAULT_ENDPOINT,
     private val userAgent: String = DEFAULT_USER_AGENT,
+    timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) : AppUpdateRepository {
+    private val updateClient: OkHttpClient = client.newBuilder()
+        .callTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+        .connectTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+        .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+        .writeTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+        .build()
+
     override suspend fun checkForUpdate(currentVersion: String): AppUpdate? =
         withContext(Dispatchers.IO) {
             val request = Request.Builder()
@@ -26,7 +35,7 @@ class GitHubUpdateChecker(
                 .get()
                 .build()
             runCatching {
-                client.newCall(request).execute().use { response ->
+                updateClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return@use null
                     parseRelease(response.body.string(), currentVersion)
                 }
@@ -52,5 +61,6 @@ class GitHubUpdateChecker(
             "https://api.github.com/repos/prasetyoaldo188-dev/MediaRo/releases/latest"
                 .toHttpUrl()
         const val DEFAULT_USER_AGENT = "MediaRo-Android"
+        const val DEFAULT_TIMEOUT_MILLIS = 5_000L
     }
 }
