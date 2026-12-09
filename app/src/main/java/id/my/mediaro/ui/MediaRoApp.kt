@@ -63,7 +63,6 @@ import id.my.mediaro.ui.components.MediaRoNavigationDirection
 import id.my.mediaro.ui.components.mediaRoNavigationTransform
 import id.my.mediaro.ui.components.rememberMediaRoReducedMotion
 import id.my.mediaro.ui.navigation.MediaRoDestination
-import id.my.mediaro.ui.player.MediaRoPlayerScreen
 import id.my.mediaro.ui.screens.downloads.DownloadsScreen
 import id.my.mediaro.ui.screens.files.FilesScreen
 import id.my.mediaro.ui.screens.home.PlatformPickerScreen
@@ -74,12 +73,6 @@ import id.my.mediaro.util.MediaPermissions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private data class PlayerRequest(
-    val uri: String,
-    val mimeType: String?,
-    val displayName: String,
-)
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -105,7 +98,6 @@ fun MediaRoApp(
     var destinationName by rememberSaveable { mutableStateOf(MediaRoDestination.HOME.name) }
     var selectedPlatform by rememberSaveable { mutableStateOf<UrlPlatform?>(null) }
     var pendingClipboardUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    var playerRequest by remember { mutableStateOf<PlayerRequest?>(null) }
     val themeModeFlow = remember(settingsRepository) { settingsRepository.observeThemeMode() }
     val themeMode by themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
     val smartQualityFlow = remember(settingsRepository) { settingsRepository.observeSmartQuality() }
@@ -165,7 +157,7 @@ fun MediaRoApp(
         }
     }
 
-    fun openMedia(uriValue: String?, mimeType: String?, displayName: String) {
+    fun openMedia(uriValue: String?, mimeType: String?) {
         val uri = uriValue?.takeIf { it.isNotBlank() }?.let(Uri::parse) ?: return
         scope.launch {
             val availability = withContext(Dispatchers.IO) {
@@ -179,15 +171,7 @@ fun MediaRoApp(
                 snackbarHostState.showSnackbar(openMissingMessage)
                 return@launch
             }
-            if (isPlayable(mimeType, displayName)) {
-                playerRequest = PlayerRequest(
-                    uri = uri.toString(),
-                    mimeType = mimeType,
-                    displayName = displayName,
-                )
-            } else {
-                openExternally(uri, mimeType)
-            }
+            openExternally(uri, mimeType)
         }
     }
 
@@ -451,7 +435,6 @@ fun MediaRoApp(
                                             task.destinationUri,
                                             task.contentType?.takeIf { it.isNotBlank() }
                                                 ?: task.mimeType,
-                                            task.displayName,
                                         )
                                     },
                                 )
@@ -506,39 +489,6 @@ fun MediaRoApp(
                     }
                 }
             }
-
-            playerRequest?.let { request ->
-                MediaRoPlayerScreen(
-                    mediaUri = request.uri,
-                    mimeType = request.mimeType,
-                    displayName = request.displayName,
-                    onClose = { playerRequest = null },
-                )
-            }
         }
     }
 }
-
-private fun isPlayable(mimeType: String?, displayName: String): Boolean {
-    val normalized = mimeType?.lowercase().orEmpty()
-    if (normalized.startsWith("video/") || normalized.startsWith("audio/")) return true
-    val extension = displayName.substringAfterLast('.', "").lowercase()
-    return extension in PLAYABLE_EXTENSIONS
-}
-
-private val PLAYABLE_EXTENSIONS = setOf(
-    "mp4",
-    "m4v",
-    "mkv",
-    "webm",
-    "mov",
-    "3gp",
-    "ts",
-    "mp3",
-    "m4a",
-    "aac",
-    "ogg",
-    "opus",
-    "wav",
-    "flac",
-)

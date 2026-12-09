@@ -34,13 +34,6 @@
     <string name="home_media_untitled">Media tanpa judul</string>
     <string name="home_no_hd_title">Kualitas HD belum tersedia</string>
     <string name="home_no_hd_body">MediaRo hanya menampilkan video 720p ke atas. Coba tautan lain atau sumber yang menyediakan kualitas lebih tinggi.</string>
-    <string name="home_preview_play">Putar pratinjau</string>
-    <string name="home_preview_close">Tutup pratinjau</string>
-    <string name="home_preview_hint">Hanya pratinjau. Unduh untuk menonton penuh.</string>
-    <string name="home_preview_ended">Pratinjau berhenti otomatis. Unduh untuk menonton penuh.</string>
-    <string name="home_preview_badge">5 detik</string>
-    <string name="home_preview_error">Pratinjau tidak dapat diputar</string>
-    <string name="home_preview_error_body">Tautan media mungkin sudah kedaluwarsa. Periksa tautan lagi lalu coba unduh.</string>
 
     <string name="url_multiple_select">Pilih</string>
 

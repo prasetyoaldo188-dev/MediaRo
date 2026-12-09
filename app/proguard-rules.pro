@@ -22,8 +22,8 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 
-# Media3 uses reflection for extractor/renderer discovery.
--dontwarn androidx.media3.**
+# jsoup is called directly and uses no reflection-based service discovery.
+-dontwarn org.jsoup.**
 
-# Coil video frame decoder.
+# Coil uses reflection only for optional integrations; its consumer rules cover the rest.
 -dontwarn coil.**

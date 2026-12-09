@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
@@ -83,7 +82,6 @@ import id.my.mediaro.R
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
 import id.my.mediaro.domain.model.DetectedUrl
 import id.my.mediaro.domain.model.MediaCandidate
-import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.NetworkState
 import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.ScraperResult
@@ -110,7 +108,6 @@ import id.my.mediaro.ui.components.MediaRoStatusTag
 import id.my.mediaro.ui.components.MediaRoStatusTone
 import id.my.mediaro.ui.components.MediaRoTopBar
 import id.my.mediaro.ui.components.MediaRoUrlResultCard
-import id.my.mediaro.ui.components.MediaRoVideoPreviewDialog
 import id.my.mediaro.ui.components.urlPlatformIconRes
 import id.my.mediaro.ui.theme.MediaRoMediaScrim
 import id.my.mediaro.ui.theme.MediaRoOnMediaScrim
@@ -159,14 +156,12 @@ fun PlatformScreen(
     }
     var showQualitySheet by rememberSaveable { mutableStateOf(false) }
     var lastAutoSheetResult by rememberSaveable { mutableStateOf<String?>(null) }
-    var previewRequest by remember { mutableStateOf<PreviewRequest?>(null) }
 
     fun analyze(input: String) {
         val trimmed = input.trim()
         focusManager.clearFocus()
         showQualitySheet = false
         lastAutoSheetResult = null
-        previewRequest = null
         if (trimmed.isEmpty()) {
             result = null
             scraperViewModel.reset()
@@ -193,7 +188,6 @@ fun PlatformScreen(
         focusManager.clearFocus()
         showQualitySheet = false
         lastAutoSheetResult = null
-        previewRequest = null
         if (trimmed.isEmpty()) {
             result = null
             scraperViewModel.resetBatch()
@@ -324,8 +318,7 @@ fun PlatformScreen(
                         url = ""
                         result = null
                         showQualitySheet = false
-                        previewRequest = null
-                        scraperViewModel.reset()
+                                        scraperViewModel.reset()
                         scraperViewModel.resetBatch()
                         focusManager.clearFocus()
                     },
@@ -404,9 +397,6 @@ fun PlatformScreen(
                             hero?.let { media ->
                                 HeroSection(
                                     media = media,
-                                    onPlay = { candidate ->
-                                        previewRequest = PreviewRequest(candidate.url, media.title)
-                                    },
                                     onChooseQuality = { showQualitySheet = true },
                                 )
                             }
@@ -504,13 +494,6 @@ fun PlatformScreen(
         }
     }
 
-    previewRequest?.let { request ->
-        MediaRoVideoPreviewDialog(
-            mediaUrl = request.url,
-            title = request.title,
-            onDismiss = { previewRequest = null },
-        )
-    }
 }
 
 @Composable
@@ -744,7 +727,6 @@ private fun HeroShimmerCard(onCancel: () -> Unit) {
 @Composable
 private fun HeroSection(
     media: HeroMedia,
-    onPlay: (MediaCandidate) -> Unit,
     onChooseQuality: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -769,10 +751,7 @@ private fun HeroSection(
     }.joinToString(" · ")
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        HeroMediaCard(
-            media = media,
-            onPlay = onPlay,
-        )
+        HeroMediaCard(media = media)
         if (metadata.isNotBlank()) {
             Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
             Text(
@@ -797,14 +776,7 @@ private fun HeroSection(
 }
 
 @Composable
-private fun HeroMediaCard(
-    media: HeroMedia,
-    onPlay: (MediaCandidate) -> Unit,
-) {
-    val haptics = LocalHapticFeedback.current
-    val previewCandidate = media.previewCandidate
-    val canPreview = previewCandidate?.mediaType == MediaType.VIDEO
-
+private fun HeroMediaCard(media: HeroMedia) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -855,29 +827,6 @@ private fun HeroMediaCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MediaRoOnMediaScrim,
                 )
-            }
-
-            if (canPreview && previewCandidate != null) {
-                Surface(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onPlay(previewCandidate)
-                    },
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(64.dp),
-                    shape = CircleShape,
-                    color = MediaRoMediaScrim.copy(alpha = 0.56f),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_play),
-                            contentDescription = stringResource(R.string.home_preview_play),
-                            tint = MediaRoOnMediaScrim,
-                            modifier = Modifier.size(30.dp),
-                        )
-                    }
-                }
             }
 
             Text(
@@ -1162,11 +1111,6 @@ private fun UrlDetectionStatus.canAutoExtract(): Boolean =
     this == UrlDetectionStatus.RECOGNIZED ||
         this == UrlDetectionStatus.VALID ||
         this == UrlDetectionStatus.SHORT_LINK_RECOGNIZED
-
-private data class PreviewRequest(
-    val url: String,
-    val title: String,
-)
 
 private const val SAVED_STATUS = "status"
 private const val SAVED_DETECTED = "detected"

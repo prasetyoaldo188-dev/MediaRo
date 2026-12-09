@@ -72,13 +72,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import id.my.mediaro.R
 import id.my.mediaro.data.download.storage.DownloadFileExporter
@@ -659,9 +655,18 @@ private fun MediaPreviewSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 when (media.mediaType) {
-                    MediaType.VIDEO, MediaType.AUDIO -> InlineMediaPlayer(
-                        uri = media.contentUri,
-                        mimeType = media.mimeType,
+                    MediaType.VIDEO -> AsyncImage(
+                        model = media.contentUri,
+                        contentDescription = media.displayName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    MediaType.AUDIO -> Icon(
+                        painter = painterResource(R.drawable.ic_audio),
+                        contentDescription = media.displayName,
+                        tint = MediaRoOnMediaScrim,
+                        modifier = Modifier.size(36.dp),
                     )
 
                     MediaType.IMAGE -> AsyncImage(
@@ -722,44 +727,6 @@ private fun MediaPreviewSheet(
             }
         }
     }
-}
-
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable
-private fun InlineMediaPlayer(
-    uri: String,
-    mimeType: String?,
-) {
-    val context = LocalContext.current
-    val player = remember(uri) {
-        ExoPlayer.Builder(context)
-            .build()
-            .apply {
-                setMediaItem(
-                    MediaItem.Builder()
-                        .setUri(Uri.parse(uri))
-                        .apply {
-                            if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
-                        }
-                        .build(),
-                )
-                prepare()
-                playWhenReady = true
-            }
-    }
-    DisposableEffect(player) {
-        onDispose { player.release() }
-    }
-    AndroidView(
-        factory = { viewContext ->
-            PlayerView(viewContext).apply {
-                useController = true
-                this.player = player
-            }
-        },
-        update = { view -> view.player = player },
-        modifier = Modifier.fillMaxSize(),
-    )
 }
 
 @Composable
