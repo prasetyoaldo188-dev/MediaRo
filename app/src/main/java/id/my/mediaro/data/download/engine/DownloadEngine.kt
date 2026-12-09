@@ -578,6 +578,7 @@ class DownloadEngine(
         var nextStorageCheckAt = saturatingAdd(downloaded, STORAGE_RECHECK_BYTES)
         var lastPersistAt = currentTimeMillis()
         var lastNotifiedAt = 0L
+        var lastNotifiedPercent = -1
         var lastStatusCheckAt = currentTimeMillis()
 
         val output = try {
@@ -640,8 +641,13 @@ class DownloadEngine(
                             updatedAtEpochMillis = now,
                         )
                         lastPersistAt = now
-                        if (now - lastNotifiedAt >= NOTIFICATION_INTERVAL_MILLIS) {
+                        val percent = progressPercent(downloaded, totalBytes)
+                        if (
+                            percent != null &&
+                            shouldNotifyProgress(percent, lastNotifiedPercent, now, lastNotifiedAt)
+                        ) {
                             repository.getById(task.id)?.let(notifier::notifyProgress)
+                            lastNotifiedPercent = percent
                             lastNotifiedAt = now
                         }
                     }
@@ -1066,7 +1072,6 @@ class DownloadEngine(
         const val BUFFER_SIZE = 64 * 1024
         const val SIGNATURE_PREFIX_BYTES = 64
         const val PROGRESS_PERSIST_INTERVAL_MILLIS = 500L
-        const val NOTIFICATION_INTERVAL_MILLIS = 1_000L
         const val STATUS_CHECK_INTERVAL_MILLIS = 1_000L
         const val STORAGE_RECHECK_BYTES = 8L * 1024L * 1024L
         const val STORAGE_SAFETY_MARGIN_BYTES = 64L * 1024L * 1024L
@@ -1074,3 +1079,21 @@ class DownloadEngine(
         val REDIRECT_CODES = setOf(300, 301, 302, 303, 307, 308)
     }
 }
+
+internal const val PROGRESS_NOTIFICATION_INTERVAL_MILLIS = 1_000L
+
+internal fun progressPercent(downloadedBytes: Long, totalBytes: Long?): Int? {
+    if (totalBytes == null || totalBytes <= 0L) return null
+    return ((downloadedBytes.coerceAtLeast(0L) * 100L) / totalBytes)
+        .coerceIn(0L, 100L)
+        .toInt()
+}
+
+internal fun shouldNotifyProgress(
+    percent: Int,
+    lastNotifiedPercent: Int,
+    now: Long,
+    lastNotifiedAt: Long,
+): Boolean =
+    percent != lastNotifiedPercent &&
+        now - lastNotifiedAt >= PROGRESS_NOTIFICATION_INTERVAL_MILLIS
