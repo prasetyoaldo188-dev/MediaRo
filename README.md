@@ -36,8 +36,8 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 - Internet hanya digunakan oleh fitur yang memang membutuhkannya: metadata publik, penyedia tautan TikTok, cek pembaruan, dan unduhan.
 - Koneksi keluar hanya melalui HTTPS; cleartext dinonaktifkan.
 - Pemeriksaan tautan berjalan lokal tanpa request, DNS lookup, redirect resolution, atau penyimpanan URL.
-- Permintaan metadata hanya terjadi setelah pengguna memilihnya, hanya melalui HTTPS, dan hanya ke host platform yang didukung. Untuk unduhan TikTok, `ssstik.io` adalah satu-satunya penyedia tautan pihak ketiga dan diakses hanya setelah pengguna menekan Unduh.
-- HTML mentah, URL lengkap, dan metadata tidak disimpan atau dicatat ke log. URL halaman TikTok tetap dikirim ke `ssstik.io` untuk fitur unduhan TikTok.
+- Permintaan metadata hanya terjadi setelah pengguna memilihnya, hanya melalui HTTPS, dan hanya ke host platform yang didukung. Untuk unduhan TikTok, `ssstik.io` adalah satu-satunya penyedia tautan pihak ketiga dan diakses hanya setelah pengguna menekan Unduh; tautan media yang dikembalikan berada di `tikcdn.io`, CDN layanan tersebut, lalu diunduh langsung ke perangkat.
+- HTML mentah, URL lengkap, dan metadata tidak disimpan atau dicatat ke log. URL halaman TikTok tetap dikirim ke `ssstik.io` untuk fitur unduhan TikTok, dan media diunduh dari host CDN-nya, `tikcdn.io`. Cek pembaruan memakai `api.github.com` dan hanya mengirim User-Agent versi aplikasi; tidak ada tautan media yang dikirim.
 - URL media divalidasi secara sintaksis tanpa DNS lookup, koneksi, redirect, atau unduhan.
 - DRM tidak pernah dilewati; HLS dan DASH hanya diidentifikasi sebagai manifest dan tidak diunduh langsung.
 - URL unduhan divalidasi ulang saat eksekusi: HTTPS port 443, DNS publik, pengalihan manual maksimal lima kali, dan penolakan alamat lokal/privat.
