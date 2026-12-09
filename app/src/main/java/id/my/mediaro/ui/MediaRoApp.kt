@@ -448,7 +448,6 @@ fun MediaRoApp(
                                         openMedia(
                                             media.contentUri,
                                             media.mimeType,
-                                            media.displayName,
                                         )
                                     },
                                     onDeleteFile = { media ->
