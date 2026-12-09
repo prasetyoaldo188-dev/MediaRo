@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +50,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -87,11 +89,13 @@ import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
 import id.my.mediaro.domain.model.ThemeMode
+import id.my.mediaro.domain.model.ThemePalette
 import id.my.mediaro.domain.model.UrlContentKind
 import id.my.mediaro.domain.model.UrlDetectionResult
 import id.my.mediaro.domain.model.UrlDetectionStatus
 import id.my.mediaro.domain.model.UrlPlatform
 import id.my.mediaro.domain.repository.ScraperRepository
+import id.my.mediaro.domain.repository.SettingsRepository
 import id.my.mediaro.domain.repository.UrlDetectionRepository
 import id.my.mediaro.domain.usecase.HeroMedia
 import id.my.mediaro.domain.usecase.HeroQuality
@@ -114,6 +118,8 @@ import id.my.mediaro.ui.theme.MediaRoOnMediaScrim
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.ByteSizeFormatter
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 private const val MAX_INPUT_LENGTH = 2_048
 private const val MAX_BATCH_INPUT_LENGTH = 8_192
@@ -125,6 +131,7 @@ fun PlatformScreen(
     networkStatus: NetworkStatus = NetworkStatus.unknown(),
     urlDetectionRepository: UrlDetectionRepository,
     scraperRepository: ScraperRepository,
+    settingsRepository: SettingsRepository,
     smartQualityEnabled: Boolean = true,
     sharedUrlText: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
@@ -139,6 +146,7 @@ fun PlatformScreen(
     val screenPlatformLabel = platformLabel(platform)
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
     val clipboard = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
@@ -156,6 +164,8 @@ fun PlatformScreen(
     }
     var showQualitySheet by rememberSaveable { mutableStateOf(false) }
     var lastAutoSheetResult by rememberSaveable { mutableStateOf<String?>(null) }
+    var showTikTokNotice by rememberSaveable { mutableStateOf(false) }
+    var pendingAnalysisInput by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun analyze(input: String) {
         val trimmed = input.trim()
@@ -214,8 +224,50 @@ fun PlatformScreen(
         scraperViewModel.scrapeBatch(urls)
     }
 
-    fun runAnalysis(input: String) {
+    fun performAnalysis(input: String) {
         if (batchMode) analyzeBatch(input) else analyze(input)
+    }
+
+    fun needsTikTokNotice(input: String): Boolean {
+        val detection = urlDetectionRepository.detect(input.trim())
+        return detection.detectedUrl?.platform == UrlPlatform.TIKTOK ||
+            detection.candidates.any { candidate -> candidate.platform == UrlPlatform.TIKTOK }
+    }
+
+    fun dismissTikTokNotice() {
+        showTikTokNotice = false
+        pendingAnalysisInput = null
+    }
+
+    fun confirmTikTokNotice() {
+        val pending = pendingAnalysisInput
+        scope.launch {
+            runCatching {
+                settingsRepository.setTikTokThirdPartyNoticeAcknowledged(true)
+            }
+            showTikTokNotice = false
+            pendingAnalysisInput = null
+            if (pending != null) performAnalysis(pending)
+        }
+    }
+
+    fun runAnalysis(input: String) {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty() || !needsTikTokNotice(trimmed)) {
+            performAnalysis(input)
+            return
+        }
+        scope.launch {
+            val acknowledged = runCatching {
+                settingsRepository.isTikTokThirdPartyNoticeAcknowledged()
+            }.getOrDefault(false)
+            if (acknowledged) {
+                performAnalysis(input)
+            } else {
+                pendingAnalysisInput = input
+                showTikTokNotice = true
+            }
+        }
     }
 
     fun pasteFromClipboard() {
@@ -248,7 +300,7 @@ fun PlatformScreen(
             return@LaunchedEffect
         }
         batchMode = false
-        analyze(sharedText)
+        runAnalysis(sharedText)
         onSharedUrlConsumed()
     }
 
@@ -409,7 +461,7 @@ fun PlatformScreen(
                                 ?.isNotEmpty() == true
                             Spacer(modifier = Modifier.height(MediaRoSpacing.md))
                             if (hasCandidates) {
-                                NoHdCard(onRetry = { if (url.isNotBlank()) analyze(url) })
+                                NoHdCard(onRetry = { if (url.isNotBlank()) runAnalysis(url) })
                             } else {
                                 MediaRoScraperResultCard(
                                     state = scraperState,
@@ -426,7 +478,7 @@ fun PlatformScreen(
                                     result = detection,
                                     onSelectCandidate = { candidate ->
                                         batchMode = false
-                                        analyze(candidate.normalizedUrl)
+                                        runAnalysis(candidate.normalizedUrl)
                                     },
                                 )
                             }
@@ -469,7 +521,7 @@ fun PlatformScreen(
                                 result = detection,
                                 onSelectCandidate = { candidate ->
                                     batchMode = false
-                                    analyze(candidate.normalizedUrl)
+                                    runAnalysis(candidate.normalizedUrl)
                                 },
                             )
                         }
@@ -492,6 +544,24 @@ fun PlatformScreen(
                 },
             )
         }
+    }
+
+    if (showTikTokNotice) {
+        AlertDialog(
+            onDismissRequest = ::dismissTikTokNotice,
+            title = { Text(stringResource(R.string.tiktok_notice_title)) },
+            text = { Text(stringResource(R.string.tiktok_notice_body)) },
+            confirmButton = {
+                TextButton(onClick = ::confirmTikTokNotice) {
+                    Text(stringResource(R.string.tiktok_notice_continue))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = ::dismissTikTokNotice) {
+                    Text(stringResource(R.string.tiktok_notice_cancel))
+                }
+            },
+        )
     }
 
 }
@@ -1185,6 +1255,28 @@ private object PreviewScraperRepository : ScraperRepository {
         ScraperResult.failure(ScraperStatus.INVALID_URL, requestUrl = url)
 }
 
+private object PreviewSettingsRepository : SettingsRepository {
+    override fun observeThemeMode() = flowOf(ThemeMode.SYSTEM)
+
+    override fun observeThemePalette() = flowOf(ThemePalette.DYNAMIC)
+
+    override fun observeSmartQuality() = flowOf(true)
+
+    override fun observeClipboardDetectionEnabled() = flowOf(true)
+
+    override suspend fun setThemeMode(themeMode: ThemeMode) = Unit
+
+    override suspend fun setThemePalette(palette: ThemePalette) = Unit
+
+    override suspend fun setSmartQuality(enabled: Boolean) = Unit
+
+    override suspend fun setClipboardDetectionEnabled(enabled: Boolean) = Unit
+
+    override suspend fun isTikTokThirdPartyNoticeAcknowledged(): Boolean = true
+
+    override suspend fun setTikTokThirdPartyNoticeAcknowledged(acknowledged: Boolean) = Unit
+}
+
 @Preview(name = "Layar Platform Terang", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun PlatformScreenLightPreview() {
@@ -1193,6 +1285,7 @@ private fun PlatformScreenLightPreview() {
             platform = UrlPlatform.TIKTOK,
             urlDetectionRepository = UrlDetectionRepositoryImpl(),
             scraperRepository = PreviewScraperRepository,
+            settingsRepository = PreviewSettingsRepository,
         )
     }
 }
@@ -1205,6 +1298,7 @@ private fun PlatformScreenDarkPreview() {
             platform = UrlPlatform.TIKTOK,
             urlDetectionRepository = UrlDetectionRepositoryImpl(),
             scraperRepository = PreviewScraperRepository,
+            settingsRepository = PreviewSettingsRepository,
         )
     }
 }

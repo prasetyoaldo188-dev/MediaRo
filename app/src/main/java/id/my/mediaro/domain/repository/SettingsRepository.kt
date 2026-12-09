@@ -20,4 +20,8 @@ interface SettingsRepository {
     suspend fun setSmartQuality(enabled: Boolean)
 
     suspend fun setClipboardDetectionEnabled(enabled: Boolean)
+
+    suspend fun isTikTokThirdPartyNoticeAcknowledged(): Boolean
+
+    suspend fun setTikTokThirdPartyNoticeAcknowledged(acknowledged: Boolean)
 }

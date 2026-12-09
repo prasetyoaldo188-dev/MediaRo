@@ -33,4 +33,11 @@ class SettingsRepositoryImpl(
     override suspend fun setClipboardDetectionEnabled(enabled: Boolean) {
         themePreferences.setClipboardDetectionEnabled(enabled)
     }
+
+    override suspend fun isTikTokThirdPartyNoticeAcknowledged(): Boolean =
+        themePreferences.readTikTokThirdPartyNoticeAcknowledged()
+
+    override suspend fun setTikTokThirdPartyNoticeAcknowledged(acknowledged: Boolean) {
+        themePreferences.setTikTokThirdPartyNoticeAcknowledged(acknowledged)
+    }
 }

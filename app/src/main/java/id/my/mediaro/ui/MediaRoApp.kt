@@ -404,6 +404,7 @@ fun MediaRoApp(
                                                         networkStatus = networkStatus,
                                                         urlDetectionRepository = urlDetectionRepository,
                                                         scraperRepository = scraperRepository,
+                                                        settingsRepository = settingsRepository,
                                                         smartQualityEnabled = smartQuality,
                                                         sharedUrlText = pendingClipboardUrl ?: sharedUrlText,
                                                         onSharedUrlConsumed = {

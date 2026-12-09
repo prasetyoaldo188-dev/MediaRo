@@ -24,6 +24,8 @@ internal val THEME_PALETTE_KEY = stringPreferencesKey("theme_palette")
 internal val SMART_QUALITY_KEY = booleanPreferencesKey("smart_quality")
 internal val CLIPBOARD_DETECTION_ENABLED_KEY = booleanPreferencesKey("clipboard_detection_enabled")
 internal val LAST_UPDATE_CHECK_EPOCH_MILLIS_KEY = longPreferencesKey("last_update_check_epoch_millis")
+internal val TIKTOK_THIRD_PARTY_NOTICE_ACKNOWLEDGED_KEY =
+    booleanPreferencesKey("tiktok_third_party_notice_acknowledged")
 
 class ThemePreferencesDataSource(
     private val dataStore: DataStore<Preferences>,
@@ -79,6 +81,15 @@ class ThemePreferencesDataSource(
 
     suspend fun readLastUpdateCheckEpochMillis(): Long? =
         preferences.first()[LAST_UPDATE_CHECK_EPOCH_MILLIS_KEY]
+
+    suspend fun readTikTokThirdPartyNoticeAcknowledged(): Boolean =
+        preferences.first()[TIKTOK_THIRD_PARTY_NOTICE_ACKNOWLEDGED_KEY] ?: false
+
+    suspend fun setTikTokThirdPartyNoticeAcknowledged(acknowledged: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[TIKTOK_THIRD_PARTY_NOTICE_ACKNOWLEDGED_KEY] = acknowledged
+        }
+    }
 
     suspend fun setLastUpdateCheckEpochMillis(epochMillis: Long) {
         dataStore.edit { preferences ->

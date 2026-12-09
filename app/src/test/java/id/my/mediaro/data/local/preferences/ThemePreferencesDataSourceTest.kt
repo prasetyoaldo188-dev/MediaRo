@@ -113,6 +113,23 @@ class ThemePreferencesDataSourceTest {
     }
 
     @Test
+    fun tikTokNoticeKeyDefaultsFalseAndPersistsTrue() = runTest {
+        assertEquals(
+            "tiktok_third_party_notice_acknowledged",
+            TIKTOK_THIRD_PARTY_NOTICE_ACKNOWLEDGED_KEY.name,
+        )
+        assertEquals(false, dataSource.readTikTokThirdPartyNoticeAcknowledged())
+
+        dataSource.setTikTokThirdPartyNoticeAcknowledged(true)
+
+        assertEquals(true, dataSource.readTikTokThirdPartyNoticeAcknowledged())
+        assertEquals(
+            true,
+            SettingsRepositoryImpl(dataSource).isTikTokThirdPartyNoticeAcknowledged(),
+        )
+    }
+
+    @Test
     fun invalidStoredValueFallsBackToSystem() = runTest {
         dataStore.edit { preferences ->
             preferences[THEME_MODE_KEY] = "unsupported"
