@@ -109,3 +109,27 @@ val MediaRoTypography = Typography(
         letterSpacing = 0.2.sp,
     ),
 )
+
+val MediaRoTitleCaps = TextStyle(
+    fontFamily = MediaRoFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 30.sp,
+    lineHeight = 34.sp,
+    letterSpacing = 1.8.sp,
+)
+
+val MediaRoItemTitleCaps = TextStyle(
+    fontFamily = MediaRoFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 14.sp,
+    lineHeight = 18.sp,
+    letterSpacing = 0.9.sp,
+)
+
+val MediaRoEyebrowCaps = TextStyle(
+    fontFamily = MediaRoFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 12.sp,
+    lineHeight = 15.sp,
+    letterSpacing = 1.8.sp,
+)

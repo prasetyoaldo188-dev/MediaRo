@@ -15,3 +15,18 @@ object MediaRoSpacing {
     val screenVertical = 24.dp
     val contentMaxWidth = 640.dp
 }
+
+object MediaRoDimensions {
+    val border = 2.dp
+    val pressShadowOffset = 5.dp
+    val smallCorner = 4.dp
+    val platformItemMinHeight = 56.dp
+    val platformGridMinWidth = 160.dp
+    val iconTileSize = 48.dp
+    val settingsItemMinHeight = 64.dp
+    val navItemMinHeight = 72.dp
+    val navIconSize = 24.dp
+    val navIndicatorWidth = 64.dp
+    val navIndicatorHeight = 32.dp
+    val navIndicatorTop = 6.dp
+}

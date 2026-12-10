@@ -265,8 +265,9 @@ fun MediaRoApp(
         val platform = detection.detectedUrl?.platform
             ?: detection.candidates.firstOrNull()?.platform
         destinationName = MediaRoDestination.HOME.name
-        if (platform == null) {
+        if (platform == null || platform != UrlPlatform.TIKTOK) {
             selectedPlatform = null
+            pendingClipboardUrl = null
             onSharedUrlConsumed()
             scope.launch { snackbarHostState.showSnackbar(sharePlatformUnknownMessage) }
         } else {
@@ -342,6 +343,7 @@ fun MediaRoApp(
                     MediaRoBottomBar(
                         selected = destination,
                         onSelect = { destinationName = it.name },
+                        reducedMotion = reducedMotion,
                     )
                 },
                 snackbarHost = { SnackbarHost(snackbarHostState) },

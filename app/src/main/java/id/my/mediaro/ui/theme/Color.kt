@@ -4,11 +4,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-val MediaRoPine = Color(0xFF0E5A4C)
-val MediaRoPineLight = Color(0xFF7CD7BF)
-val MediaRoParchment = Color(0xFFF6F4EF)
-val MediaRoInk = Color(0xFF171A17)
-val MediaRoNight = Color(0xFF0D110E)
+val MediaRoInk = Color(0xFF16120D)
+val MediaRoInkSoft = Color(0xFF4E4337)
+val MediaRoCream = Color(0xFFF3EAD9)
+val MediaRoCreamSurface = Color(0xFFFBF3E6)
+val MediaRoCreamRaised = Color(0xFFF8F0E3)
+val MediaRoCreamHigh = Color(0xFFE7D9C2)
+val MediaRoWarmBlack = Color(0xFF100E0B)
+val MediaRoDarkText = Color(0xFFF3EAD9)
 val MediaRoMediaScrim = Color(0xFF000000)
 val MediaRoOnMediaScrim = Color(0xFFFFFFFF)
 

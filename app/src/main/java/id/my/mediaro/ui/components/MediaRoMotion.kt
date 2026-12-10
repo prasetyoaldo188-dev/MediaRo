@@ -38,7 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -122,6 +125,44 @@ fun Modifier.mediaRoPressScale(
     return graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+@Composable
+fun Modifier.mediaRoPressShadow(
+    interactionSource: MutableInteractionSource,
+    reducedMotion: Boolean,
+    shadowColor: Color,
+    cornerRadius: Dp,
+    shadowOffset: Dp,
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val progress by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = if (reducedMotion) {
+            snap()
+        } else {
+            spring(
+                dampingRatio = 0.72f,
+                stiffness = 720f,
+            )
+        },
+        label = "press-shadow",
+    )
+    return drawBehind {
+        if (progress > 0f) {
+            val offsetPx = shadowOffset.toPx()
+            drawRoundRect(
+                color = shadowColor.copy(alpha = progress),
+                topLeft = Offset(offsetPx, offsetPx),
+                size = size,
+                cornerRadius = CornerRadius(cornerRadius.toPx()),
+            )
+        }
+    }.graphicsLayer {
+        val shift = shadowOffset.toPx() * progress * 0.35f
+        translationX = -shift
+        translationY = -shift
     }
 }
 

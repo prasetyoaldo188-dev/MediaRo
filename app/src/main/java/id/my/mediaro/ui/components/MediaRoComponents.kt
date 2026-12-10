@@ -2,11 +2,18 @@ package id.my.mediaro.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,9 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,9 +46,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,6 +68,7 @@ import id.my.mediaro.R
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.ui.navigation.MediaRoDestination
 import id.my.mediaro.ui.theme.LocalMediaRoExtendedColors
+import id.my.mediaro.ui.theme.MediaRoDimensions
 import id.my.mediaro.ui.theme.MediaRoSpacing
 
 @Composable
@@ -90,39 +100,136 @@ fun MediaRoBottomBar(
     selected: MediaRoDestination,
     onSelect: (MediaRoDestination) -> Unit,
     modifier: Modifier = Modifier,
+    reducedMotion: Boolean = false,
 ) {
-    NavigationBar(
+    val destinations = MediaRoDestination.entries
+    val selectedIndex = destinations.indexOf(selected).coerceAtLeast(0)
+    val haptics = LocalHapticFeedback.current
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(MediaRoDimensions.border, MaterialTheme.colorScheme.outline),
     ) {
-        MediaRoDestination.entries.forEach { destination ->
-            NavigationBarItem(
-                selected = selected == destination,
-                onClick = { onSelect(destination) },
-                icon = {
-                    Icon(
-                        painter = painterResource(destination.iconRes),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+        ) {
+            val itemWidth = maxWidth / destinations.size.toFloat()
+            val indicatorX by animateDpAsState(
+                targetValue = itemWidth * selectedIndex +
+                    (itemWidth - MediaRoDimensions.navIndicatorWidth) / 2f,
+                animationSpec = if (reducedMotion) {
+                    snap()
+                } else {
+                    spring(
+                        dampingRatio = 0.78f,
+                        stiffness = 420f,
                     )
                 },
-                label = {
-                    Text(
-                        text = stringResource(destination.labelRes),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                alwaysShowLabel = true,
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
+                label = "nav-indicator",
             )
+            Box(
+                modifier = Modifier
+                    .offset(
+                        x = indicatorX,
+                        y = MediaRoDimensions.navIndicatorTop,
+                    )
+                    .size(
+                        width = MediaRoDimensions.navIndicatorWidth,
+                        height = MediaRoDimensions.navIndicatorHeight,
+                    )
+                    .background(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = CircleShape,
+                    ),
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                destinations.forEach { destination ->
+                    val isSelected = selected == destination
+                    val iconColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(durationMillis = 180),
+                        label = "nav-icon-color",
+                    )
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(durationMillis = 180),
+                        label = "nav-label-color",
+                    )
+                    val labelWeight by animateIntAsState(
+                        targetValue = if (isSelected) 700 else 500,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "nav-label-weight",
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.08f else 1f,
+                        animationSpec = if (reducedMotion) {
+                            snap()
+                        } else {
+                            spring(
+                                dampingRatio = 0.55f,
+                                stiffness = 640f,
+                            )
+                        },
+                        label = "nav-icon-scale",
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = MediaRoDimensions.navItemMinHeight)
+                            .selectable(
+                                selected = isSelected,
+                                onClick = {
+                                    if (!isSelected) {
+                                        haptics.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelect(destination)
+                                },
+                                role = Role.Tab,
+                            )
+                            .padding(
+                                horizontal = MediaRoSpacing.xxs,
+                                vertical = MediaRoSpacing.xs,
+                            )
+                            .testTag("nav-${destination.name.lowercase()}"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Top,
+                    ) {
+                        Icon(
+                            painter = painterResource(destination.iconRes),
+                            contentDescription = null,
+                            tint = iconColor,
+                            modifier = Modifier
+                                .size(MediaRoDimensions.navIconSize)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
+                        )
+                        Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+                        Text(
+                            text = stringResource(destination.labelRes),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight(labelWeight),
+                            ),
+                            color = labelColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -290,11 +397,13 @@ fun MediaRoIconTile(
     size: Dp = 44.dp,
     iconSize: Dp = 22.dp,
     shape: Shape = MaterialTheme.shapes.small,
+    border: BorderStroke? = null,
 ) {
     Surface(
         modifier = modifier.size(size),
         shape = shape,
         color = containerColor,
+        border = border,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

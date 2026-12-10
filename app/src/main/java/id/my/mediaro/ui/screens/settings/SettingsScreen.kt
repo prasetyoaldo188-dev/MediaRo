@@ -7,10 +7,11 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +28,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,21 +49,25 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
 import id.my.mediaro.domain.model.ThemeMode
-import id.my.mediaro.ui.components.MediaRoHeader
 import id.my.mediaro.ui.components.MediaRoIconTile
 import id.my.mediaro.ui.components.MediaRoNavigationDirection
 import id.my.mediaro.ui.components.MediaRoScreen
+import id.my.mediaro.ui.components.mediaRoPressShadow
 import id.my.mediaro.ui.components.MediaRoSectionHeader
 import id.my.mediaro.ui.components.MediaRoTopBar
 import id.my.mediaro.ui.components.mediaRoNavigationTransform
-import id.my.mediaro.ui.components.mediaRoPressScale
 import id.my.mediaro.ui.components.rememberMediaRoReducedMotion
+import id.my.mediaro.ui.theme.MediaRoDimensions
+import id.my.mediaro.ui.theme.MediaRoItemTitleCaps
 import id.my.mediaro.ui.theme.MediaRoSpacing
+import id.my.mediaro.ui.theme.MediaRoTitleCaps
+import java.util.Locale
 import id.my.mediaro.ui.theme.MediaRoTheme
 
 private enum class SettingsDialog {
@@ -251,20 +255,27 @@ private fun SettingsHome(
     modifier: Modifier = Modifier,
 ) {
     MediaRoScreen(modifier = modifier) {
-        MediaRoHeader(
-            title = stringResource(R.string.settings_title),
-            subtitle = stringResource(R.string.settings_subtitle),
+        Text(
+            text = stringResource(R.string.settings_title).uppercase(Locale.ROOT),
+            style = MediaRoTitleCaps,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+        Text(
+            text = stringResource(R.string.settings_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
-        SettingsCategory.entries.forEachIndexed { index, category ->
-            SettingsCategoryRow(
-                category = category,
-                reducedMotion = reducedMotion,
-                onClick = { onOpenCategory(category) },
-            )
-            if (index < SettingsCategory.entries.lastIndex) {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant,
+        Column(verticalArrangement = Arrangement.spacedBy(MediaRoSpacing.sm)) {
+            SettingsCategory.entries.forEach { category ->
+                SettingsCategoryRow(
+                    category = category,
+                    reducedMotion = reducedMotion,
+                    onClick = { onOpenCategory(category) },
                 )
             }
         }
@@ -278,43 +289,69 @@ private fun SettingsCategoryRow(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    Row(
+    Surface(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .mediaRoPressScale(interactionSource, reducedMotion)
-            .clickable(
+            .heightIn(min = MediaRoDimensions.settingsItemMinHeight)
+            .mediaRoPressShadow(
                 interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                role = Role.Button,
-                onClick = onClick,
+                reducedMotion = reducedMotion,
+                shadowColor = MaterialTheme.colorScheme.outline,
+                cornerRadius = MediaRoDimensions.smallCorner,
+                shadowOffset = MediaRoDimensions.pressShadowOffset,
             )
-            .heightIn(min = MediaRoSpacing.xxl)
-            .padding(vertical = MediaRoSpacing.sm)
             .testTag("settings-category-${category.name.lowercase()}"),
-        verticalAlignment = Alignment.CenterVertically,
+        shape = MaterialTheme.shapes.extraSmall,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(MediaRoDimensions.border, MaterialTheme.colorScheme.outline),
+        interactionSource = interactionSource,
     ) {
-        MediaRoIconTile(iconRes = category.iconRes)
-        Spacer(modifier = Modifier.width(MediaRoSpacing.md))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(category.titleRes),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+        Row(
+            modifier = Modifier.padding(
+                horizontal = MediaRoSpacing.sm,
+                vertical = MediaRoSpacing.xs,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MediaRoIconTile(
+                iconRes = category.iconRes,
+                size = MediaRoDimensions.iconTileSize,
+                iconSize = MediaRoSpacing.lg,
+                shape = MaterialTheme.shapes.extraSmall,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(
+                    MediaRoDimensions.border,
+                    MaterialTheme.colorScheme.outline,
+                ),
             )
-            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-            Text(
-                text = stringResource(category.descriptionRes),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Spacer(modifier = Modifier.width(MediaRoSpacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(category.titleRes).uppercase(Locale.ROOT),
+                    style = MediaRoItemTitleCaps,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+                Text(
+                    text = stringResource(category.descriptionRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(MediaRoSpacing.lg),
             )
         }
-        Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
-        Icon(
-            painter = painterResource(R.drawable.ic_chevron_right),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(MediaRoSpacing.lg),
-        )
     }
 }
 
