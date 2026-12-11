@@ -25,13 +25,17 @@ class ScraperProviderTikTokResolver(
     }
 
     private fun MediaResponse.toSsstikResult(): SsstikResult {
-        val video = media.firstOrNull { it.mediaType == MediaType.VIDEO }?.url
+        val videos = media.filter { it.mediaType == MediaType.VIDEO }
+        val hd = videos.firstOrNull { it.label.equals("HD", ignoreCase = true) }?.url
+        val sd = videos.firstOrNull { it.label.equals("SD", ignoreCase = true) }?.url
+            ?: videos.firstOrNull { it.url != hd }?.url
         val audio = media.firstOrNull { it.mediaType == MediaType.AUDIO }?.url
-        if (video == null && audio == null) {
+        if (hd == null && sd == null && audio == null) {
             return SsstikResult.Failure(SsstikFailureReason.UNEXPECTED_RESPONSE)
         }
         return SsstikResult.Success(
-            videoUrl = video,
+            videoHdUrl = hd,
+            videoSdUrl = sd,
             audioUrl = audio,
             coverUrl = thumbnailUrl,
         )

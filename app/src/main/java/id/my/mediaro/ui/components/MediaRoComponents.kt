@@ -2,7 +2,6 @@ package id.my.mediaro.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.snap
@@ -13,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,8 +60,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import id.my.mediaro.R
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.ui.navigation.MediaRoDestination
@@ -104,108 +102,101 @@ fun MediaRoBottomBar(
     reducedMotion: Boolean = false,
 ) {
     val destinations = MediaRoDestination.entries
-    val selectedIndex = destinations.indexOf(selected).coerceAtLeast(0)
     val haptics = LocalHapticFeedback.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(MediaRoDimensions.border, MaterialTheme.colorScheme.outline),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.32f),
+        ),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
-        BoxWithConstraints(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(
+                    horizontal = MediaRoSpacing.xs,
+                    vertical = MediaRoSpacing.xxs,
+                ),
         ) {
-            val itemWidth = maxWidth / destinations.size.toFloat()
-            val indicatorX by animateDpAsState(
-                targetValue = itemWidth * selectedIndex +
-                    (itemWidth - MediaRoDimensions.navIndicatorWidth) / 2f,
-                animationSpec = if (reducedMotion) {
-                    snap()
-                } else {
-                    spring(
-                        dampingRatio = 0.78f,
-                        stiffness = 420f,
-                    )
-                },
-                label = "nav-indicator",
-            )
-            Box(
-                modifier = Modifier
-                    .offset(
-                        x = indicatorX,
-                        y = MediaRoDimensions.navIndicatorTop,
-                    )
-                    .size(
-                        width = MediaRoDimensions.navIndicatorWidth,
-                        height = MediaRoDimensions.navIndicatorHeight,
-                    )
-                    .background(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = CircleShape,
-                    ),
-            )
-            Row(modifier = Modifier.fillMaxWidth()) {
-                destinations.forEach { destination ->
-                    val isSelected = selected == destination
-                    val iconColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = tween(durationMillis = 180),
-                        label = "nav-icon-color",
-                    )
-                    val labelColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = tween(durationMillis = 180),
-                        label = "nav-label-color",
-                    )
-                    val labelWeight by animateIntAsState(
-                        targetValue = if (isSelected) 700 else 500,
-                        animationSpec = tween(durationMillis = 180),
-                        label = "nav-label-weight",
-                    )
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.08f else 1f,
-                        animationSpec = if (reducedMotion) {
-                            snap()
-                        } else {
-                            spring(
-                                dampingRatio = 0.55f,
-                                stiffness = 640f,
-                            )
-                        },
-                        label = "nav-icon-scale",
-                    )
-                    Column(
+            destinations.forEach { destination ->
+                val isSelected = selected == destination
+                val iconColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = tween(durationMillis = 180),
+                    label = "nav-icon-color",
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = tween(durationMillis = 180),
+                    label = "nav-label-color",
+                )
+                val labelWeight by animateIntAsState(
+                    targetValue = if (isSelected) 700 else 500,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "nav-label-weight",
+                )
+                val pillColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    } else {
+                        Color.Transparent
+                    },
+                    animationSpec = tween(durationMillis = 180),
+                    label = "nav-pill-color",
+                )
+                val iconScale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.2f else 1f,
+                    animationSpec = if (reducedMotion) {
+                        snap()
+                    } else {
+                        spring(
+                            dampingRatio = 0.5f,
+                            stiffness = 520f,
+                        )
+                    },
+                    label = "nav-icon-scale",
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = MediaRoDimensions.navItemMinHeight)
+                        .selectable(
+                            selected = isSelected,
+                            onClick = {
+                                if (!isSelected) {
+                                    haptics.performHapticFeedback(
+                                        HapticFeedbackType.TextHandleMove,
+                                    )
+                                }
+                                onSelect(destination)
+                            },
+                            role = Role.Tab,
+                        )
+                        .padding(
+                            horizontal = MediaRoSpacing.xxs,
+                            vertical = MediaRoSpacing.xxs,
+                        )
+                        .testTag("nav-${destination.name.lowercase()}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = MediaRoDimensions.navItemMinHeight)
-                            .selectable(
-                                selected = isSelected,
-                                onClick = {
-                                    if (!isSelected) {
-                                        haptics.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
-                                    }
-                                    onSelect(destination)
-                                },
-                                role = Role.Tab,
-                            )
-                            .padding(
-                                horizontal = MediaRoSpacing.xxs,
-                                vertical = MediaRoSpacing.xs,
-                            )
-                            .testTag("nav-${destination.name.lowercase()}"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Top,
+                            .size(width = 52.dp, height = 32.dp)
+                            .background(color = pillColor, shape = CircleShape),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             painter = painterResource(destination.iconRes),
@@ -218,17 +209,17 @@ fun MediaRoBottomBar(
                                     scaleY = iconScale
                                 },
                         )
-                        Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
-                        Text(
-                            text = stringResource(destination.labelRes),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight(labelWeight),
-                            ),
-                            color = labelColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
+                    Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+                    Text(
+                        text = stringResource(destination.labelRes),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight(labelWeight),
+                        ),
+                        color = labelColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

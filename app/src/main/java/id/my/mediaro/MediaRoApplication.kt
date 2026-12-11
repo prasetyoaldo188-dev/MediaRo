@@ -1,17 +1,16 @@
 package id.my.mediaro
 
 import android.app.Application
+import android.content.Context
 import android.os.Build
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.decode.VideoFrameDecoder
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import id.my.mediaro.crash.AnrExitReporter
 import id.my.mediaro.crash.CrashHandler
 import id.my.mediaro.di.AppContainer
+import id.my.mediaro.di.ImageLoaderConfig
 
-class MediaRoApplication : Application(), ImageLoaderFactory {
+class MediaRoApplication : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
@@ -24,22 +23,7 @@ class MediaRoApplication : Application(), ImageLoaderFactory {
         AnrExitReporter.reportIfNeeded(this)
     }
 
-    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
-        .components { add(VideoFrameDecoder.Factory()) }
-        .crossfade(true)
-        .respectCacheHeaders(false)
-        .memoryCache {
-            MemoryCache.Builder(this)
-                .maxSizePercent(0.22)
-                .build()
-        }
-        .diskCache {
-            DiskCache.Builder()
-                .directory(cacheDir.resolve("mediaro_image_cache"))
-                .maxSizeBytes(256L * 1024L * 1024L)
-                .build()
-        }
-        .build()
+    override fun newImageLoader(context: Context): ImageLoader = ImageLoaderConfig.create(context)
 
     private fun isCrashProcess(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&

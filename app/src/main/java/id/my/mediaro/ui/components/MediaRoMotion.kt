@@ -37,11 +37,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 private const val NAVIGATION_DURATION_MILLIS = 220
 private const val NAVIGATION_FADE_OUT_MILLIS = 180
 private const val NAVIGATION_SLIDE_DIVISOR = 10
-private const val PRESSED_SCALE = 0.97f
+private const val PRESSED_SCALE = 0.95f
 private const val PRESS_SPRING_DAMPING = 0.55f
 private const val PRESS_SPRING_STIFFNESS = 900f
 
@@ -181,20 +181,39 @@ fun MediaRoShimmer(
     shape: Shape = MaterialTheme.shapes.small,
 ) {
     val transition = rememberInfiniteTransition(label = "shimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.45f,
+    val progress by transition.animateFloat(
+        initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_200),
-            repeatMode = RepeatMode.Reverse,
+            animation = tween(
+                durationMillis = 1_400,
+                easing = LinearEasing,
+            ),
+            repeatMode = RepeatMode.Restart,
         ),
-        label = "shimmer-alpha",
+        label = "shimmer-progress",
     )
+    val base = MaterialTheme.colorScheme.surfaceContainerHigh
+    val highlight = Color.White.copy(alpha = 0.55f)
     Box(
         modifier = modifier
-            .alpha(alpha)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .drawBehind {
+                drawRect(color = base)
+                val travel = size.width * 2f
+                val startX = -size.width + travel * progress
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            highlight,
+                            Color.Transparent,
+                        ),
+                        start = Offset(startX, 0f),
+                        end = Offset(startX + size.width, size.height),
+                    ),
+                )
+            },
     )
 }
 

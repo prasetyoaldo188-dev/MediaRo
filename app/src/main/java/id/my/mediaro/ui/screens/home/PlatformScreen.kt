@@ -3,6 +3,7 @@ package id.my.mediaro.ui.screens.home
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -11,7 +12,11 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,19 +36,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -78,12 +83,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
-import id.my.mediaro.BuildConfig
+import coil3.compose.AsyncImage
 import id.my.mediaro.R
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
 import id.my.mediaro.domain.model.DetectedUrl
+import id.my.mediaro.domain.model.DownloadEligibility
 import id.my.mediaro.domain.model.MediaCandidate
+import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.NetworkState
 import id.my.mediaro.domain.model.NetworkStatus
 import id.my.mediaro.domain.model.ScraperResult
@@ -98,11 +104,8 @@ import id.my.mediaro.domain.repository.ScraperRepository
 import id.my.mediaro.domain.repository.SettingsRepository
 import id.my.mediaro.domain.repository.UrlDetectionRepository
 import id.my.mediaro.domain.usecase.HeroMedia
-import id.my.mediaro.domain.usecase.HeroQuality
-import id.my.mediaro.domain.usecase.HeroQualityKind
 import id.my.mediaro.domain.usecase.SmartQualitySelector
 import id.my.mediaro.ui.components.MediaRoIconTile
-import id.my.mediaro.ui.components.MediaRoLoadingGlyph
 import id.my.mediaro.ui.components.MediaRoNotice
 import id.my.mediaro.ui.components.MediaRoPrimaryButton
 import id.my.mediaro.ui.components.MediaRoScraperResultCard
@@ -113,6 +116,7 @@ import id.my.mediaro.ui.components.MediaRoStatusTone
 import id.my.mediaro.ui.components.MediaRoTopBar
 import id.my.mediaro.ui.components.MediaRoUrlResultCard
 import id.my.mediaro.ui.components.urlPlatformIconRes
+import id.my.mediaro.ui.theme.MediaRoDimensions
 import id.my.mediaro.ui.theme.MediaRoMediaScrim
 import id.my.mediaro.ui.theme.MediaRoOnMediaScrim
 import id.my.mediaro.ui.theme.MediaRoSpacing
@@ -162,16 +166,14 @@ fun PlatformScreen(
     var result by rememberSaveable(stateSaver = urlDetectionResultSaver) {
         mutableStateOf<UrlDetectionResult?>(null)
     }
-    var showQualitySheet by rememberSaveable { mutableStateOf(false) }
-    var lastAutoSheetResult by rememberSaveable { mutableStateOf<String?>(null) }
+    var providerName by rememberSaveable { mutableStateOf(ProviderChoice.AUTO.name) }
+    var selectedCandidateUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var showTikTokNotice by rememberSaveable { mutableStateOf(false) }
     var pendingAnalysisInput by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun analyze(input: String) {
         val trimmed = input.trim()
         focusManager.clearFocus()
-        showQualitySheet = false
-        lastAutoSheetResult = null
         if (trimmed.isEmpty()) {
             result = null
             scraperViewModel.reset()
@@ -196,8 +198,6 @@ fun PlatformScreen(
     fun analyzeBatch(input: String) {
         val trimmed = input.trim()
         focusManager.clearFocus()
-        showQualitySheet = false
-        lastAutoSheetResult = null
         if (trimmed.isEmpty()) {
             result = null
             scraperViewModel.resetBatch()
@@ -288,7 +288,6 @@ fun PlatformScreen(
     fun toggleBatchMode() {
         batchMode = !batchMode
         result = null
-        showQualitySheet = false
         scraperViewModel.reset()
         scraperViewModel.resetBatch()
         focusManager.clearFocus()
@@ -304,11 +303,17 @@ fun PlatformScreen(
         onSharedUrlConsumed()
     }
 
-    LaunchedEffect(hero, scraperState.result?.requestUrl) {
-        val resultKey = scraperState.result?.requestUrl
-        if (hero != null && resultKey != null && resultKey != lastAutoSheetResult) {
-            lastAutoSheetResult = resultKey
-            showQualitySheet = true
+    val qualityOptions = remember(scraperState.candidates, scraperState.qualityLabels) {
+        buildQualityOptions(scraperState.candidates, scraperState.qualityLabels)
+    }
+    val selectedCandidate = qualityOptions
+        .firstOrNull { it.candidate.url == selectedCandidateUrl }
+        ?.candidate
+        ?: qualityOptions.firstOrNull()?.candidate
+
+    LaunchedEffect(qualityOptions) {
+        if (qualityOptions.none { it.candidate.url == selectedCandidateUrl }) {
+            selectedCandidateUrl = qualityOptions.firstOrNull()?.candidate?.url
         }
     }
 
@@ -358,7 +363,6 @@ fun PlatformScreen(
                         if (next != url) {
                             url = next
                             result = null
-                            showQualitySheet = false
                             scraperViewModel.reset()
                             scraperViewModel.resetBatch()
                         }
@@ -369,7 +373,6 @@ fun PlatformScreen(
                     onClear = {
                         url = ""
                         result = null
-                        showQualitySheet = false
                         scraperViewModel.reset()
                         scraperViewModel.resetBatch()
                         focusManager.clearFocus()
@@ -447,9 +450,19 @@ fun PlatformScreen(
                             exit = fadeOut(tween(120)),
                         ) {
                             hero?.let { media ->
-                                HeroSection(
+                                ResultSection(
                                     media = media,
-                                    onChooseQuality = { showQualitySheet = true },
+                                    qualityOptions = qualityOptions,
+                                    selectedCandidate = selectedCandidate,
+                                    onSelectCandidate = { candidate ->
+                                        selectedCandidateUrl = candidate.url
+                                    },
+                                    provider = ProviderChoice.fromName(providerName),
+                                    onProviderChange = { choice ->
+                                        providerName = choice.name
+                                    },
+                                    onDownload = onDownloadCandidate,
+                                    smartQualityEnabled = smartQualityEnabled,
                                 )
                             }
                         }
@@ -529,20 +542,6 @@ fun PlatformScreen(
                 }
             }
 
-        }
-    }
-
-    if (showQualitySheet) {
-        hero?.let { media ->
-            QualitySheet(
-                media = media,
-                smartQualityEnabled = smartQualityEnabled,
-                onDismiss = { showQualitySheet = false },
-                onSelect = { candidate ->
-                    showQualitySheet = false
-                    onDownloadCandidate(candidate)
-                },
-            )
         }
     }
 
@@ -718,31 +717,6 @@ private fun LinkComposer(
 }
 
 @Composable
-private fun HomeFooter() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = MediaRoSpacing.screenHorizontal,
-                end = MediaRoSpacing.screenHorizontal,
-                top = MediaRoSpacing.xl,
-            ),
-    ) {
-        Text(
-            text = stringResource(R.string.home_footer_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
-        Text(
-            text = stringResource(R.string.home_version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 private fun HeroShimmerCard(onCancel: () -> Unit) {
     Column(
         modifier = Modifier
@@ -759,27 +733,25 @@ private fun HeroShimmerCard(onCancel: () -> Unit) {
         ) {
             MediaRoShimmer(
                 modifier = Modifier.fillMaxSize(),
-                shape = MaterialTheme.shapes.small,
+                shape = MaterialTheme.shapes.medium,
             )
         }
         Column(modifier = Modifier.padding(MediaRoSpacing.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MediaRoLoadingGlyph()
-                Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-                Text(
-                    text = stringResource(R.string.scraper_loading_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
+            Text(
+                text = stringResource(R.string.scraper_loading_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
             Text(
                 text = stringResource(R.string.scraper_loading_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
-            MediaRoShimmerLine(width = 220.dp, height = 12.dp)
+            Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+            MediaRoShimmerLine(width = 220.dp, height = 14.dp)
+            Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+            MediaRoShimmerLine(width = 280.dp, height = 12.dp)
             Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
             MediaRoShimmerLine(width = 160.dp, height = 12.dp)
             Row(
@@ -795,28 +767,34 @@ private fun HeroShimmerCard(onCancel: () -> Unit) {
 }
 
 @Composable
-private fun HeroSection(
+private fun ResultSection(
     media: HeroMedia,
-    onChooseQuality: () -> Unit,
+    qualityOptions: List<QualityOption>,
+    selectedCandidate: MediaCandidate?,
+    onSelectCandidate: (MediaCandidate) -> Unit,
+    provider: ProviderChoice,
+    onProviderChange: (ProviderChoice) -> Unit,
+    onDownload: (MediaCandidate) -> Unit,
+    smartQualityEnabled: Boolean,
 ) {
     val haptics = LocalHapticFeedback.current
-    val best = media.qualities.firstOrNull()
     val metadata = buildList {
         media.platform?.let { add(platformLabel(it)) }
-        if (best != null) {
+        selectedCandidate?.let { candidate ->
             add(
                 stringResource(
-                    when (best.kind) {
-                        HeroQualityKind.VIDEO -> R.string.home_quality_video
-                        HeroQualityKind.AUDIO -> R.string.home_media_audio
-                        HeroQualityKind.IMAGE -> R.string.home_quality_image
+                    when (candidate.mediaType) {
+                        MediaType.VIDEO -> R.string.home_quality_video
+                        MediaType.AUDIO -> R.string.home_quality_audio_only
+                        MediaType.IMAGE -> R.string.home_quality_image
+                        else -> R.string.home_media_audio
                     },
                 ),
             )
-            SmartQualitySelector.qualitySummary(best.candidate)
+            SmartQualitySelector.qualitySummary(candidate)
                 ?.takeIf { it.isNotBlank() }
                 ?.let(::add)
-            best.candidate.fileSizeBytes?.let { add(ByteSizeFormatter.format(it)) }
+            candidate.fileSizeBytes?.let { add(ByteSizeFormatter.format(it)) }
         }
     }.joinToString(" · ")
 
@@ -831,12 +809,27 @@ private fun HeroSection(
             )
         }
         Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+        ProviderDropdown(
+            selected = provider,
+            onSelect = onProviderChange,
+        )
+        Spacer(modifier = Modifier.height(MediaRoSpacing.md))
+        QualitySelector(
+            options = qualityOptions,
+            selected = selectedCandidate,
+            smartQualityEnabled = smartQualityEnabled,
+            onSelect = onSelectCandidate,
+        )
+        Spacer(modifier = Modifier.height(MediaRoSpacing.md))
         MediaRoPrimaryButton(
-            text = stringResource(R.string.home_quality_button),
+            text = stringResource(R.string.home_quality_continue),
             onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onChooseQuality()
+                selectedCandidate?.let { candidate ->
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onDownload(candidate)
+                }
             },
+            enabled = selectedCandidate != null,
             iconRes = R.drawable.ic_download,
             modifier = Modifier
                 .fillMaxWidth()
@@ -847,18 +840,17 @@ private fun HeroSection(
 
 @Composable
 private fun HeroMediaCard(media: HeroMedia) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .testTag("scraper-result"),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .aspectRatio(16f / 9f),
         ) {
             media.thumbnailUrl?.let { thumbnail ->
                 AsyncImage(
@@ -899,6 +891,24 @@ private fun HeroMediaCard(media: HeroMedia) {
                 )
             }
 
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(64.dp)
+                    .background(
+                        color = MediaRoOnMediaScrim.copy(alpha = 0.92f),
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_play),
+                    contentDescription = stringResource(R.string.home_preview_play),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+
             Text(
                 text = media.title.ifBlank { stringResource(R.string.home_media_untitled) },
                 modifier = Modifier
@@ -913,50 +923,223 @@ private fun HeroMediaCard(media: HeroMedia) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class ProviderChoice(
+    @StringRes val labelRes: Int,
+    val available: Boolean,
+) {
+    AUTO(R.string.home_provider_auto, available = true),
+    SSSTIK(R.string.home_provider_ssstik, available = true),
+    SNAPTIK(R.string.home_provider_snaptik, available = false),
+    ;
+
+    companion object {
+        fun fromName(name: String?): ProviderChoice =
+            entries.firstOrNull { it.name == name } ?: AUTO
+    }
+}
+
 @Composable
-private fun QualitySheet(
-    media: HeroMedia,
+private fun ProviderDropdown(
+    selected: ProviderChoice,
+    onSelect: (ProviderChoice) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.home_provider_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+        Box {
+            Surface(
+                onClick = { expanded = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home-provider-dropdown"),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = MediaRoSpacing.md,
+                        vertical = MediaRoSpacing.sm,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(selected.labelRes),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chevron_right),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.rotate(90f),
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                ProviderChoice.entries.forEach { choice ->
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(choice.labelRes))
+                                if (!choice.available) {
+                                    Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+                                    Text(
+                                        text = stringResource(R.string.home_provider_soon),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        },
+                        enabled = choice.available,
+                        onClick = {
+                            expanded = false
+                            onSelect(choice)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class QualityOption(
+    val label: String,
+    val candidate: MediaCandidate,
+)
+
+private fun buildQualityOptions(
+    candidates: List<MediaCandidate>,
+    qualityLabels: List<String>,
+): List<QualityOption> {
+    val available = candidates.filter { candidate ->
+        !candidate.isManifest &&
+            !candidate.isPreview &&
+            DownloadEligibility.isEligible(candidate)
+    }
+    val orderedLabels = buildList {
+        addAll(qualityLabels.filter { it.isNotBlank() })
+        available.forEach { candidate -> add(qualityLabelFor(candidate)) }
+    }.distinct()
+    return orderedLabels.mapNotNull { label ->
+        available.firstOrNull { candidate -> qualityLabelFor(candidate) == label }
+            ?.let { candidate -> QualityOption(label = label, candidate = candidate) }
+    }
+}
+
+private fun qualityLabelFor(candidate: MediaCandidate): String =
+    candidate.qualityLabel?.takeIf { it.isNotBlank() }
+        ?: candidate.height?.let { "${it}p" }
+        ?: when (candidate.mediaType) {
+            MediaType.VIDEO -> "Video"
+            MediaType.AUDIO -> "Audio"
+            MediaType.IMAGE -> "Gambar"
+            else -> "Lainnya"
+        }
+
+@Composable
+private fun QualitySelector(
+    options: List<QualityOption>,
+    selected: MediaCandidate?,
     smartQualityEnabled: Boolean,
-    onDismiss: () -> Unit,
     onSelect: (MediaCandidate) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = MediaRoSpacing.lg,
-                    end = MediaRoSpacing.lg,
-                    bottom = MediaRoSpacing.xxl,
-                ),
-        ) {
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(R.string.home_quality_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() },
+                text = stringResource(R.string.home_quality_section),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
-            Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
-            Text(
-                text = stringResource(R.string.home_quality_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(MediaRoSpacing.md))
-            media.qualities.forEachIndexed { index, quality ->
-                QualityOption(
-                    quality = quality,
-                    recommended = smartQualityEnabled && index == 0,
-                    onClick = { onSelect(quality.candidate) },
+            IconButton(
+                onClick = { expanded = !expanded },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.rotate(if (expanded) 270f else 90f),
                 )
-                if (index != media.qualities.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+        Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
+        Surface(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(
+                if (expanded) MediaRoDimensions.border else 1.dp,
+                if (expanded) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                },
+            ),
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = MediaRoSpacing.md,
+                    vertical = MediaRoSpacing.sm,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = selected?.let(::qualityLabelFor)
+                            ?: stringResource(R.string.home_quality_section),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
+                    Text(
+                        text = stringResource(R.string.home_quality_recommended_detail),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.rotate(if (expanded) 270f else 90f),
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MediaRoSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
+            ) {
+                options.forEachIndexed { index, option ->
+                    QualityOptionRow(
+                        option = option,
+                        selected = selected?.url == option.candidate.url,
+                        recommended = smartQualityEnabled && index == 0,
+                        onClick = { onSelect(option.candidate) },
+                    )
                 }
             }
         }
@@ -964,74 +1147,84 @@ private fun QualitySheet(
 }
 
 @Composable
-private fun QualityOption(
-    quality: HeroQuality,
+private fun QualityOptionRow(
+    option: QualityOption,
+    selected: Boolean,
     recommended: Boolean,
     onClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    val title = when (quality.kind) {
-        HeroQualityKind.VIDEO -> quality.label ?: stringResource(R.string.home_quality_video)
-        HeroQualityKind.AUDIO -> stringResource(R.string.home_quality_audio_only)
-        HeroQualityKind.IMAGE -> quality.label ?: stringResource(R.string.home_quality_image)
-    }
-    val icon = when (quality.kind) {
-        HeroQualityKind.VIDEO -> R.drawable.ic_video
-        HeroQualityKind.AUDIO -> R.drawable.ic_audio
-        HeroQualityKind.IMAGE -> R.drawable.ic_image
-    }
-    val details = buildList {
-        quality.candidate.fileSizeBytes?.let { add(ByteSizeFormatter.format(it)) }
-        quality.candidate.qualityLabel
-            ?.takeIf { it.isNotBlank() && quality.label == null }
-            ?.let(::add)
-    }.joinToString(" · ")
-
-    Row(
+    Surface(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
         modifier = Modifier
             .fillMaxWidth()
-            .clickable {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
-            .padding(vertical = MediaRoSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
+            .testTag("quality-option-${option.candidate.id}"),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = BorderStroke(
+            if (selected) MediaRoDimensions.border else 1.dp,
+            if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
+        ),
     ) {
-        MediaRoIconTile(
-            iconRes = icon,
-            size = 40.dp,
-            iconSize = 20.dp,
-        )
-        Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                if (recommended) {
-                    Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
-                    MediaRoStatusTag(
-                        text = stringResource(R.string.home_quality_recommended),
-                        tone = MediaRoStatusTone.PRIMARY,
+        Row(
+            modifier = Modifier.padding(
+                horizontal = MediaRoSpacing.sm,
+                vertical = MediaRoSpacing.sm,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = option.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (recommended) {
+                        Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+                        MediaRoStatusTag(
+                            text = stringResource(R.string.home_quality_recommended),
+                            tone = MediaRoStatusTone.PRIMARY,
+                        )
+                    }
+                }
+                val details = buildList {
+                    add(
+                        stringResource(
+                            when (option.candidate.mediaType) {
+                                MediaType.VIDEO -> R.string.home_quality_video
+                                MediaType.AUDIO -> R.string.home_quality_audio_only
+                                MediaType.IMAGE -> R.string.home_quality_image
+                                else -> R.string.home_media_audio
+                            },
+                        ),
+                    )
+                    option.candidate.fileSizeBytes
+                        ?.let { add(ByteSizeFormatter.format(it)) }
+                }.distinct().joinToString(" · ")
+                if (details.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            if (details.isNotBlank()) {
-                Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
-                Text(
-                    text = details,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
-        Icon(
-            painter = painterResource(R.drawable.ic_chevron_right),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

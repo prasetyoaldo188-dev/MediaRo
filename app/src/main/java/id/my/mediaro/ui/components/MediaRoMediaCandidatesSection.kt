@@ -287,21 +287,21 @@ private fun MediaRoDetailChip(text: String) {
 @Composable
 private fun typeAccent(mediaType: MediaType) = when (mediaType) {
     MediaType.AUDIO -> LocalMediaRoExtendedColors.current.info
-    MediaType.IMAGE -> LocalMediaRoExtendedColors.current.accentCyan
+    MediaType.IMAGE -> LocalMediaRoExtendedColors.current.accentOrange
     else -> MaterialTheme.colorScheme.primary
 }
 
 @Composable
 private fun typeContainer(mediaType: MediaType) = when (mediaType) {
     MediaType.AUDIO -> LocalMediaRoExtendedColors.current.infoContainer
-    MediaType.IMAGE -> LocalMediaRoExtendedColors.current.accentCyanContainer
+    MediaType.IMAGE -> LocalMediaRoExtendedColors.current.accentOrangeContainer
     else -> MaterialTheme.colorScheme.primaryContainer
 }
 
 @Composable
 private fun typeContent(mediaType: MediaType) = when (mediaType) {
     MediaType.AUDIO -> LocalMediaRoExtendedColors.current.onInfoContainer
-    MediaType.IMAGE -> LocalMediaRoExtendedColors.current.onAccentCyanContainer
+    MediaType.IMAGE -> LocalMediaRoExtendedColors.current.onAccentOrangeContainer
     else -> MaterialTheme.colorScheme.onPrimaryContainer
 }
 

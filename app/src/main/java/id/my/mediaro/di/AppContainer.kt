@@ -26,6 +26,7 @@ import id.my.mediaro.data.media.MediaUrlValidator
 import id.my.mediaro.data.media.PlatformMediaExtractorRegistry
 import id.my.mediaro.data.network.connectivity.AndroidNetworkMonitor
 import id.my.mediaro.data.network.http.MediaRoHttpClient
+import id.my.mediaro.data.provider.ProviderFirstScraperRepository
 import id.my.mediaro.data.provider.ScraperProviderTikTokResolver
 import id.my.mediaro.data.provider.SsstikProvider
 import id.my.mediaro.data.repository.DownloadCleanupRepositoryImpl
@@ -166,14 +167,17 @@ class AppContainer(context: Context) {
         drmDetector = DrmDetector(),
     )
 
-    val scraperRepository: ScraperRepository = ScraperRepositoryImpl(
-        urlDetectionRepository = urlDetectionRepository,
-        pageFetcher = SafeHttpFetcher(
-            transport = OkHttpScraperTransport(scraperHttpClient),
+    val scraperRepository: ScraperRepository = ProviderFirstScraperRepository(
+        fallback = ScraperRepositoryImpl(
+            urlDetectionRepository = urlDetectionRepository,
+            pageFetcher = SafeHttpFetcher(
+                transport = OkHttpScraperTransport(scraperHttpClient),
+            ),
+            scraperRegistry = PlatformScraperRegistry(htmlMetadataParser),
+            htmlMetadataParser = htmlMetadataParser,
+            mediaExtractionEngine = mediaExtractionEngine,
         ),
-        scraperRegistry = PlatformScraperRegistry(htmlMetadataParser),
-        htmlMetadataParser = htmlMetadataParser,
-        mediaExtractionEngine = mediaExtractionEngine,
+        providers = scraperProviderFactory,
     )
 
     private companion object {

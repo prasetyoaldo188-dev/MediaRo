@@ -9,6 +9,9 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -274,6 +278,7 @@ private fun DownloadsScreenContent(
                     items(filtered, key = { it.id }) { task ->
                         DownloadTaskRow(
                             task = task,
+                            modifier = Modifier.animateItem(),
                             onOpen = { onOpenTask(task) },
                             onPause = { onPause(task.id) },
                             onResume = { onResume(task.id) },
@@ -311,6 +316,11 @@ private fun DownloadTaskRow(
                 true
             }
         },
+    )
+    val animatedProgress by animateFloatAsState(
+        targetValue = (task.progressFraction ?: 0f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 450, easing = LinearEasing),
+        label = "download-progress-${task.id}",
     )
     val quickAction = when {
         task.status.canPause -> DownloadQuickAction(
@@ -404,10 +414,11 @@ private fun DownloadTaskRow(
                 if (task.status.isActive) {
                     Spacer(modifier = Modifier.height(MediaRoSpacing.xs))
                     LinearProgressIndicator(
-                        progress = { task.progressFraction ?: 0f },
+                        progress = { animatedProgress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(MediaRoSpacing.xxs),
+                            .height(MediaRoSpacing.xxs)
+                            .clip(CircleShape),
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
                 }

@@ -50,6 +50,7 @@ class DownloadCoordinator(
 ) {
     private val jobs = ConcurrentHashMap<String, Job>()
     private val taskLocks = ConcurrentHashMap<String, Mutex>()
+    private val startLocks = ConcurrentHashMap<String, Mutex>()
     private val providerFailures = ConcurrentHashMap<String, DownloadError>()
     private val downloadSlots = Semaphore(MAX_CONCURRENT_DOWNLOADS)
     private val cleanup = DownloadCleanupManager(
@@ -65,9 +66,17 @@ class DownloadCoordinator(
         return lock.withLock { block() }
     }
 
+    private suspend fun <T> withStartLock(deduplicationKey: String, block: suspend () -> T): T {
+        val lock = startLocks.computeIfAbsent(deduplicationKey) { Mutex() }
+        return lock.withLock { block() }
+    }
+
     suspend fun start(request: DownloadRequest): DownloadTask {
         val prepared = prepareRequest(request)
-        val creation = repository.createIfAbsent(prepared.request)
+        val deduplicationKey = DownloadDeduplicationKey.fromRequest(prepared.request)
+        val creation = withStartLock(deduplicationKey) {
+            repository.createIfAbsent(prepared.request)
+        }
         val task = creation.task
         if (creation.created) {
             prepared.providerError?.let { providerFailures[task.id] = it }

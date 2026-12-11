@@ -75,7 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import id.my.mediaro.R
 import id.my.mediaro.data.download.storage.DownloadFileExporter
 import id.my.mediaro.data.library.MediaLibraryRepository
@@ -513,6 +513,7 @@ private fun FilesScreenContent(
                             FileGridItem(
                                 media = media,
                                 onClick = { previewTarget = media },
+                                modifier = Modifier.animateItem(),
                             )
                         }
                     }
@@ -537,10 +538,11 @@ private fun FilesScreenContent(
 private fun FileGridItem(
     media: DownloadedMedia,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val duration = rememberMediaDurationSeconds(media)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("file-${media.id}"),

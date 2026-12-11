@@ -396,6 +396,14 @@ fun MediaRoApp(
                                                     onSelectPlatform = { selected ->
                                                         selectedPlatform = selected
                                                     },
+                                                    onAnalyze = { input ->
+                                                        val detection = urlDetectionRepository.detect(input)
+                                                        val targetPlatform = detection.detectedUrl?.platform
+                                                            ?: detection.candidates.firstOrNull()?.platform
+                                                            ?: UrlPlatform.TIKTOK
+                                                        pendingClipboardUrl = input
+                                                        selectedPlatform = targetPlatform
+                                                    },
                                                     sharedTransitionScope = sharedTransitionScope,
                                                     animatedVisibilityScope = animatedVisibilityScope,
                                                 )

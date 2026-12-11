@@ -125,7 +125,9 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.okhttp.core)
     implementation(libs.jsoup)
+    implementation(libs.coil)
     implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.coil.video)
 
     testImplementation(libs.junit)

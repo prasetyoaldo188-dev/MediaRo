@@ -29,10 +29,15 @@ import org.jsoup.Jsoup
 
 sealed interface SsstikResult {
     data class Success(
-        val videoUrl: String?,
+        val videoHdUrl: String? = null,
+        val videoSdUrl: String? = null,
+        val videoFallbackUrl: String? = null,
         val audioUrl: String? = null,
         val coverUrl: String? = null,
-    ) : SsstikResult
+    ) : SsstikResult {
+        val videoUrl: String?
+            get() = videoHdUrl ?: videoSdUrl ?: videoFallbackUrl
+    }
 
     data class Failure(
         val reason: SsstikFailureReason,
@@ -86,11 +91,17 @@ class SsstikProvider(
         return when (val result = resolve(url)) {
             is SsstikResult.Success -> {
                 val streams = buildList {
-                    result.videoUrl?.let {
-                        add(MediaStream(it, MediaType.VIDEO, MediaFormat.MP4, "Video"))
+                    result.videoHdUrl?.let {
+                        add(MediaStream(it, MediaType.VIDEO, MediaFormat.MP4, QUALITY_HD))
+                    }
+                    result.videoSdUrl?.let {
+                        add(MediaStream(it, MediaType.VIDEO, MediaFormat.MP4, QUALITY_SD))
+                    }
+                    result.videoFallbackUrl?.let {
+                        add(MediaStream(it, MediaType.VIDEO, MediaFormat.MP4, QUALITY_VIDEO))
                     }
                     result.audioUrl?.let {
-                        add(MediaStream(it, MediaType.AUDIO, MediaFormat.MP3, "Audio"))
+                        add(MediaStream(it, MediaType.AUDIO, MediaFormat.MP3, QUALITY_AUDIO))
                     }
                 }
                 if (streams.isEmpty()) {
@@ -209,35 +220,42 @@ class SsstikProvider(
 
     private fun parseResult(html: String): SsstikResult {
         val document = Jsoup.parse(html, baseUrl.toString())
-        var video: String? = null
+        var hdVideo: String? = null
+        var sdVideo: String? = null
         var audio: String? = null
+        val fallbackVideos = mutableListOf<String>()
         for (anchor in document.select("a[href]")) {
             val classes = anchor.className()
+                .lowercase(Locale.ROOT)
+                .split(CLASS_SEPARATOR)
+                .filter { it.isNotEmpty() }
+                .toSet()
             val href = anchor.attr("href").trim()
             if (href.isEmpty()) continue
-            if (classes.contains(CLASS_HD_TRIGGER)) continue
             when {
-                classes.contains(CLASS_AUDIO) && audio == null -> audio = validatedUrl(href)
-                classes.contains(CLASS_VIDEO) && video == null -> video = validatedUrl(href)
+                CLASS_AUDIO in classes -> if (audio == null) audio = validatedUrl(href)
+                CLASS_HD_VIDEO in classes -> if (hdVideo == null) hdVideo = validatedUrl(href)
+                CLASS_SD_VIDEO in classes -> if (sdVideo == null) sdVideo = validatedUrl(href)
+                href.contains("$TIKCDN_HOST/ssstik/") -> fallbackVideos += href
             }
         }
-        if (video == null) {
-            video = document.select("a[href]")
-                .asSequence()
-                .map { it.attr("href").trim() }
-                .filter { it.contains("$TIKCDN_HOST/ssstik/") }
-                .firstNotNullOfOrNull(::validatedUrl)
+        val fallbackVideo = if (hdVideo == null && sdVideo == null) {
+            fallbackVideos.firstNotNullOfOrNull(::validatedUrl)
+        } else {
+            null
         }
         val cover = document.selectFirst("[style*=background-image]")
             ?.let { BACKGROUND_IMAGE.find(it.attr("style"))?.groupValues?.getOrNull(1) }
             ?.trim()
             ?.trim('\'', '"')
             ?.let(::validatedUrl)
-        if (video == null && audio == null) {
+        if (hdVideo == null && sdVideo == null && fallbackVideo == null && audio == null) {
             return SsstikResult.Failure(SsstikFailureReason.UNEXPECTED_RESPONSE)
         }
         return SsstikResult.Success(
-            videoUrl = video,
+            videoHdUrl = hdVideo,
+            videoSdUrl = sdVideo,
+            videoFallbackUrl = fallbackVideo,
             audioUrl = audio,
             coverUrl = cover,
         )
@@ -346,9 +364,14 @@ class SsstikProvider(
         private const val TIKCDN_HOST = "tikcdn.io"
         private const val HTTPS_PORT = 443
         private const val HTTP_PORT = 80
-        private const val CLASS_VIDEO = "without_watermark"
-        private const val CLASS_HD_TRIGGER = "without_watermark_hd"
+        private const val CLASS_HD_VIDEO = "without_watermark_hd"
+        private const val CLASS_SD_VIDEO = "without_watermark"
         private const val CLASS_AUDIO = "music"
+        private const val QUALITY_HD = "HD"
+        private const val QUALITY_SD = "SD"
+        private const val QUALITY_VIDEO = "Video"
+        private const val QUALITY_AUDIO = "Audio"
+        private val CLASS_SEPARATOR = Regex("\\s+")
         private const val TRIGGER_LIMIT = "ssslimitexceed"
         private const val RICKROLL_MARKER = "rickrolled.gif"
         private val S_TT_PATTERN = Regex("""s_tt\s*=\s*['"]([^'"]+)['"]""")

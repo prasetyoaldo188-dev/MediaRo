@@ -34,6 +34,7 @@ class SsstikProviderTest {
             server.enqueue(
                 htmlResponse(
                     body = resultHtml(
+                        hd = "https://tikcdn.io/ssstik/v/hd",
                         video = "https://tikcdn.io/ssstik/v/abc",
                         audio = "https://tikcdn.io/ssstik/a/def",
                     ),
@@ -46,7 +47,9 @@ class SsstikProviderTest {
             val result = provider.resolve(pageUrl, "id")
 
             val success = result as SsstikResult.Success
-            assertEquals("https://tikcdn.io/ssstik/v/abc", success.videoUrl)
+            assertEquals("https://tikcdn.io/ssstik/v/hd", success.videoHdUrl)
+            assertEquals("https://tikcdn.io/ssstik/v/abc", success.videoSdUrl)
+            assertEquals("https://tikcdn.io/ssstik/v/hd", success.videoUrl)
             assertEquals("https://tikcdn.io/ssstik/a/def", success.audioUrl)
 
             val landing = server.takeRequest()
@@ -255,10 +258,14 @@ class SsstikProviderTest {
         .build()
 
     private fun resultHtml(
+        hd: String? = null,
         video: String? = null,
         audio: String? = null,
     ): String = buildString {
         append("<html><body>")
+        hd?.let {
+            append("""<a href="$it" class="download-button without_watermark_hd">HD</a>""")
+        }
         video?.let {
             append("""<a href="$it" class="download-button without_watermark">Video</a>""")
         }
