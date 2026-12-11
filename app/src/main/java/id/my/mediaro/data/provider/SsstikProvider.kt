@@ -368,9 +368,9 @@ class SsstikProvider(
         private const val CLASS_SD_VIDEO = "without_watermark"
         private const val CLASS_AUDIO = "music"
         private const val QUALITY_HD = "HD"
-        private const val QUALITY_SD = "SD"
-        private const val QUALITY_VIDEO = "Video"
-        private const val QUALITY_AUDIO = "Audio"
+        private const val QUALITY_SD = "Tanpa Watermark"
+        private const val QUALITY_VIDEO = "Tanpa Watermark"
+        private const val QUALITY_AUDIO = "Audio MP3"
         private val CLASS_SEPARATOR = Regex("\\s+")
         private const val TRIGGER_LIMIT = "ssslimitexceed"
         private const val RICKROLL_MARKER = "rickrolled.gif"

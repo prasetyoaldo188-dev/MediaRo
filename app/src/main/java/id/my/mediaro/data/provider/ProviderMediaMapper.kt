@@ -12,6 +12,7 @@ import id.my.mediaro.domain.model.MediaExtractionResult
 import id.my.mediaro.domain.model.MediaExtractionSource
 import id.my.mediaro.domain.model.MediaExtractionStatus
 import id.my.mediaro.domain.model.MediaResponse
+import id.my.mediaro.domain.model.MediaStream
 import id.my.mediaro.domain.model.ScraperMetadata
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.ScraperStatus
@@ -44,7 +45,7 @@ class ProviderMediaMapper(
                 formatHint = stream.format.storageValue,
                 source = MediaExtractionSource.PLATFORM_METADATA,
                 title = response.title,
-                qualityLabel = stream.label,
+                qualityLabel = qualityLabelFor(stream),
                 confidence = MediaExtractionConfidence.HIGH,
             )
         }
@@ -97,5 +98,14 @@ class ProviderMediaMapper(
             httpStatus = 200,
             fetchedAtEpochMillis = System.currentTimeMillis(),
         )
+    }
+
+    private fun qualityLabelFor(stream: MediaStream): String? = when (
+        stream.label?.trim()?.lowercase()
+    ) {
+        "without_watermark" -> "Tanpa Watermark"
+        "without_watermark_hd" -> "HD"
+        "music" -> "Audio MP3"
+        else -> stream.label
     }
 }

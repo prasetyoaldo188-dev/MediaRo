@@ -1,5 +1,6 @@
 package id.my.mediaro.domain.repository
 
+import id.my.mediaro.domain.model.DownloadQuality
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.model.ThemePalette
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,10 @@ interface SettingsRepository {
 
     fun observeClipboardDetectionEnabled(): Flow<Boolean>
 
+    fun observeSaveToGallery(): Flow<Boolean>
+
+    fun observeDownloadQuality(): Flow<DownloadQuality>
+
     suspend fun setThemeMode(themeMode: ThemeMode)
 
     suspend fun setThemePalette(palette: ThemePalette)
@@ -20,6 +25,10 @@ interface SettingsRepository {
     suspend fun setSmartQuality(enabled: Boolean)
 
     suspend fun setClipboardDetectionEnabled(enabled: Boolean)
+
+    suspend fun setSaveToGallery(enabled: Boolean)
+
+    suspend fun setDownloadQuality(quality: DownloadQuality)
 
     suspend fun isTikTokThirdPartyNoticeAcknowledged(): Boolean
 

@@ -98,7 +98,7 @@ jobs:
             fi
           done
           if [ "$missing" -ne 0 ]; then
-            echo "::error::Signed release aborted. Configure the four signing secrets first. See docs/RELEASE-SIGNING.md."
+            echo "::error::Signed release aborted. Configure the four signing secrets first in repository settings."
             exit 1
           fi
 

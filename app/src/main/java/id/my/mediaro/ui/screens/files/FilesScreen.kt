@@ -512,7 +512,13 @@ private fun FilesScreenContent(
                         items(filtered, key = { it.contentUri }) { media ->
                             FileGridItem(
                                 media = media,
-                                onClick = { previewTarget = media },
+                                onClick = {
+                                    if (media.mediaType == MediaType.VIDEO) {
+                                        onOpenFile(media)
+                                    } else {
+                                        previewTarget = media
+                                    }
+                                },
                                 modifier = Modifier.animateItem(),
                             )
                         }

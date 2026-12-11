@@ -29,6 +29,8 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -51,6 +53,7 @@ class DownloadEngine(
     private val userAgent: String = "MediaRo",
     cleanupRepository: DownloadCleanupRepository? = null,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : DownloadTaskExecutor {
     private val cleanup = cleanupRepository?.let { cleanupStore ->
         DownloadCleanupManager(
@@ -61,7 +64,11 @@ class DownloadEngine(
             currentTimeMillis = currentTimeMillis,
         )
     }
-    override suspend fun execute(taskId: String) {
+    override suspend fun execute(taskId: String) = withContext(ioDispatcher) {
+        executeInternal(taskId)
+    }
+
+    private suspend fun executeInternal(taskId: String) {
         val initial = repository.getById(taskId) ?: return
         if (initial.status != DownloadStatus.QUEUED) return
 
@@ -77,13 +84,15 @@ class DownloadEngine(
 
         try {
             val task = repository.getById(taskId) ?: initial
-            val artifact = finalizedArtifact(task) ?: run {
-                if (task.sourceUrl.isBlank()) {
-                    markFailed(task, DownloadError.ENCRYPTION_ERROR)
-                    return
+            val artifact = finalizedArtifact(task)
+                ?: reusableExistingArtifact(task)
+                ?: run {
+                    if (task.sourceUrl.isBlank()) {
+                        markFailed(task, DownloadError.ENCRYPTION_ERROR)
+                        return
+                    }
+                    downloadWithRetry(task)
                 }
-                downloadWithRetry(task)
-            }
             finishDownload(taskId, artifact)
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -98,6 +107,35 @@ class DownloadEngine(
             }
             markFailed(initial, mapError(error))
         }
+    }
+
+    private suspend fun reusableExistingArtifact(task: DownloadTask): DownloadArtifact? {
+        val stored = try {
+            storage.findExisting(task)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: IOException) {
+            null
+        } ?: return null
+        if (stored.sizeBytes <= 0L) return null
+        val target = storedTarget(stored)
+        val prefix = try {
+            storage.readPrefix(target.copy(partialPath = null), SIGNATURE_PREFIX_BYTES)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: IOException) {
+            null
+        } ?: return null
+        if (signatureValidator.validate(prefix, task.format, task.mediaType) != MediaSignatureResult.VALID) {
+            runCatching { storage.delete(target) }
+            return null
+        }
+        return DownloadArtifact(
+            stored = stored,
+            contentType = task.contentType,
+            etag = task.etag,
+            lastModified = task.lastModified,
+        )
     }
 
     private suspend fun finishDownload(

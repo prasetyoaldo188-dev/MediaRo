@@ -1,6 +1,7 @@
 package id.my.mediaro.data.repository
 
 import id.my.mediaro.data.local.preferences.ThemePreferencesDataSource
+import id.my.mediaro.domain.model.DownloadQuality
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.model.ThemePalette
 import id.my.mediaro.domain.repository.SettingsRepository
@@ -18,6 +19,11 @@ class SettingsRepositoryImpl(
     override fun observeClipboardDetectionEnabled(): Flow<Boolean> =
         themePreferences.clipboardDetectionEnabled
 
+    override fun observeSaveToGallery(): Flow<Boolean> = themePreferences.saveToGallery
+
+    override fun observeDownloadQuality(): Flow<DownloadQuality> =
+        themePreferences.downloadQuality
+
     override suspend fun setThemeMode(themeMode: ThemeMode) {
         themePreferences.setThemeMode(themeMode)
     }
@@ -32,6 +38,14 @@ class SettingsRepositoryImpl(
 
     override suspend fun setClipboardDetectionEnabled(enabled: Boolean) {
         themePreferences.setClipboardDetectionEnabled(enabled)
+    }
+
+    override suspend fun setSaveToGallery(enabled: Boolean) {
+        themePreferences.setSaveToGallery(enabled)
+    }
+
+    override suspend fun setDownloadQuality(quality: DownloadQuality) {
+        themePreferences.setDownloadQuality(quality)
     }
 
     override suspend fun isTikTokThirdPartyNoticeAcknowledged(): Boolean =

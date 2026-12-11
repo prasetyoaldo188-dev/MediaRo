@@ -130,6 +130,10 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.coil.video)
 
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
+    implementation(libs.androidx.media3.session)
+
     testImplementation(libs.junit)
     testImplementation(libs.androidx.junit)
     testImplementation(libs.androidx.test.core)

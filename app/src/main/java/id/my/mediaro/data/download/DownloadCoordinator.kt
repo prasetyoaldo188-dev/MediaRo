@@ -47,6 +47,7 @@ class DownloadCoordinator(
     private val tikTokLocale: String = "id",
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
     private val cleanupDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val ioDispatcher: CoroutineDispatcher = cleanupDispatcher,
 ) {
     private val jobs = ConcurrentHashMap<String, Job>()
     private val taskLocks = ConcurrentHashMap<String, Mutex>()
@@ -72,7 +73,7 @@ class DownloadCoordinator(
     }
 
     suspend fun start(request: DownloadRequest): DownloadTask {
-        val prepared = prepareRequest(request)
+        val prepared = withContext(ioDispatcher) { prepareRequest(request) }
         val deduplicationKey = DownloadDeduplicationKey.fromRequest(prepared.request)
         val creation = withStartLock(deduplicationKey) {
             repository.createIfAbsent(prepared.request)

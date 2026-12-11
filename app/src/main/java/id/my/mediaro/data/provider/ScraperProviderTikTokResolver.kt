@@ -27,7 +27,9 @@ class ScraperProviderTikTokResolver(
     private fun MediaResponse.toSsstikResult(): SsstikResult {
         val videos = media.filter { it.mediaType == MediaType.VIDEO }
         val hd = videos.firstOrNull { it.label.equals("HD", ignoreCase = true) }?.url
-        val sd = videos.firstOrNull { it.label.equals("SD", ignoreCase = true) }?.url
+        val sd = videos
+            .firstOrNull { it.label.equals("Tanpa Watermark", ignoreCase = true) }
+            ?.url
             ?: videos.firstOrNull { it.url != hd }?.url
         val audio = media.firstOrNull { it.mediaType == MediaType.AUDIO }?.url
         if (hd == null && sd == null && audio == null) {

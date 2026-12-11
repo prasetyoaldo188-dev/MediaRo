@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import id.my.mediaro.domain.model.DownloadQuality
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.model.ThemePalette
 import java.io.IOException
@@ -23,6 +24,8 @@ internal val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
 internal val THEME_PALETTE_KEY = stringPreferencesKey("theme_palette")
 internal val SMART_QUALITY_KEY = booleanPreferencesKey("smart_quality")
 internal val CLIPBOARD_DETECTION_ENABLED_KEY = booleanPreferencesKey("clipboard_detection_enabled")
+internal val SAVE_TO_GALLERY_KEY = booleanPreferencesKey("save_to_gallery")
+internal val DOWNLOAD_QUALITY_KEY = stringPreferencesKey("download_quality")
 internal val LAST_UPDATE_CHECK_EPOCH_MILLIS_KEY = longPreferencesKey("last_update_check_epoch_millis")
 internal val TIKTOK_THIRD_PARTY_NOTICE_ACKNOWLEDGED_KEY =
     booleanPreferencesKey("tiktok_third_party_notice_acknowledged")
@@ -55,6 +58,14 @@ class ThemePreferencesDataSource(
         values[CLIPBOARD_DETECTION_ENABLED_KEY] ?: true
     }
 
+    val saveToGallery: Flow<Boolean> = preferences.map { values ->
+        values[SAVE_TO_GALLERY_KEY] ?: true
+    }
+
+    val downloadQuality: Flow<DownloadQuality> = preferences.map { values ->
+        DownloadQuality.fromStorageValue(values[DOWNLOAD_QUALITY_KEY])
+    }
+
     suspend fun setThemeMode(themeMode: ThemeMode) {
         dataStore.edit { preferences ->
             preferences[THEME_MODE_KEY] = themeMode.storageValue
@@ -76,6 +87,18 @@ class ThemePreferencesDataSource(
     suspend fun setClipboardDetectionEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[CLIPBOARD_DETECTION_ENABLED_KEY] = enabled
+        }
+    }
+
+    suspend fun setSaveToGallery(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[SAVE_TO_GALLERY_KEY] = enabled
+        }
+    }
+
+    suspend fun setDownloadQuality(quality: DownloadQuality) {
+        dataStore.edit { preferences ->
+            preferences[DOWNLOAD_QUALITY_KEY] = quality.storageValue
         }
     }
 

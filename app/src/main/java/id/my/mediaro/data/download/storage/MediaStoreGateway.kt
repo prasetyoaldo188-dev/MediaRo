@@ -1,6 +1,7 @@
 package id.my.mediaro.data.download.storage
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
@@ -32,6 +33,12 @@ internal interface MediaStoreGateway {
         name: String,
         relativePath: String,
     ): Boolean = nameExists(name, relativePath)
+
+    fun findByName(
+        collectionUri: Uri,
+        name: String,
+        relativePath: String,
+    ): Uri? = null
 
     fun openOutputStream(uri: Uri, mode: String): OutputStream?
 
@@ -126,6 +133,32 @@ internal class ContentResolverMediaStoreGateway(
             return cursor.moveToFirst()
         }
         return false
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    override fun findByName(
+        collectionUri: Uri,
+        name: String,
+        relativePath: String,
+    ): Uri? {
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
+            "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+        resolver.query(
+            collectionUri,
+            projection,
+            selection,
+            arrayOf(name, relativePath),
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(MediaStore.MediaColumns._ID)
+                if (index >= 0 && !cursor.isNull(index)) {
+                    return ContentUris.withAppendedId(collectionUri, cursor.getLong(index))
+                }
+            }
+        }
+        return null
     }
 
     override fun openOutputStream(uri: Uri, mode: String): OutputStream? =

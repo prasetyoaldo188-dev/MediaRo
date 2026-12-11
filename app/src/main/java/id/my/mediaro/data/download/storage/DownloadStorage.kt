@@ -41,5 +41,7 @@ interface DownloadStorage {
         expectedSize: Long,
     ): Long?
 
+    suspend fun findExisting(task: DownloadTask): StoredDownload? = null
+
     suspend fun delete(target: DownloadStorageTarget): Boolean
 }

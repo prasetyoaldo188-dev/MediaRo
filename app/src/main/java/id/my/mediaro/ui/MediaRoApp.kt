@@ -47,9 +47,11 @@ import id.my.mediaro.data.library.FileAvailability
 import id.my.mediaro.data.library.MediaLibraryRepository
 import id.my.mediaro.data.library.MediaStoreLibrary
 import id.my.mediaro.domain.model.DownloadEligibility
+import id.my.mediaro.domain.model.DownloadQuality
 import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.model.MediaCandidate
+import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.domain.model.UrlPlatform
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
@@ -63,6 +65,7 @@ import id.my.mediaro.ui.components.MediaRoNavigationDirection
 import id.my.mediaro.ui.components.mediaRoNavigationTransform
 import id.my.mediaro.ui.components.rememberMediaRoReducedMotion
 import id.my.mediaro.ui.navigation.MediaRoDestination
+import id.my.mediaro.ui.player.PlayerActivity
 import id.my.mediaro.ui.screens.downloads.DownloadsScreen
 import id.my.mediaro.ui.screens.files.FilesScreen
 import id.my.mediaro.ui.screens.home.PlatformPickerScreen
@@ -106,6 +109,14 @@ fun MediaRoApp(
         settingsRepository.observeClipboardDetectionEnabled()
     }
     val clipboardDetectionEnabled by clipboardDetectionFlow.collectAsState(initial = true)
+    val saveToGalleryFlow = remember(settingsRepository) {
+        settingsRepository.observeSaveToGallery()
+    }
+    val saveToGallery by saveToGalleryFlow.collectAsState(initial = true)
+    val downloadQualityFlow = remember(settingsRepository) {
+        settingsRepository.observeDownloadQuality()
+    }
+    val downloadQuality by downloadQualityFlow.collectAsState(initial = DownloadQuality.BEST)
     val networkStatus by networkConnectivityRepository.status.collectAsState()
     val allTasksFlow = remember(downloadTaskRepository) { downloadTaskRepository.observeAll() }
     val allTasks by allTasksFlow.collectAsState(initial = emptyList())
@@ -140,6 +151,7 @@ fun MediaRoApp(
     val clipboardActionLabel = stringResource(R.string.clipboard_detected_action)
     val sharePlatformUnknownMessage = stringResource(R.string.share_platform_unknown)
     var pendingDownloads by remember { mutableStateOf<List<MediaCandidate>>(emptyList()) }
+    var downloadRequestInFlight by remember { mutableStateOf(false) }
     var knownCompleted by remember { mutableStateOf<Set<String>?>(null) }
 
     fun openExternally(uri: Uri, mimeType: String?) {
@@ -175,31 +187,63 @@ fun MediaRoApp(
         }
     }
 
+    fun playCandidate(candidate: MediaCandidate) {
+        val url = candidate.url.takeIf { it.isNotBlank() } ?: return
+        val title = candidate.title?.takeIf { it.isNotBlank() }
+        try {
+            context.startActivity(PlayerActivity.createIntent(context, url, title))
+        } catch (error: ActivityNotFoundException) {
+            scope.launch { snackbarHostState.showSnackbar(openFailedMessage) }
+        }
+    }
+
+    fun playLocalMedia(media: DownloadedMedia) {
+        val uri = media.contentUri.takeIf { it.isNotBlank() } ?: return
+        if (media.mediaType != MediaType.VIDEO) {
+            openMedia(uri, media.mimeType)
+            return
+        }
+        try {
+            context.startActivity(
+                PlayerActivity.createIntent(context, uri, media.displayName),
+            )
+        } catch (error: ActivityNotFoundException) {
+            scope.launch { snackbarHostState.showSnackbar(openFailedMessage) }
+        } catch (error: SecurityException) {
+            scope.launch { snackbarHostState.showSnackbar(openFailedMessage) }
+        }
+    }
+
     fun enqueueDownloads(candidates: List<MediaCandidate>) {
         val eligible = candidates.filter { DownloadEligibility.requestFor(it) != null }
         if (eligible.isEmpty()) {
+            downloadRequestInFlight = false
             scope.launch { snackbarHostState.showSnackbar(downloadNotEligibleMessage) }
             return
         }
         scope.launch {
-            var started = 0
-            eligible.forEach { candidate ->
-                val request = DownloadEligibility.requestFor(candidate) ?: return@forEach
-                runCatching { downloadCoordinator.start(request) }
-                    .onSuccess { started += 1 }
-            }
-            if (started > 0) {
-                destinationName = MediaRoDestination.DOWNLOADS.name
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                snackbarHostState.showSnackbar(
-                    if (started == 1) {
-                        downloadStartedMessage
-                    } else {
-                        downloadBatchStartedMessage.format(started)
-                    },
-                )
-            } else {
-                snackbarHostState.showSnackbar(downloadStartFailedMessage)
+            try {
+                var started = 0
+                eligible.forEach { candidate ->
+                    val request = DownloadEligibility.requestFor(candidate) ?: return@forEach
+                    runCatching { downloadCoordinator.start(request) }
+                        .onSuccess { started += 1 }
+                }
+                if (started > 0) {
+                    destinationName = MediaRoDestination.DOWNLOADS.name
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    snackbarHostState.showSnackbar(
+                        if (started == 1) {
+                            downloadStartedMessage
+                        } else {
+                            downloadBatchStartedMessage.format(started)
+                        },
+                    )
+                } else {
+                    snackbarHostState.showSnackbar(downloadStartFailedMessage)
+                }
+            } finally {
+                downloadRequestInFlight = false
             }
         }
     }
@@ -219,7 +263,11 @@ fun MediaRoApp(
         if (!granted) {
             scope.launch { snackbarHostState.showSnackbar(notificationDeniedMessage) }
         }
-        if (candidates.isNotEmpty()) enqueueDownloads(candidates)
+        if (candidates.isNotEmpty()) {
+            enqueueDownloads(candidates)
+        } else {
+            downloadRequestInFlight = false
+        }
     }
 
     val storagePermissionLauncher = rememberLauncherForActivityResult(
@@ -238,11 +286,14 @@ fun MediaRoApp(
             } else {
                 enqueueDownloads(candidates)
             }
+        } else {
+            downloadRequestInFlight = false
         }
     }
 
     fun requestDownloads(candidates: List<MediaCandidate>) {
-        if (candidates.isEmpty()) return
+        if (candidates.isEmpty() || downloadRequestInFlight) return
+        downloadRequestInFlight = true
         if (!MediaPermissions.hasLegacyWritePermission(context)) {
             pendingDownloads = candidates
             storagePermissionLauncher.launch(MediaPermissions.requestLegacyWritePermissions())
@@ -416,6 +467,8 @@ fun MediaRoApp(
                                                         scraperRepository = scraperRepository,
                                                         settingsRepository = settingsRepository,
                                                         smartQualityEnabled = smartQuality,
+                                                        defaultDownloadQuality = downloadQuality,
+                                                        downloadInProgress = downloadRequestInFlight,
                                                         sharedUrlText = pendingClipboardUrl ?: sharedUrlText,
                                                         onSharedUrlConsumed = {
                                                             pendingClipboardUrl = null
@@ -428,6 +481,7 @@ fun MediaRoApp(
                                                         onDownloadBatch = { candidates ->
                                                             requestDownloads(candidates)
                                                         },
+                                                        onPlayCandidate = ::playCandidate,
                                                         sharedTransitionScope = sharedTransitionScope,
                                                         animatedVisibilityScope = animatedVisibilityScope,
                                                     )
@@ -456,10 +510,7 @@ fun MediaRoApp(
                                     mediaLibraryRepository = mediaLibraryRepository,
                                     onOpenHome = { destinationName = MediaRoDestination.HOME.name },
                                     onOpenFile = { media: DownloadedMedia ->
-                                        openMedia(
-                                            media.contentUri,
-                                            media.mimeType,
-                                        )
+                                        playLocalMedia(media)
                                     },
                                     onDeleteFile = { media ->
                                         withContext(Dispatchers.IO) {
@@ -482,6 +533,8 @@ fun MediaRoApp(
                                     themeMode = themeMode,
                                     smartQuality = smartQuality,
                                     clipboardDetectionEnabled = clipboardDetectionEnabled,
+                                    saveToGallery = saveToGallery,
+                                    downloadQuality = downloadQuality,
                                     onThemeModeChange = { requestedMode ->
                                         scope.launch { settingsRepository.setThemeMode(requestedMode) }
                                     },
@@ -492,6 +545,12 @@ fun MediaRoApp(
                                         scope.launch {
                                             settingsRepository.setClipboardDetectionEnabled(enabled)
                                         }
+                                    },
+                                    onSaveToGalleryChange = { enabled ->
+                                        scope.launch { settingsRepository.setSaveToGallery(enabled) }
+                                    },
+                                    onDownloadQualityChange = { quality ->
+                                        scope.launch { settingsRepository.setDownloadQuality(quality) }
                                     },
                                 )
                             }

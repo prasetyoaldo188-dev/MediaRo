@@ -56,6 +56,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
+import id.my.mediaro.domain.model.DownloadQuality
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.ui.components.MediaRoIconTile
 import id.my.mediaro.ui.components.MediaRoNavigationDirection
@@ -112,9 +113,13 @@ fun SettingsScreen(
     themeMode: ThemeMode,
     smartQuality: Boolean,
     clipboardDetectionEnabled: Boolean,
+    saveToGallery: Boolean,
+    downloadQuality: DownloadQuality,
     onThemeModeChange: (ThemeMode) -> Unit,
     onSmartQualityChange: (Boolean) -> Unit,
     onClipboardDetectionChange: (Boolean) -> Unit,
+    onSaveToGalleryChange: (Boolean) -> Unit,
+    onDownloadQualityChange: (DownloadQuality) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var dialogName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -195,6 +200,10 @@ fun SettingsScreen(
                             onClipboardDetectionChange = onClipboardDetectionChange,
                             smartQuality = smartQuality,
                             onSmartQualityChange = onSmartQualityChange,
+                            saveToGallery = saveToGallery,
+                            onSaveToGalleryChange = onSaveToGalleryChange,
+                            downloadQuality = downloadQuality,
+                            onDownloadQualityChange = onDownloadQualityChange,
                             onOpenBatterySettings = ::openBatterySettings,
                         )
 
@@ -280,6 +289,21 @@ private fun SettingsHome(
                     onClick = { onOpenCategory(category) },
                 )
             }
+        }
+        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(R.drawable.ic_mediaro_mark),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(MediaRoSpacing.md),
+            )
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+            Text(
+                text = stringResource(R.string.settings_version_format, BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -380,6 +404,10 @@ private fun LinksSettings(
     onClipboardDetectionChange: (Boolean) -> Unit,
     smartQuality: Boolean,
     onSmartQualityChange: (Boolean) -> Unit,
+    saveToGallery: Boolean,
+    onSaveToGalleryChange: (Boolean) -> Unit,
+    downloadQuality: DownloadQuality,
+    onDownloadQualityChange: (DownloadQuality) -> Unit,
     onOpenBatterySettings: () -> Unit,
 ) {
     MediaRoSectionHeader(title = stringResource(R.string.settings_links_detection_title))
@@ -407,6 +435,32 @@ private fun LinksSettings(
         checked = smartQuality,
         onCheckedChange = onSmartQualityChange,
     )
+    SettingsSwitchRow(
+        title = stringResource(R.string.settings_gallery_title),
+        description = stringResource(R.string.settings_gallery_desc),
+        checked = saveToGallery,
+        onCheckedChange = onSaveToGalleryChange,
+        modifier = Modifier.testTag("settings-gallery-toggle"),
+    )
+    Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+    Text(
+        text = stringResource(R.string.settings_default_quality_title),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+    Text(
+        text = stringResource(R.string.settings_default_quality_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+    DownloadQualitySelector(
+        quality = downloadQuality,
+        onQualityChange = onDownloadQualityChange,
+    )
+    Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
     SettingsActionRow(
         title = stringResource(R.string.settings_battery_title),
         description = stringResource(R.string.settings_battery_desc),
@@ -516,6 +570,56 @@ private fun ThemeModeSelector(
 }
 
 @Composable
+private fun DownloadQualitySelector(
+    quality: DownloadQuality,
+    onQualityChange: (DownloadQuality) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(modifier = Modifier.padding(MediaRoSpacing.xxs)) {
+            DownloadQuality.entries.forEach { option ->
+                val selected = quality == option
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = MediaRoSpacing.xxl)
+                        .background(
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.Transparent
+                            },
+                            shape = CircleShape,
+                        )
+                        .selectable(
+                            selected = selected,
+                            onClick = { onQualityChange(option) },
+                            role = Role.RadioButton,
+                        )
+                        .testTag("download-quality-${option.storageValue}")
+                        .padding(horizontal = MediaRoSpacing.xs),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(option.labelRes()),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsSwitchRow(
     title: String,
     description: String,
@@ -602,6 +706,12 @@ private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.DARK -> R.string.settings_theme_dark
 }
 
+@StringRes
+private fun DownloadQuality.labelRes(): Int = when (this) {
+    DownloadQuality.BEST -> R.string.settings_quality_best
+    DownloadQuality.SAVER -> R.string.settings_quality_saver
+}
+
 @Composable
 private fun MediaRoInfoDialog(
     title: String,
@@ -645,9 +755,13 @@ private fun SettingsScreenLightPreview() {
             themeMode = ThemeMode.LIGHT,
             smartQuality = true,
             clipboardDetectionEnabled = true,
+            saveToGallery = true,
+            downloadQuality = DownloadQuality.BEST,
             onThemeModeChange = {},
             onSmartQualityChange = {},
             onClipboardDetectionChange = {},
+            onSaveToGalleryChange = {},
+            onDownloadQualityChange = {},
         )
     }
 }
@@ -660,9 +774,13 @@ private fun SettingsScreenDarkPreview() {
             themeMode = ThemeMode.DARK,
             smartQuality = true,
             clipboardDetectionEnabled = true,
+            saveToGallery = true,
+            downloadQuality = DownloadQuality.BEST,
             onThemeModeChange = {},
             onSmartQualityChange = {},
             onClipboardDetectionChange = {},
+            onSaveToGalleryChange = {},
+            onDownloadQualityChange = {},
         )
     }
 }

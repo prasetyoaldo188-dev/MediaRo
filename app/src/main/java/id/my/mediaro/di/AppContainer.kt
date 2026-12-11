@@ -54,6 +54,7 @@ import id.my.mediaro.domain.repository.UrlDetectionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -81,7 +82,21 @@ class AppContainer(context: Context) {
     )
 
     val downloadNotificationManager = DownloadNotificationManager(applicationContext)
-    private val downloadStorage = AndroidDownloadStorage(applicationContext)
+    val settingsRepository: SettingsRepository = SettingsRepositoryImpl(themePreferences)
+    @Volatile
+    private var saveToGalleryEnabled = true
+    private val downloadStorage = AndroidDownloadStorage(
+        applicationContext,
+        saveToGallery = { saveToGalleryEnabled },
+    )
+
+    init {
+        applicationScope.launch {
+            settingsRepository.observeSaveToGallery().collect { enabled ->
+                saveToGalleryEnabled = enabled
+            }
+        }
+    }
     val downloadFileExporter = DownloadFileExporter(applicationContext)
     private val downloadScheduler = AndroidDownloadScheduler(applicationContext)
     val downloadCleanupRepository = DownloadCleanupRepositoryImpl(database.downloadCleanupDao())
@@ -124,8 +139,6 @@ class AppContainer(context: Context) {
             runCatching { downloadCoordinator.recoverInterrupted() }
         }
     }
-
-    val settingsRepository: SettingsRepository = SettingsRepositoryImpl(themePreferences)
 
     val networkConnectivityRepository: NetworkConnectivityRepository =
         NetworkConnectivityRepositoryImpl(networkMonitor, applicationScope)

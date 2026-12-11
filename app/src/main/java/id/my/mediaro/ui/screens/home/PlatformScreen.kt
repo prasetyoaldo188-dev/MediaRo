@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -88,6 +89,7 @@ import id.my.mediaro.R
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
 import id.my.mediaro.domain.model.DetectedUrl
 import id.my.mediaro.domain.model.DownloadEligibility
+import id.my.mediaro.domain.model.DownloadQuality
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.model.NetworkState
@@ -137,11 +139,14 @@ fun PlatformScreen(
     scraperRepository: ScraperRepository,
     settingsRepository: SettingsRepository,
     smartQualityEnabled: Boolean = true,
+    defaultDownloadQuality: DownloadQuality = DownloadQuality.BEST,
+    downloadInProgress: Boolean = false,
     sharedUrlText: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
     onBack: () -> Unit = {},
     onDownloadCandidate: (MediaCandidate) -> Unit = {},
     onDownloadBatch: (List<MediaCandidate>) -> Unit = {},
+    onPlayCandidate: (MediaCandidate) -> Unit = {},
     modifier: Modifier = Modifier,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
@@ -306,14 +311,17 @@ fun PlatformScreen(
     val qualityOptions = remember(scraperState.candidates, scraperState.qualityLabels) {
         buildQualityOptions(scraperState.candidates, scraperState.qualityLabels)
     }
+    val preferredCandidate = remember(qualityOptions, defaultDownloadQuality) {
+        defaultCandidateFor(qualityOptions.map { it.candidate }, defaultDownloadQuality)
+    }
     val selectedCandidate = qualityOptions
         .firstOrNull { it.candidate.url == selectedCandidateUrl }
         ?.candidate
-        ?: qualityOptions.firstOrNull()?.candidate
+        ?: preferredCandidate
 
-    LaunchedEffect(qualityOptions) {
+    LaunchedEffect(qualityOptions, preferredCandidate) {
         if (qualityOptions.none { it.candidate.url == selectedCandidateUrl }) {
-            selectedCandidateUrl = qualityOptions.firstOrNull()?.candidate?.url
+            selectedCandidateUrl = preferredCandidate?.url
         }
     }
 
@@ -462,7 +470,9 @@ fun PlatformScreen(
                                         providerName = choice.name
                                     },
                                     onDownload = onDownloadCandidate,
+                                    onPlay = onPlayCandidate,
                                     smartQualityEnabled = smartQualityEnabled,
+                                    downloadInProgress = downloadInProgress,
                                 )
                             }
                         }
@@ -775,7 +785,9 @@ private fun ResultSection(
     provider: ProviderChoice,
     onProviderChange: (ProviderChoice) -> Unit,
     onDownload: (MediaCandidate) -> Unit,
+    onPlay: (MediaCandidate) -> Unit,
     smartQualityEnabled: Boolean,
+    downloadInProgress: Boolean,
 ) {
     val haptics = LocalHapticFeedback.current
     val metadata = buildList {
@@ -798,8 +810,16 @@ private fun ResultSection(
         }
     }.joinToString(" · ")
 
+    val playableCandidate = selectedCandidate
+        ?.takeIf { it.mediaType != MediaType.IMAGE }
+
     Column(modifier = Modifier.fillMaxWidth()) {
-        HeroMediaCard(media = media)
+        HeroMediaCard(
+            media = media,
+            onPlay = playableCandidate?.let { candidate ->
+                { onPlay(candidate) }
+            },
+        )
         if (metadata.isNotBlank()) {
             Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
             Text(
@@ -824,12 +844,14 @@ private fun ResultSection(
         MediaRoPrimaryButton(
             text = stringResource(R.string.home_quality_continue),
             onClick = {
-                selectedCandidate?.let { candidate ->
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onDownload(candidate)
+                if (!downloadInProgress) {
+                    selectedCandidate?.let { candidate ->
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onDownload(candidate)
+                    }
                 }
             },
-            enabled = selectedCandidate != null,
+            enabled = selectedCandidate != null && !downloadInProgress,
             iconRes = R.drawable.ic_download,
             modifier = Modifier
                 .fillMaxWidth()
@@ -839,7 +861,10 @@ private fun ResultSection(
 }
 
 @Composable
-private fun HeroMediaCard(media: HeroMedia) {
+private fun HeroMediaCard(
+    media: HeroMedia,
+    onPlay: (() -> Unit)? = null,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -895,10 +920,16 @@ private fun HeroMediaCard(media: HeroMedia) {
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(64.dp)
+                    .clip(CircleShape)
                     .background(
                         color = MediaRoOnMediaScrim.copy(alpha = 0.92f),
-                        shape = CircleShape,
-                    ),
+                    )
+                    .clickable(
+                        enabled = onPlay != null,
+                        role = Role.Button,
+                        onClick = { onPlay?.invoke() },
+                    )
+                    .testTag("player-open-button"),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -928,8 +959,8 @@ private enum class ProviderChoice(
     val available: Boolean,
 ) {
     AUTO(R.string.home_provider_auto, available = true),
-    SSSTIK(R.string.home_provider_ssstik, available = true),
-    SNAPTIK(R.string.home_provider_snaptik, available = false),
+    SERVER_1(R.string.home_provider_server_1, available = true),
+    SERVER_2(R.string.home_provider_server_2, available = false),
     ;
 
     companion object {
@@ -1049,6 +1080,25 @@ private fun qualityLabelFor(candidate: MediaCandidate): String =
             MediaType.IMAGE -> "Gambar"
             else -> "Lainnya"
         }
+
+private fun defaultCandidateFor(
+    candidates: List<MediaCandidate>,
+    quality: DownloadQuality,
+): MediaCandidate? = when (quality) {
+    DownloadQuality.BEST -> candidates.firstOrNull()
+    DownloadQuality.SAVER -> {
+        val videos = candidates.filter { it.mediaType == MediaType.VIDEO }
+        val pool = videos.ifEmpty { candidates }
+        pool.minWithOrNull(
+            compareBy(
+                { it.height ?: Int.MAX_VALUE },
+                { it.width ?: Int.MAX_VALUE },
+                { it.bitrateKbps ?: Int.MAX_VALUE },
+                { it.fileSizeBytes ?: Long.MAX_VALUE },
+            ),
+        ) ?: candidates.lastOrNull()
+    }
+}
 
 @Composable
 private fun QualitySelector(
@@ -1457,6 +1507,10 @@ private object PreviewSettingsRepository : SettingsRepository {
 
     override fun observeClipboardDetectionEnabled() = flowOf(true)
 
+    override fun observeSaveToGallery() = flowOf(true)
+
+    override fun observeDownloadQuality() = flowOf(DownloadQuality.BEST)
+
     override suspend fun setThemeMode(themeMode: ThemeMode) = Unit
 
     override suspend fun setThemePalette(palette: ThemePalette) = Unit
@@ -1464,6 +1518,10 @@ private object PreviewSettingsRepository : SettingsRepository {
     override suspend fun setSmartQuality(enabled: Boolean) = Unit
 
     override suspend fun setClipboardDetectionEnabled(enabled: Boolean) = Unit
+
+    override suspend fun setSaveToGallery(enabled: Boolean) = Unit
+
+    override suspend fun setDownloadQuality(quality: DownloadQuality) = Unit
 
     override suspend fun isTikTokThirdPartyNoticeAcknowledged(): Boolean = true
 
