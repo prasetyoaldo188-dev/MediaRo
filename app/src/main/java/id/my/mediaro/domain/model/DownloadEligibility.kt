@@ -1,5 +1,7 @@
 package id.my.mediaro.domain.model
 
+import java.util.Locale
+
 enum class DownloadRejection {
     UNSUPPORTED_TYPE,
     MANIFEST,
@@ -54,9 +56,7 @@ object DownloadEligibility {
         return runCatching {
             DownloadRequest(
                 sourceUrl = candidate.url,
-                displayName = candidate.title
-                    ?.takeIf { it.isNotBlank() }
-                    ?: defaultName(candidate.mediaType, candidate.format),
+                displayName = displayNameFor(candidate),
                 sourceHost = host,
                 mediaType = candidate.mediaType,
                 format = candidate.format,
@@ -75,6 +75,33 @@ object DownloadEligibility {
         }.getOrNull()
     }
 
+    private fun displayNameFor(candidate: MediaCandidate): String {
+        val title = candidate.title?.takeIf { it.isNotBlank() }
+        val stableId = stableMediaId(candidate)
+        if (stableId == null) {
+            return title ?: defaultName(candidate.mediaType, candidate.format)
+        }
+        val quality = candidate.qualityLabel
+            ?.takeIf { it.isNotBlank() }
+            ?.let(::slug)
+        val base = "tiktok-$stableId"
+        val withQuality = if (quality != null) "$base-$quality" else base
+        return "$withQuality.${candidate.format.storageValue}"
+    }
+
+    private fun stableMediaId(candidate: MediaCandidate): String? {
+        if (candidate.platform != UrlPlatform.TIKTOK) return null
+        val pageUrl = candidate.pageUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        TIKTOK_VIDEO_ID.find(pageUrl)?.groupValues?.getOrNull(1)?.let { return it }
+        return "u${Integer.toHexString(pageUrl.hashCode())}"
+    }
+
+    private fun slug(value: String): String = value
+        .lowercase(Locale.ROOT)
+        .replace(NON_SLUG_CHARACTERS, "-")
+        .trim('-')
+        .ifBlank { "media" }
+
     private fun defaultName(mediaType: MediaType, format: MediaFormat): String {
         val type = when (mediaType) {
             MediaType.VIDEO -> "video"
@@ -86,4 +113,6 @@ object DownloadEligibility {
     }
 
     private const val MAX_FALLBACK_URLS = 4
+    private val TIKTOK_VIDEO_ID = Regex("""/(?:video|photo)/(\d{5,})""")
+    private val NON_SLUG_CHARACTERS = Regex("""[^a-z0-9]+""")
 }

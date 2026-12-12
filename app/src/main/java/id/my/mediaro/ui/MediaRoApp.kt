@@ -378,7 +378,10 @@ fun MediaRoApp(
     }
 
     MediaRoTheme(themeMode = themeMode) {
-        BackHandler(enabled = destination != MediaRoDestination.HOME) {
+        BackHandler(
+            enabled = destination != MediaRoDestination.HOME &&
+                destination != MediaRoDestination.SETTINGS,
+        ) {
             destinationName = MediaRoDestination.HOME.name
         }
 
@@ -465,7 +468,6 @@ fun MediaRoApp(
                                                         networkStatus = networkStatus,
                                                         urlDetectionRepository = urlDetectionRepository,
                                                         scraperRepository = scraperRepository,
-                                                        settingsRepository = settingsRepository,
                                                         smartQualityEnabled = smartQuality,
                                                         defaultDownloadQuality = downloadQuality,
                                                         downloadInProgress = downloadRequestInFlight,
@@ -552,6 +554,7 @@ fun MediaRoApp(
                                     onDownloadQualityChange = { quality ->
                                         scope.launch { settingsRepository.setDownloadQuality(quality) }
                                     },
+                                    onBack = { destinationName = MediaRoDestination.HOME.name },
                                 )
                             }
                         }

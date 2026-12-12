@@ -112,6 +112,23 @@ class DownloadEligibilityTest {
     }
 
     @Test
+    fun buildsDeterministicTikTokNameFromVideoIdAndQuality() {
+        val candidate = candidate(
+            title = null,
+            platform = UrlPlatform.TIKTOK,
+            pageUrl = "https://www.tiktok.com/@user/video/6718335390845095173?is_from_webapp=1",
+            qualityLabel = "Tanpa Watermark",
+        )
+
+        val request = DownloadEligibility.requestFor(candidate)
+
+        assertEquals(
+            "tiktok-6718335390845095173-tanpa-watermark.mp4",
+            request?.displayName,
+        )
+    }
+
+    @Test
     fun passesDistinctFallbackUrlsWithoutDuplicatingThePrimary() {
         val request = DownloadEligibility.requestFor(
             candidate().copy(
@@ -145,18 +162,23 @@ class DownloadEligibilityTest {
         availabilityStatus: MediaAvailabilityStatus = MediaAvailabilityStatus.AVAILABLE_REFERENCE,
         url: String = "https://cdn.example.com/video.mp4?token=abc",
         mimeType: String? = null,
+        platform: UrlPlatform = UrlPlatform.YOUTUBE,
+        pageUrl: String? = null,
+        qualityLabel: String? = null,
     ) = MediaCandidate(
         id = "candidate",
         url = url,
         mediaType = mediaType,
         format = format,
         mimeType = mimeType,
-        platform = UrlPlatform.YOUTUBE,
+        platform = platform,
         source = MediaExtractionSource.OPEN_GRAPH,
         title = title,
+        qualityLabel = qualityLabel,
         isPreview = isPreview,
         isManifest = isManifest,
         securityStatus = securityStatus,
         availabilityStatus = availabilityStatus,
+        pageUrl = pageUrl,
     )
 }

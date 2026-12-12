@@ -120,6 +120,7 @@ fun SettingsScreen(
     onClipboardDetectionChange: (Boolean) -> Unit,
     onSaveToGalleryChange: (Boolean) -> Unit,
     onDownloadQualityChange: (DownloadQuality) -> Unit,
+    onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var dialogName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -150,8 +151,12 @@ fun SettingsScreen(
 
     val reducedMotion = rememberMediaRoReducedMotion()
 
-    BackHandler(enabled = category != null) {
-        categoryName = null
+    BackHandler {
+        when {
+            dialogName != null -> dialogName = null
+            categoryName != null -> categoryName = null
+            else -> onBack()
+        }
     }
 
     AnimatedContent(

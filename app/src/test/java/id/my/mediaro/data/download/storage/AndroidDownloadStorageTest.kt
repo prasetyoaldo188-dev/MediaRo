@@ -63,6 +63,34 @@ class AndroidDownloadStorageTest {
     }
 
     @Test
+    fun prepareReusesExistingFileInsteadOfCreatingANumberedCopy() = runTest {
+        val existingUri = Uri.parse("content://media/external/downloads/7")
+        val gateway = FakeMediaStoreGateway(
+            existingUri = existingUri,
+            metadataSize = 64L,
+        )
+        val storage = AndroidDownloadStorage(context, gateway)
+
+        val target = storage.prepare(task(), null)
+
+        assertEquals(existingUri.toString(), target.destinationUri)
+        assertEquals("video.mp4", target.displayName)
+        assertEquals(64L, target.existingBytes)
+        assertTrue(target.truncateBeforeWrite)
+        assertNull(gateway.insertedValues)
+    }
+
+    @Test
+    fun openAppendTruncatesWhenReusingExistingFile() = runTest {
+        val gateway = FakeMediaStoreGateway()
+        val storage = AndroidDownloadStorage(context, gateway)
+
+        storage.openAppend(target().copy(truncateBeforeWrite = true)).close()
+
+        assertEquals("wt", gateway.lastOpenMode)
+    }
+
+    @Test
     fun finalizeMediaStoreSucceedsWhenDescriptorSizeMatches() = runTest {
         val gateway = FakeMediaStoreGateway(
             descriptorSize = 64L,
@@ -349,10 +377,12 @@ class AndroidDownloadStorageTest {
         private val deleteError: Exception? = null,
         private val existsResult: Boolean? = false,
         existsResults: List<Boolean?> = emptyList(),
+        private val existingUri: Uri? = null,
     ) : MediaStoreGateway {
         var insertedValues: ContentValues? = null
         var published = false
         var deleted = false
+        var lastOpenMode: String? = null
         private val existsQueue = existsResults.toMutableList()
 
         override fun insert(values: ContentValues): Uri? {
@@ -385,8 +415,16 @@ class AndroidDownloadStorageTest {
 
         override fun nameExists(name: String, relativePath: String): Boolean = false
 
-        override fun openOutputStream(uri: Uri, mode: String): OutputStream =
-            ByteArrayOutputStream()
+        override fun findByName(
+            collectionUri: Uri,
+            name: String,
+            relativePath: String,
+        ): Uri? = existingUri
+
+        override fun openOutputStream(uri: Uri, mode: String): OutputStream {
+            lastOpenMode = mode
+            return ByteArrayOutputStream()
+        }
 
         override fun openInputStream(uri: Uri): InputStream? {
             streamError?.let { throw it }

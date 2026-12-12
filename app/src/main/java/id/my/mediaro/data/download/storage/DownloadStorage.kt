@@ -8,6 +8,7 @@ data class DownloadStorageTarget(
     val partialPath: String?,
     val displayName: String,
     val existingBytes: Long,
+    val truncateBeforeWrite: Boolean = false,
 )
 
 data class StoredDownload(

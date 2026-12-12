@@ -18,6 +18,8 @@ import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class AndroidDownloadStorage internal constructor(
@@ -41,6 +43,7 @@ class AndroidDownloadStorage internal constructor(
     )
 
     private val fileExporter = DownloadFileExporter(context)
+    private val prepareMutex = Mutex()
 
     private fun usesMediaStore(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && saveToGallery()
@@ -59,10 +62,12 @@ class AndroidDownloadStorage internal constructor(
         task: DownloadTask,
         proposedDisplayName: String?,
     ): DownloadStorageTarget = withContext(ioDispatcher) {
-        if (usesMediaStore()) {
-            prepareMediaStore(task, proposedDisplayName)
-        } else {
-            prepareLegacyFile(task, proposedDisplayName)
+        prepareMutex.withLock {
+            if (usesMediaStore()) {
+                prepareMediaStore(task, proposedDisplayName)
+            } else {
+                prepareLegacyFile(task, proposedDisplayName)
+            }
         }
     }
 
@@ -75,7 +80,8 @@ class AndroidDownloadStorage internal constructor(
             }
             val uri = target.destinationUri?.let { value -> Uri.parse(value) }
                 ?: throw IOException("Tujuan penyimpanan tidak tersedia.")
-            mediaStore.openOutputStream(uri, "wa")
+            val mode = if (target.truncateBeforeWrite) "wt" else "wa"
+            mediaStore.openOutputStream(uri, mode)
                 ?: throw IOException("Tidak dapat membuka tujuan penyimpanan.")
         }
 
@@ -287,8 +293,14 @@ class AndroidDownloadStorage internal constructor(
         )
         val collectionUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val relativePath = DOWNLOAD_RELATIVE_PATH
-        mediaStore.findByName(collectionUri, baseName, relativePath)?.let { staleUri ->
-            runCatching { mediaStore.delete(staleUri) }
+        mediaStore.findByName(collectionUri, baseName, relativePath)?.let { existingUri ->
+            return DownloadStorageTarget(
+                destinationUri = existingUri.toString(),
+                partialPath = null,
+                displayName = baseName,
+                existingBytes = mediaStore.querySize(existingUri)?.coerceAtLeast(0L) ?: 0L,
+                truncateBeforeWrite = true,
+            )
         }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, baseName)

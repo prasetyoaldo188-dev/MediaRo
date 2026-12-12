@@ -26,6 +26,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 
 sealed interface SsstikResult {
     data class Success(
@@ -214,30 +215,48 @@ class SsstikProvider(
                     httpStatus = response.code,
                 )
             }
-            parseResult(html)
+            parseResult(html, token)
         }
     }
 
-    private fun parseResult(html: String): SsstikResult {
+    private fun parseResult(html: String, token: String): SsstikResult {
         val document = Jsoup.parse(html, baseUrl.toString())
         var hdVideo: String? = null
+        var hdPath: String? = null
         var sdVideo: String? = null
         var audio: String? = null
         val fallbackVideos = mutableListOf<String>()
-        for (anchor in document.select("a[href]")) {
+        for (anchor in document.select("a[href], a[data-directurl]")) {
             val classes = anchor.className()
                 .lowercase(Locale.ROOT)
                 .split(CLASS_SEPARATOR)
                 .filter { it.isNotEmpty() }
                 .toSet()
             val href = anchor.attr("href").trim()
-            if (href.isEmpty()) continue
             when {
-                CLASS_AUDIO in classes -> if (audio == null) audio = validatedUrl(href)
-                CLASS_HD_VIDEO in classes -> if (hdVideo == null) hdVideo = validatedUrl(href)
-                CLASS_SD_VIDEO in classes -> if (sdVideo == null) sdVideo = validatedUrl(href)
-                href.contains("$TIKCDN_HOST/ssstik/") -> fallbackVideos += href
+                CLASS_AUDIO in classes -> {
+                    if (audio == null && href.isNotEmpty()) audio = validatedUrl(href)
+                }
+
+                CLASS_HD_VIDEO in classes -> {
+                    if (hdVideo == null && href.isNotEmpty()) hdVideo = validatedUrl(href)
+                    if (hdPath == null) {
+                        hdPath = anchor.attr("data-directurl")
+                            .trim()
+                            .takeIf { it.isNotEmpty() }
+                    }
+                }
+
+                CLASS_SD_VIDEO in classes -> {
+                    if (sdVideo == null && href.isNotEmpty()) sdVideo = validatedUrl(href)
+                }
+
+                href.isNotEmpty() && href.contains("$TIKCDN_HOST/ssstik/") ->
+                    fallbackVideos += href
             }
+        }
+        if (hdVideo == null && hdPath != null) {
+            hdVideo = resolveHd(document, token, hdPath)
         }
         val fallbackVideo = if (hdVideo == null && sdVideo == null) {
             fallbackVideos.firstNotNullOfOrNull(::validatedUrl)
@@ -259,6 +278,39 @@ class SsstikProvider(
             audioUrl = audio,
             coverUrl = cover,
         )
+    }
+
+    private fun resolveHd(document: Document, token: String, path: String): String? {
+        val tt = document.selectFirst("input[name=tt]")
+            ?.attr("value")
+            ?.trim()
+            .orEmpty()
+            .ifBlank { token }
+        if (tt.isEmpty()) return null
+        val requestUrl = baseUrl.resolve(path) ?: return null
+        val body = FormBody.Builder().add("tt", tt).build()
+        val request = Request.Builder()
+            .url(requestUrl)
+            .post(body)
+            .header(HEADER_USER_AGENT, DESKTOP_USER_AGENT)
+            .header(HEADER_ACCEPT, HTML_ACCEPT)
+            .header(HEADER_ACCEPT_LANGUAGE, ACCEPT_LANGUAGE)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("HX-Request", "true")
+            .header("HX-Target", HD_TARGET)
+            .header("HX-Include", "[name=tt]")
+            .header("Origin", origin())
+            .header("Referer", baseUrl.toString())
+            .build()
+        return try {
+            execute(request) { response ->
+                if (response.code != 200) return@execute null
+                response.header("hx-redirect")
+                    ?.let(::validatedUrl)
+            }
+        } catch (error: IOException) {
+            null
+        }
     }
 
     private fun extractToken(html: String): String? {
@@ -367,6 +419,7 @@ class SsstikProvider(
         private const val CLASS_HD_VIDEO = "without_watermark_hd"
         private const val CLASS_SD_VIDEO = "without_watermark"
         private const val CLASS_AUDIO = "music"
+        private const val HD_TARGET = "hd_download"
         private const val QUALITY_HD = "HD"
         private const val QUALITY_SD = "Tanpa Watermark"
         private const val QUALITY_VIDEO = "Tanpa Watermark"

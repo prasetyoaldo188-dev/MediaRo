@@ -108,6 +108,54 @@ class SsstikProviderTest {
     }
 
     @Test
+    fun resolvesAdGatedHdButtonThroughDirectUrl() = runTest {
+        val server = MockWebServer()
+        val certificates = certificates()
+        server.useHttps(certificates.server.sslSocketFactory())
+        server.start()
+        try {
+            server.enqueue(htmlResponse("<script>var s_tt = 'token-123';</script>"))
+            server.enqueue(
+                htmlResponse(
+                    body = """
+                        <html><body>
+                        <a href="https://tikcdn.io/ssstik/v/sd" class="download_link without_watermark">Video</a>
+                        <a id="hd_download" data-directurl="/abc?url=hd" class="download_link without_watermark_hd">HD</a>
+                        <input type="hidden" name="tt" value="hd-token">
+                        </body></html>
+                    """.trimIndent(),
+                    hxTrigger = "ssssuccess_videoandmp3",
+                ),
+            )
+            server.enqueue(
+                htmlResponse(
+                    body = "wait",
+                    hxRedirect = "https://tikcdn.io/ssstik/hd",
+                ),
+            )
+            val provider = provider(
+                server,
+                certificates.client,
+                SsstikProvider.InMemoryCookieJar(),
+            )
+
+            val result = provider.resolve(pageUrl, "id")
+
+            val success = result as SsstikResult.Success
+            assertEquals("https://tikcdn.io/ssstik/hd", success.videoHdUrl)
+            assertEquals("https://tikcdn.io/ssstik/v/sd", success.videoSdUrl)
+            server.takeRequest()
+            server.takeRequest()
+            val hdRequest = server.takeRequest()
+            assertEquals("/abc", hdRequest.url.encodedPath)
+            assertEquals("hd", hdRequest.url.queryParameter("url"))
+            assertTrue(hdRequest.body?.utf8().orEmpty().contains("tt=hd-token"))
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
     fun returnsRateLimitedFailure() = runTest {
         val server = MockWebServer()
         val certificates = certificates()
@@ -246,12 +294,14 @@ class SsstikProviderTest {
     private fun htmlResponse(
         body: String,
         hxTrigger: String? = null,
+        hxRedirect: String? = null,
         setCookie: String? = null,
     ): MockResponse = MockResponse.Builder()
         .code(200)
         .addHeader("Content-Type", "text/html; charset=UTF-8")
         .apply {
             hxTrigger?.let { addHeader("hx-trigger", it) }
+            hxRedirect?.let { addHeader("hx-redirect", it) }
             setCookie?.let { addHeader("Set-Cookie", it) }
         }
         .body(body)
