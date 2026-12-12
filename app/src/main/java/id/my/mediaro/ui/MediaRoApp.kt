@@ -47,7 +47,6 @@ import id.my.mediaro.data.library.MediaLibraryRepository
 import id.my.mediaro.data.library.MediaStoreLibrary
 import id.my.mediaro.domain.model.DownloadEligibility
 import id.my.mediaro.domain.model.DownloadQuality
-import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.MediaType
@@ -124,8 +123,6 @@ fun MediaRoApp(
     }
     val saveTreeUri by saveTreeUriFlow.collectAsState(initial = null)
     val networkStatus by networkConnectivityRepository.status.collectAsState()
-    val allTasksFlow = remember(downloadTaskRepository) { downloadTaskRepository.observeAll() }
-    val allTasks by allTasksFlow.collectAsState(initial = emptyList())
     val destination = remember(destinationName) {
         MediaRoDestination.entries.firstOrNull { it.name == destinationName }
             ?: MediaRoDestination.HOME
@@ -158,7 +155,6 @@ fun MediaRoApp(
     val sharePlatformUnknownMessage = stringResource(R.string.share_platform_unknown)
     var pendingDownloads by remember { mutableStateOf<List<MediaCandidate>>(emptyList()) }
     var downloadRequestInFlight by remember { mutableStateOf(false) }
-    var knownCompleted by remember { mutableStateOf<Set<String>?>(null) }
 
     fun openExternally(uri: Uri, mimeType: String?) {
         val resolvedMimeType = mimeType?.takeIf { it.isNotBlank() } ?: "*/*"
@@ -359,15 +355,15 @@ fun MediaRoApp(
         }
     }
 
-    LaunchedEffect(allTasks) {
-        val completed = allTasks
-            .filter { it.status == DownloadStatus.COMPLETED }
-            .mapTo(mutableSetOf()) { it.id }
-        val previous = knownCompleted
-        if (previous != null && completed.size > previous.size) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    LaunchedEffect(downloadTaskRepository) {
+        var previous: Set<String>? = null
+        downloadTaskRepository.observeCompletedIds().collect { completed ->
+            val before = previous
+            if (before != null && completed.size > before.size) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+            previous = completed
         }
-        knownCompleted = completed
     }
 
     LaunchedEffect(requestedDestination, requestedDownloadTaskId) {

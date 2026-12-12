@@ -5,6 +5,8 @@ import id.my.mediaro.domain.model.DownloadRequest
 import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadTask
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 data class DownloadCreateResult(
     val task: DownloadTask,
@@ -13,6 +15,13 @@ data class DownloadCreateResult(
 
 interface DownloadTaskRepository {
     fun observeAll(): Flow<List<DownloadTask>>
+
+    fun observeCompletedIds(): Flow<Set<String>> =
+        observeAll().map { tasks ->
+            tasks.asSequence()
+                .filter { it.status == DownloadStatus.COMPLETED }
+                .mapTo(mutableSetOf()) { it.id }
+        }.distinctUntilChanged()
 
     suspend fun getById(id: String): DownloadTask?
 

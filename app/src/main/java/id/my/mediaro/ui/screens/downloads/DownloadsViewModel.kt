@@ -13,6 +13,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -23,6 +24,7 @@ class DownloadsViewModel(
     private val coordinator: DownloadCoordinator,
 ) : ViewModel() {
     val tasks: StateFlow<List<DownloadTask>> = repository.observeAll()
+        .distinctUntilChanged()
         .sample(PROGRESS_SAMPLE_MILLIS)
         .stateIn(
             scope = viewModelScope,

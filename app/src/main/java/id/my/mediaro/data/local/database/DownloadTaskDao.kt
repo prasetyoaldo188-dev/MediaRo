@@ -11,6 +11,9 @@ interface DownloadTaskDao {
     @Query("SELECT * FROM download_tasks ORDER BY createdAtEpochMillis DESC")
     fun observeAll(): Flow<List<DownloadTaskEntity>>
 
+    @Query("SELECT id FROM download_tasks WHERE status = 'COMPLETED'")
+    fun observeCompletedIds(): Flow<List<String>>
+
     @Query("SELECT * FROM download_tasks WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DownloadTaskEntity?
 

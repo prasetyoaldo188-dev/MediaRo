@@ -18,6 +18,7 @@ import id.my.mediaro.domain.repository.DownloadTaskRepository
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
@@ -29,6 +30,13 @@ class DownloadTaskRepositoryImpl(
     override fun observeAll(): Flow<List<DownloadTask>> =
         dao.observeAll()
             .map { entities -> entities.map { entity -> entity.toDomain(urlCipher) } }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.IO)
+
+    override fun observeCompletedIds(): Flow<Set<String>> =
+        dao.observeCompletedIds()
+            .map { ids -> ids.toSet() }
+            .distinctUntilChanged()
             .flowOn(Dispatchers.IO)
 
     override suspend fun getById(id: String): DownloadTask? {

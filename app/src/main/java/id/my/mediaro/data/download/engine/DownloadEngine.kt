@@ -23,6 +23,8 @@ import id.my.mediaro.domain.model.DownloadTask
 import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
@@ -617,15 +619,16 @@ class DownloadEngine(
         var lastPersistAt = currentTimeMillis()
         var lastNotifiedAt = 0L
         var lastNotifiedPercent = -1
+        var lastPersistedPercent = progressPercent(offset, totalBytes) ?: -1
         var lastStatusCheckAt = currentTimeMillis()
 
-        val output = try {
+        val rawOutput = try {
             storage.openAppend(target)
         } catch (error: IOException) {
             throw storageFailure(error, "File unduhan tidak dapat dibuka.")
         }
-        output.use { outputStream ->
-            val input = try {
+        BufferedOutputStream(rawOutput, BUFFER_SIZE).use { outputStream ->
+            val rawInput = try {
                 response.body.byteStream()
             } catch (error: IOException) {
                 throw DownloadFailure(
@@ -633,7 +636,7 @@ class DownloadEngine(
                     message = error.message ?: "Aliran unduhan tidak dapat dibuka.",
                 )
             }
-            input.use {
+            BufferedInputStream(rawInput, BUFFER_SIZE).use { input ->
                 val buffer = ByteArray(BUFFER_SIZE)
                 while (true) {
                     val read = try {
@@ -663,7 +666,15 @@ class DownloadEngine(
                     }
 
                     val now = currentTimeMillis()
-                    if (now - lastPersistAt >= PROGRESS_PERSIST_INTERVAL_MILLIS) {
+                    val percent = progressPercent(downloaded, totalBytes)
+                    if (
+                        shouldPersistProgress(
+                            percent = percent,
+                            lastPersistedPercent = lastPersistedPercent,
+                            now = now,
+                            lastPersistAt = lastPersistAt,
+                        )
+                    ) {
                         try {
                             outputStream.flush()
                         } catch (error: IOException) {
@@ -679,14 +690,20 @@ class DownloadEngine(
                             updatedAtEpochMillis = now,
                         )
                         lastPersistAt = now
-                        val percent = progressPercent(downloaded, totalBytes)
-                        if (
-                            percent != null &&
-                            shouldNotifyProgress(percent, lastNotifiedPercent, now, lastNotifiedAt)
-                        ) {
-                            repository.getById(task.id)?.let(notifier::notifyProgress)
-                            lastNotifiedPercent = percent
-                            lastNotifiedAt = now
+                        if (percent != null) {
+                            lastPersistedPercent = percent
+                            if (
+                                shouldNotifyProgress(
+                                    percent,
+                                    lastNotifiedPercent,
+                                    now,
+                                    lastNotifiedAt,
+                                )
+                            ) {
+                                repository.getById(task.id)?.let(notifier::notifyProgress)
+                                lastNotifiedPercent = percent
+                                lastNotifiedAt = now
+                            }
                         }
                     }
                     if (now - lastStatusCheckAt >= STATUS_CHECK_INTERVAL_MILLIS) {
@@ -1039,6 +1056,17 @@ class DownloadEngine(
     private fun saturatingAdd(value: Long, delta: Long): Long =
         if (value > Long.MAX_VALUE - delta) Long.MAX_VALUE else value + delta
 
+    private fun shouldPersistProgress(
+        percent: Int?,
+        lastPersistedPercent: Int,
+        now: Long,
+        lastPersistAt: Long,
+    ): Boolean {
+        if (now - lastPersistAt >= PROGRESS_PERSIST_INTERVAL_MILLIS) return true
+        if (percent == null || lastPersistedPercent < 0) return false
+        return percent - lastPersistedPercent >= PROGRESS_PERSIST_STEP
+    }
+
     private suspend fun ensureCapacity(requiredBytes: Long) {
         if (requiredBytes <= 0L) return
         if (requiredBytes > Long.MAX_VALUE - STORAGE_SAFETY_MARGIN_BYTES) {
@@ -1110,6 +1138,7 @@ class DownloadEngine(
         const val BUFFER_SIZE = 64 * 1024
         const val SIGNATURE_PREFIX_BYTES = 64
         const val PROGRESS_PERSIST_INTERVAL_MILLIS = 500L
+        const val PROGRESS_PERSIST_STEP = 1
         const val STATUS_CHECK_INTERVAL_MILLIS = 1_000L
         const val STORAGE_RECHECK_BYTES = 8L * 1024L * 1024L
         const val STORAGE_SAFETY_MARGIN_BYTES = 64L * 1024L * 1024L

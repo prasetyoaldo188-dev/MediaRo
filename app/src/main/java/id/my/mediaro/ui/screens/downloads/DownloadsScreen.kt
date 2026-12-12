@@ -47,7 +47,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +62,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.my.mediaro.R
 import id.my.mediaro.data.download.DownloadCoordinator
@@ -105,8 +105,8 @@ fun DownloadsScreen(
     val viewModel: DownloadsViewModel = viewModel(
         factory = DownloadsViewModel.factory(repository, coordinator),
     )
-    val tasks by viewModel.tasks.collectAsState()
-    val actionFailed by viewModel.actionFailed.collectAsState()
+    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val actionFailed by viewModel.actionFailed.collectAsStateWithLifecycle()
 
     DownloadsScreenContent(
         tasks = tasks,
@@ -329,8 +329,11 @@ private fun DownloadTaskRow(
             }
         },
     )
+    val progressStep = task.progressFraction
+        ?.let { ((it * 100).toInt()).coerceIn(0, 100) / 100f }
+        ?: 0f
     val animatedProgress by animateFloatAsState(
-        targetValue = (task.progressFraction ?: 0f).coerceIn(0f, 1f),
+        targetValue = progressStep,
         animationSpec = tween(durationMillis = 450, easing = LinearEasing),
         label = "download-progress-${task.id}",
     )
