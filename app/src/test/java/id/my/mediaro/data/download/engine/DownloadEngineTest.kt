@@ -107,7 +107,7 @@ class DownloadEngineTest {
 
         val task = repository.tasks.getValue(taskId)
         assertEquals(DownloadStatus.COMPLETED, task.status)
-        assertEquals(listOf(sourceUrl, alternateUrl), transport.requestedUrls)
+        assertEquals(listOf(sourceUrl, sourceUrl, alternateUrl), transport.requestedUrls)
         assertEquals(1, history.items.size)
         assertTrue(storage.files.isEmpty())
     }
@@ -161,7 +161,7 @@ class DownloadEngineTest {
         val task = repository.tasks.getValue(taskId)
         assertEquals(DownloadStatus.NEEDS_USER_ACTION, task.status)
         assertEquals(DownloadError.ACCESS_RESTRICTED, task.error)
-        assertEquals(listOf(sourceUrl, alternateUrl), transport.requestedUrls)
+        assertEquals(listOf(sourceUrl, sourceUrl, alternateUrl, alternateUrl), transport.requestedUrls)
     }
 
     @Test
@@ -191,7 +191,7 @@ class DownloadEngineTest {
         engine.execute(taskId)
 
         assertEquals(DownloadStatus.NEEDS_USER_ACTION, repository.tasks.getValue(taskId).status)
-        assertEquals(listOf(sourceUrl), transport.requestedUrls)
+        assertEquals(listOf(sourceUrl, sourceUrl), transport.requestedUrls)
     }
 
     @Test

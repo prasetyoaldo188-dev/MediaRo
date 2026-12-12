@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -55,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -64,6 +66,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
 import id.my.mediaro.R
 import id.my.mediaro.data.download.DownloadCoordinator
 import id.my.mediaro.domain.model.DownloadError
@@ -395,11 +398,7 @@ private fun DownloadTaskRow(
                 .padding(vertical = MediaRoSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MediaRoMediaThumbnail(
-                uri = task.destinationUri,
-                mediaType = task.mediaType,
-                size = 56.dp,
-            )
+            DownloadCoverThumbnail(task = task)
             Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -482,6 +481,33 @@ private fun DownloadTaskRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DownloadCoverThumbnail(task: DownloadTask) {
+    val coverUrl = task.coverUrl?.takeIf { it.isNotBlank() }
+    if (coverUrl == null) {
+        MediaRoMediaThumbnail(
+            uri = task.destinationUri,
+            mediaType = task.mediaType,
+            size = 56.dp,
+        )
+        return
+    }
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = coverUrl,
+            contentDescription = task.displayName,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 

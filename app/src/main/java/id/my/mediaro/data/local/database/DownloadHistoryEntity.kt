@@ -28,4 +28,6 @@ data class DownloadHistoryEntity(
     val sizeBytes: Long?,
     @ColumnInfo(name = "createdAtEpochMillis")
     val createdAtEpochMillis: Long,
+    @ColumnInfo(name = "coverUrl")
+    val coverUrl: String? = null,
 )

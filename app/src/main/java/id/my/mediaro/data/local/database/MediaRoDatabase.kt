@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DownloadHistoryEntity::class,
         DownloadTaskEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -121,6 +121,17 @@ abstract class MediaRoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE `download_tasks` ADD COLUMN `coverUrl` TEXT",
+                )
+                database.execSQL(
+                    "ALTER TABLE `download_history` ADD COLUMN `coverUrl` TEXT",
+                )
+            }
+        }
+
         fun create(
             context: Context,
             name: String = DATABASE_NAME,
@@ -129,7 +140,7 @@ abstract class MediaRoDatabase : RoomDatabase() {
             MediaRoDatabase::class.java,
             name,
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
     }
 }

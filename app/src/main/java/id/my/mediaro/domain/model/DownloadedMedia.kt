@@ -12,6 +12,7 @@ data class DownloadedMedia(
     val contentUri: String,
     val sizeBytes: Long?,
     val createdAtEpochMillis: Long,
+    val coverUrl: String? = null,
 ) {
     init {
         require(id.isNotBlank()) { "ID media tidak boleh kosong." }

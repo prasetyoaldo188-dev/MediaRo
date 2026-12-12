@@ -71,6 +71,7 @@ object DownloadEligibility {
                     .toList(),
                 platform = candidate.platform,
                 pageUrl = candidate.pageUrl,
+                coverUrl = candidate.coverUrl?.takeIf { it.isNotBlank() },
             )
         }.getOrNull()
     }

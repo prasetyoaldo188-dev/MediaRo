@@ -143,7 +143,6 @@ class AppContainer(context: Context) {
         storage = downloadStorage,
         transport = OkHttpDownloadTransport(DownloadHttpClient.create()),
         notifier = downloadNotificationManager,
-        userAgent = "MediaRo/${BuildConfig.VERSION_NAME} (+https://github.com/prasetyoaldo188-dev/MediaRo)",
         cleanupRepository = downloadCleanupRepository,
     )
 

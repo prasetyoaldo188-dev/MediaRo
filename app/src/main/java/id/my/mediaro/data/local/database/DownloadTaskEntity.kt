@@ -68,4 +68,6 @@ data class DownloadTaskEntity(
     val updatedAtEpochMillis: Long,
     @ColumnInfo(name = "completedAtEpochMillis")
     val completedAtEpochMillis: Long?,
+    @ColumnInfo(name = "coverUrl")
+    val coverUrl: String? = null,
 )

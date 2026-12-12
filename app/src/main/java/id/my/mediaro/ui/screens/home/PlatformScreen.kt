@@ -16,8 +16,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,7 +69,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -140,7 +137,6 @@ fun PlatformScreen(
     onBack: () -> Unit = {},
     onDownloadCandidate: (MediaCandidate) -> Unit = {},
     onDownloadBatch: (List<MediaCandidate>) -> Unit = {},
-    onPlayCandidate: (MediaCandidate) -> Unit = {},
     modifier: Modifier = Modifier,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
@@ -422,8 +418,11 @@ fun PlatformScreen(
                                     onProviderChange = { choice ->
                                         providerName = choice.name
                                     },
-                                    onDownload = onDownloadCandidate,
-                                    onPlay = onPlayCandidate,
+                                    onDownload = { candidate ->
+                                        onDownloadCandidate(
+                                            candidate.copy(coverUrl = media.thumbnailUrl),
+                                        )
+                                    },
                                     smartQualityEnabled = smartQualityEnabled,
                                     downloadInProgress = downloadInProgress,
                                 )
@@ -720,7 +719,6 @@ private fun ResultSection(
     provider: ProviderChoice,
     onProviderChange: (ProviderChoice) -> Unit,
     onDownload: (MediaCandidate) -> Unit,
-    onPlay: (MediaCandidate) -> Unit,
     smartQualityEnabled: Boolean,
     downloadInProgress: Boolean,
 ) {
@@ -752,16 +750,8 @@ private fun ResultSection(
         }
     }.joinToString(" · ")
 
-    val playableCandidate = selectedCandidate
-        ?.takeIf { it.mediaType != MediaType.IMAGE }
-
     Column(modifier = Modifier.fillMaxWidth()) {
-        HeroMediaCard(
-            media = media,
-            onPlay = playableCandidate?.let { candidate ->
-                { onPlay(candidate) }
-            },
-        )
+        HeroMediaCard(media = media)
         if (metadata.isNotBlank()) {
             Spacer(modifier = Modifier.height(MediaRoSpacing.sm))
             Text(
@@ -806,7 +796,6 @@ private fun ResultSection(
 @Composable
 private fun HeroMediaCard(
     media: HeroMedia,
-    onPlay: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -856,30 +845,6 @@ private fun HeroMediaCard(
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MediaRoOnMediaScrim,
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(
-                        color = MediaRoOnMediaScrim.copy(alpha = 0.92f),
-                    )
-                    .clickable(
-                        enabled = onPlay != null,
-                        role = Role.Button,
-                        onClick = { onPlay?.invoke() },
-                    )
-                    .testTag("player-open-button"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_play),
-                    contentDescription = stringResource(R.string.home_preview_play),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(30.dp),
                 )
             }
 

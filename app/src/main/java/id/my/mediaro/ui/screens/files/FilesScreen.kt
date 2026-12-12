@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -574,15 +575,27 @@ private fun FileGridItem(
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
-            if (media.mediaType == MediaType.VIDEO || media.mediaType == MediaType.IMAGE) {
-                AsyncImage(
+            val coverUrl = media.coverUrl?.takeIf { it.isNotBlank() }
+            when {
+                coverUrl != null -> AsyncImage(
+                    model = coverUrl,
+                    contentDescription = media.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp)),
+                )
+
+                media.mediaType == MediaType.VIDEO || media.mediaType == MediaType.IMAGE -> AsyncImage(
                     model = media.contentUri,
                     contentDescription = media.displayName,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp)),
                 )
-            } else {
-                Icon(
+
+                else -> Icon(
                     painter = painterResource(R.drawable.ic_audio),
                     contentDescription = media.displayName,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,

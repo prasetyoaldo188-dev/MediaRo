@@ -23,4 +23,5 @@ data class MediaCandidate(
     val availabilityStatus: MediaAvailabilityStatus = MediaAvailabilityStatus.AVAILABLE_REFERENCE,
     val fallbackUrls: List<String> = emptyList(),
     val pageUrl: String? = null,
+    val coverUrl: String? = null,
 )

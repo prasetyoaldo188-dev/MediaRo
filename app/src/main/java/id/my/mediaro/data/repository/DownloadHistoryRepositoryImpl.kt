@@ -52,6 +52,7 @@ private fun DownloadHistoryEntity.toDomain(): DownloadedMedia = DownloadedMedia(
     contentUri = contentUri,
     sizeBytes = sizeBytes,
     createdAtEpochMillis = createdAtEpochMillis,
+    coverUrl = coverUrl,
 )
 
 private fun DownloadedMedia.toEntity(): DownloadHistoryEntity = DownloadHistoryEntity(
@@ -63,4 +64,5 @@ private fun DownloadedMedia.toEntity(): DownloadHistoryEntity = DownloadHistoryE
     contentUri = contentUri,
     sizeBytes = sizeBytes,
     createdAtEpochMillis = createdAtEpochMillis,
+    coverUrl = coverUrl,
 )

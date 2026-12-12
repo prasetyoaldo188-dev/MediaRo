@@ -16,6 +16,7 @@ class DownloadRetryPolicy(
         retryCount: Int,
     ): Boolean {
         if (retryCount >= maxRetries) return false
+        if (error == DownloadError.ACCESS_RESTRICTED) return false
         if (httpStatus == 401 || httpStatus == 403 || httpStatus == 404 || httpStatus == 410) {
             return false
         }

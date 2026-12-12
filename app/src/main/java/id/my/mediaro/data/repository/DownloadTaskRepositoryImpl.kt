@@ -100,6 +100,7 @@ class DownloadTaskRepositoryImpl(
             createdAtEpochMillis = now,
             updatedAtEpochMillis = now,
             completedAtEpochMillis = null,
+            coverUrl = request.coverUrl?.takeIf { it.isNotBlank() },
         )
         return try {
             dao.insert(entity)
@@ -316,6 +317,7 @@ private fun DownloadTaskEntity.toDomain(urlCipher: UrlCipher): DownloadTask {
         updatedAtEpochMillis = updatedAtEpochMillis,
         completedAtEpochMillis = completedAtEpochMillis,
         fallbackUrls = decryptedFallbacks,
+        coverUrl = coverUrl,
     )
 }
 

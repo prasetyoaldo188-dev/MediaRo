@@ -13,6 +13,11 @@ object DownloadHttpClient {
     const val READ_TIMEOUT_SECONDS = 30L
     const val WRITE_TIMEOUT_SECONDS = 30L
 
+    const val CHROME_ANDROID_USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36"
+    const val TIKTOK_REFERER = "https://www.tiktok.com/"
+
     fun create(dns: Dns = DownloadDns()): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)

@@ -335,7 +335,7 @@
     <string name="download_error_network">Jaringan tidak tersedia saat mengunduh.</string>
     <string name="download_error_timeout">Unduhan melewati batas waktu.</string>
     <string name="download_error_http">Server menolak permintaan unduhan.</string>
-    <string name="download_error_access">Server membatasi akses unduhan.</string>
+    <string name="download_error_access">Server membatasi akses unduhan (HTTP 403/429). Coba lagi nanti.</string>
     <string name="download_error_content_type">Server mengirim jenis konten yang bukan media.</string>
     <string name="download_error_signature">Isi file tidak cocok dengan format media.</string>
     <string name="download_error_encoding">Server mengirim encoding konten yang tidak didukung.</string>

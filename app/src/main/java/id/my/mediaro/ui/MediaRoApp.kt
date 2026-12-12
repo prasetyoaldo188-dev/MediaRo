@@ -47,6 +47,7 @@ import id.my.mediaro.data.library.MediaLibraryRepository
 import id.my.mediaro.data.library.MediaStoreLibrary
 import id.my.mediaro.domain.model.DownloadEligibility
 import id.my.mediaro.domain.model.DownloadQuality
+import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.model.MediaCandidate
 import id.my.mediaro.domain.model.MediaType
@@ -186,16 +187,6 @@ fun MediaRoApp(
                 return@launch
             }
             openExternally(uri, mimeType)
-        }
-    }
-
-    fun playCandidate(candidate: MediaCandidate) {
-        val url = candidate.url.takeIf { it.isNotBlank() } ?: return
-        val title = candidate.title?.takeIf { it.isNotBlank() }
-        try {
-            context.startActivity(PlayerActivity.createIntent(context, url, title))
-        } catch (error: ActivityNotFoundException) {
-            scope.launch { snackbarHostState.showSnackbar(openFailedMessage) }
         }
     }
 
@@ -495,7 +486,6 @@ fun MediaRoApp(
                                                         onDownloadBatch = { candidates ->
                                                             requestDownloads(candidates)
                                                         },
-                                                        onPlayCandidate = ::playCandidate,
                                                         sharedTransitionScope = sharedTransitionScope,
                                                         animatedVisibilityScope = animatedVisibilityScope,
                                                     )
@@ -510,11 +500,15 @@ fun MediaRoApp(
                                     coordinator = downloadCoordinator,
                                     onOpenHome = { destinationName = MediaRoDestination.HOME.name },
                                     onOpenTask = { task ->
-                                        openMedia(
-                                            task.destinationUri,
-                                            task.contentType?.takeIf { it.isNotBlank() }
-                                                ?: task.mimeType,
-                                        )
+                                        if (task.status == DownloadStatus.COMPLETED &&
+                                            !task.destinationUri.isNullOrBlank()
+                                        ) {
+                                            openMedia(
+                                                task.destinationUri,
+                                                task.contentType?.takeIf { it.isNotBlank() }
+                                                    ?: task.mimeType,
+                                            )
+                                        }
                                     },
                                     resetSignal = downloadsResetSignal,
                                 )

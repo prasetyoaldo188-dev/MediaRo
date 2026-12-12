@@ -10,6 +10,7 @@ data class DownloadRequest(
     val fallbackUrls: List<String> = emptyList(),
     val platform: UrlPlatform? = null,
     val pageUrl: String? = null,
+    val coverUrl: String? = null,
 ) {
     init {
         require(sourceUrl.isNotBlank()) { "URL sumber tidak boleh kosong." }

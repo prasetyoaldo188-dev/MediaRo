@@ -24,8 +24,8 @@ class BrowserHeaderInterceptor : Interceptor {
 
     companion object {
         const val MOBILE_USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+            "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36"
         const val MEDIA_ACCEPT = "video/mp4,video/*;q=0.9,*/*;q=0.8"
         const val ACCEPT_LANGUAGE = "en-US,en;q=0.9,id;q=0.8"
 

@@ -9,6 +9,7 @@ import id.my.mediaro.data.download.DownloadTaskExecutor
 import id.my.mediaro.data.download.MediaSignatureResult
 import id.my.mediaro.data.download.MediaSignatureValidator
 import id.my.mediaro.data.download.http.DownloadHttpTransport
+import id.my.mediaro.data.download.http.DownloadHttpClient
 import id.my.mediaro.data.download.http.DownloadRedirectResolver
 import id.my.mediaro.data.download.network.DownloadUrlValidation
 import id.my.mediaro.data.download.network.DownloadUrlValidator
@@ -52,7 +53,7 @@ class DownloadEngine(
     private val contentValidator: DownloadContentValidator = DownloadContentValidator(),
     private val signatureValidator: MediaSignatureValidator = MediaSignatureValidator(),
     private val retryPolicy: DownloadRetryPolicy = DownloadRetryPolicy(),
-    private val userAgent: String = "MediaRo",
+    private val userAgent: String = DownloadHttpClient.CHROME_ANDROID_USER_AGENT,
     cleanupRepository: DownloadCleanupRepository? = null,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -345,6 +346,7 @@ class DownloadEngine(
         var currentUrl = urlPlan[urlIndex]
         var redirectCount = 0
         var restartAttempted = false
+        var limitedRetried = false
 
         while (true) {
             val existingTarget = targetFor(task)
@@ -385,13 +387,41 @@ class DownloadEngine(
                 )
             }
 
-            if (response.code == 401 || response.code == 403) {
+            if (response.code == 403 || response.code == 429) {
+                val code = response.code
+                response.close()
+                if (!limitedRetried) {
+                    limitedRetried = true
+                    delay(LIMITED_RETRY_DELAY_MILLIS)
+                    continue
+                }
+                if (code == 403 && urlIndex < urlPlan.lastIndex) {
+                    resetForFallback(task, existingTarget)
+                    task = repository.getById(task.id)
+                        ?: throw DownloadFailure(
+                            DownloadError.INTERRUPTED,
+                            "Unduhan tidak ditemukan.",
+                        )
+                    urlIndex += 1
+                    currentUrl = urlPlan[urlIndex]
+                    redirectCount = 0
+                    limitedRetried = false
+                    continue
+                }
+                throw DownloadFailure(
+                    error = DownloadError.ACCESS_RESTRICTED,
+                    message = "Server membatasi akses unduhan (HTTP $code). Coba lagi nanti.",
+                    httpStatus = code,
+                )
+            }
+
+            if (response.code == 401) {
                 if (urlIndex >= urlPlan.lastIndex) {
                     val code = response.code
                     response.close()
                     throw DownloadFailure(
                         error = DownloadError.ACCESS_RESTRICTED,
-                        message = "Server membatasi akses unduhan.",
+                        message = "Server membatasi akses unduhan (HTTP $code). Coba lagi nanti.",
                         httpStatus = code,
                     )
                 }
@@ -928,6 +958,7 @@ class DownloadEngine(
             contentUri = stored.contentUri,
             sizeBytes = stored.sizeBytes,
             createdAtEpochMillis = completedAtEpochMillis,
+            coverUrl = task.coverUrl,
         )
         if (historyRepository.getById(task.id) == null) {
             try {
@@ -1140,6 +1171,7 @@ class DownloadEngine(
         const val PROGRESS_PERSIST_INTERVAL_MILLIS = 500L
         const val PROGRESS_PERSIST_STEP = 1
         const val STATUS_CHECK_INTERVAL_MILLIS = 1_000L
+        const val LIMITED_RETRY_DELAY_MILLIS = 1_000L
         const val STORAGE_RECHECK_BYTES = 8L * 1024L * 1024L
         const val STORAGE_SAFETY_MARGIN_BYTES = 64L * 1024L * 1024L
         const val MIN_UNKNOWN_LENGTH_RESERVE_BYTES = 8L * 1024L * 1024L
