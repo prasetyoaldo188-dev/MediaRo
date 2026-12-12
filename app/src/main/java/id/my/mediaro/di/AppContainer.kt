@@ -28,7 +28,9 @@ import id.my.mediaro.data.network.connectivity.AndroidNetworkMonitor
 import id.my.mediaro.data.network.http.MediaRoHttpClient
 import id.my.mediaro.data.provider.ProviderFirstScraperRepository
 import id.my.mediaro.data.provider.ScraperProviderTikTokResolver
+import id.my.mediaro.data.provider.SnapTikProvider
 import id.my.mediaro.data.provider.SsstikProvider
+import id.my.mediaro.data.provider.TikDownloaderProvider
 import id.my.mediaro.data.repository.DownloadCleanupRepositoryImpl
 import id.my.mediaro.data.repository.DownloadHistoryRepositoryImpl
 import id.my.mediaro.data.repository.DownloadTaskRepositoryImpl
@@ -104,6 +106,13 @@ class AppContainer(context: Context) {
     val downloadCleanupRepository = DownloadCleanupRepositoryImpl(database.downloadCleanupDao())
 
     private val ssstikProvider = SsstikProvider()
+    private val tikDownloaderProvider = TikDownloaderProvider()
+    private val snapTikProvider = SnapTikProvider()
+    private val tikTokProviderChain = listOf(
+        snapTikProvider,
+        tikDownloaderProvider,
+        ssstikProvider,
+    )
     private val scraperProviderFactory = ScraperProviderFactory(
         servers = listOf(
             ScraperServer(
@@ -111,9 +120,22 @@ class AppContainer(context: Context) {
                 label = ssstikProvider.displayName,
                 provider = ssstikProvider,
             ),
+            ScraperServer(
+                id = "server-tikdownloader",
+                label = tikDownloaderProvider.displayName,
+                provider = tikDownloaderProvider,
+            ),
+            ScraperServer(
+                id = "server-snaptik",
+                label = snapTikProvider.displayName,
+                provider = snapTikProvider,
+            ),
         ),
     )
-    private val tikTokLinkResolver = ScraperProviderTikTokResolver(scraperProviderFactory)
+    private val tikTokLinkResolver = ScraperProviderTikTokResolver(
+        providers = scraperProviderFactory,
+        providerChain = tikTokProviderChain,
+    )
 
     private val downloadEngine = DownloadEngine(
         repository = downloadTaskRepository,
@@ -193,6 +215,7 @@ class AppContainer(context: Context) {
             mediaExtractionEngine = mediaExtractionEngine,
         ),
         providers = scraperProviderFactory,
+        providerChain = tikTokProviderChain,
     )
 
     private companion object {

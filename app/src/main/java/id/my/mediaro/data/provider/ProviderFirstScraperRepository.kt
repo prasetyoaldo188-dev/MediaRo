@@ -1,10 +1,12 @@
 package id.my.mediaro.data.provider
 
 import id.my.mediaro.data.url.PlatformCatalog
+import id.my.mediaro.domain.model.MediaResponse
 import id.my.mediaro.domain.model.PlatformType
 import id.my.mediaro.domain.model.ScraperResult
 import id.my.mediaro.domain.model.UrlContentKind
 import id.my.mediaro.domain.model.UrlPlatform
+import id.my.mediaro.domain.provider.ScraperProvider
 import id.my.mediaro.domain.provider.ScraperProviderFactory
 import id.my.mediaro.domain.repository.ScraperRepository
 import kotlinx.coroutines.CancellationException
@@ -15,6 +17,7 @@ class ProviderFirstScraperRepository(
     private val providers: ScraperProviderFactory,
     private val mapper: ProviderMediaMapper = ProviderMediaMapper(),
     private val serverId: String = ScraperProviderFactory.DEFAULT_SERVER_ID,
+    private val providerChain: List<ScraperProvider> = emptyList(),
 ) : ScraperRepository {
     override suspend fun scrape(url: String): ScraperResult {
         val normalized = url.trim()
@@ -25,20 +28,36 @@ class ProviderFirstScraperRepository(
         if (contentKind != UrlContentKind.VIDEO && contentKind != UrlContentKind.SHORT_LINK) {
             return fallback.scrape(url)
         }
-        val provider = providers.provider(serverId, PlatformType.TIKTOK)
+        val response = scrapeWithChain(normalized, PlatformType.TIKTOK)
             ?: return fallback.scrape(url)
-        val response = try {
-            provider.scrape(normalized).getOrNull()
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Exception) {
-            null
-        } ?: return fallback.scrape(url)
         val mapped = mapper.toScraperResult(
             pageUrl = normalized,
             platform = platform,
             response = response,
         )
         return if (mapped.isSuccess) mapped else fallback.scrape(url)
+    }
+
+    private suspend fun scrapeWithChain(
+        url: String,
+        platform: PlatformType,
+    ): MediaResponse? {
+        val chain = if (providerChain.isNotEmpty()) {
+            providerChain
+        } else {
+            listOfNotNull(providers.provider(serverId, platform))
+        }
+        for (provider in chain) {
+            if (platform !in provider.supportedPlatforms) continue
+            val response = try {
+                provider.scrape(url).getOrNull()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                null
+            } ?: continue
+            return response
+        }
+        return null
     }
 }
