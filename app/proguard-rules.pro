@@ -27,3 +27,8 @@
 
 # Coil uses reflection only for optional integrations; its consumer rules cover the rest.
 -dontwarn coil.**
+
+-keep class io.coil-kt.coil3.** { *; }
+-keep class androidx.media3.** { *; }
+-keep class id.my.mediaro.data.** { *; }
+-keep class id.my.mediaro.domain.** { *; }

@@ -47,7 +47,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.findByName("release")
+            // Gunakan signing debug sementara untuk keperluan tes instalasi
+            signingConfig = signingConfigs.getByName("debug")
         }
         create("releaseTest") {
             initWith(getByName("release"))
