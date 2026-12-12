@@ -239,11 +239,15 @@ class SsstikProvider(
                 }
 
                 CLASS_HD_VIDEO in classes -> {
-                    if (hdVideo == null && href.isNotEmpty()) hdVideo = validatedUrl(href)
-                    if (hdPath == null) {
-                        hdPath = anchor.attr("data-directurl")
-                            .trim()
-                            .takeIf { it.isNotEmpty() }
+                    val directUrl = anchor.attr("data-directurl")
+                        .trim()
+                        .takeIf { it.isNotEmpty() }
+                    if (directUrl != null) {
+                        if (hdPath == null) hdPath = directUrl
+                        if (hdVideo == null) hdVideo = validatedDirectMediaUrl(directUrl)
+                    }
+                    if (hdVideo == null && href.isNotEmpty()) {
+                        hdVideo = validatedUrl(href)
                     }
                 }
 
@@ -341,6 +345,14 @@ class SsstikProvider(
             is DownloadUrlValidation.Valid -> absolute
             is DownloadUrlValidation.Rejected -> null
         }
+    }
+
+    private fun validatedDirectMediaUrl(raw: String): String? {
+        val value = raw.trim()
+        if (!value.startsWith("https://") && !value.startsWith("http://")) return null
+        val resolved = baseUrl.resolve(value) ?: return null
+        if (resolved.host.equals(baseUrl.host, ignoreCase = true)) return null
+        return validatedUrl(value)
     }
 
     private fun <T> execute(request: Request, block: (okhttp3.Response) -> T): T =

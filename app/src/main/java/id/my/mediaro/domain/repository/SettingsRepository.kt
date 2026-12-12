@@ -18,6 +18,8 @@ interface SettingsRepository {
 
     fun observeDownloadQuality(): Flow<DownloadQuality>
 
+    fun observeSaveTreeUri(): Flow<String?>
+
     suspend fun setThemeMode(themeMode: ThemeMode)
 
     suspend fun setThemePalette(palette: ThemePalette)
@@ -29,6 +31,8 @@ interface SettingsRepository {
     suspend fun setSaveToGallery(enabled: Boolean)
 
     suspend fun setDownloadQuality(quality: DownloadQuality)
+
+    suspend fun setSaveTreeUri(uri: String?)
 
     suspend fun isTikTokThirdPartyNoticeAcknowledged(): Boolean
 

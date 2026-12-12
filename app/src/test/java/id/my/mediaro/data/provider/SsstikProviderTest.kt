@@ -156,6 +156,42 @@ class SsstikProviderTest {
     }
 
     @Test
+    fun readsHdUrlFromDataDirectUrlAttribute() = runTest {
+        val server = MockWebServer()
+        val certificates = certificates()
+        server.useHttps(certificates.server.sslSocketFactory())
+        server.start()
+        try {
+            server.enqueue(htmlResponse("<script>var s_tt = 'token-123';</script>"))
+            server.enqueue(
+                htmlResponse(
+                    body = """
+                        <html><body>
+                        <a data-directurl="https://tikcdn.io/ssstik/v/direct-hd" class="download_link without_watermark_hd">HD</a>
+                        <a href="https://tikcdn.io/ssstik/v/sd" class="download_link without_watermark">Video</a>
+                        </body></html>
+                    """.trimIndent(),
+                    hxTrigger = "ssssuccess_videoandmp3",
+                ),
+            )
+            val provider = provider(
+                server,
+                certificates.client,
+                SsstikProvider.InMemoryCookieJar(),
+            )
+
+            val result = provider.resolve(pageUrl, "id")
+
+            val success = result as SsstikResult.Success
+            assertEquals("https://tikcdn.io/ssstik/v/direct-hd", success.videoHdUrl)
+            assertEquals("https://tikcdn.io/ssstik/v/sd", success.videoSdUrl)
+            assertEquals(2, server.requestCount)
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
     fun returnsRateLimitedFailure() = runTest {
         val server = MockWebServer()
         val certificates = certificates()

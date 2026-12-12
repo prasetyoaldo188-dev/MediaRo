@@ -1,32 +1,31 @@
 # MediaRo - Downloader & Player
 
-MediaRo adalah aplikasi Android modern untuk mengunduh media (TikTok) dan memutar video/audio dengan fitur XPlayer-style. Semua pemeriksaan tautan dan pemrosesan file dilakukan di perangkat.
+MediaRo adalah aplikasi Android untuk mengunduh media (TikTok) dan memutar video/audio dengan pengalaman XPlayer-style. Pemeriksaan tautan, pengambilan media, dan pemrosesan file dilakukan di perangkat.
 
 ## Fitur Utama
 
-- **UI Glassmorphism Navy & Orange** — antarmuka Jetpack Compose dengan tema gelap/terang dan aksen oranye.
-- **Pemilihan kualitas dinamis** — HD, SD (Tanpa Watermark), dan Audio MP3, dengan opsi kualitas default Terbaik atau Hemat data.
-- **Pemutar video XPlayer-style** — gesture kecerahan di sisi kiri, volume di sisi kanan, ketuk dua kali untuk lompat, Picture-in-Picture, dan background playback lewat Media3.
-- **File Saya** — daftar unduhan lokal dengan pencarian, filter, pengurutan, pratinjau, berbagi, ekspor, dan hapus.
-- **Anti-double download** — tombol unduhan dikunci saat permintaan berjalan dan file yang sudah selesai dipakai ulang.
-- **Unduhan latar belakang** — notifikasi progres, resume, dan pemulihan unduhan yang terputus.
-- **Pilihan penyimpanan** — simpan ke Galeri atau folder aplikasi, diatur dari halaman Pengaturan.
+- **Desain Navy & Orange** — antarmuka Jetpack Compose dengan glassmorphism, aksen oranye, serta mode terang, gelap, dan sistem.
+- **Pemilihan kualitas** — HD tanpa watermark, SD tanpa watermark, dan Audio MP3, dengan bawaan Terbaik atau Hemat data.
+- **Pemutar XPlayer-style** — gesture kecerahan di sisi kiri, volume di sisi kanan, ketuk dua kali untuk lompat, Picture-in-Picture, dan pemutaran latar belakang lewat Media3.
+- **File Saya** — daftar unduhan dengan pencarian, filter, pengurutan, pratinjau, berbagi, ekspor, dan hapus.
+- **Anti-double download** — permintaan yang sama memakai tugas yang sudah ada, dan tombol unduhan langsung terkunci saat ditekan.
+- **Unduhan latar belakang** — notifikasi progres, resume, serta pemulihan unduhan yang terputus.
+- **Lokasi simpan fleksibel** — Galeri, folder aplikasi, atau folder pilihan pengguna melalui Storage Access Framework.
+- **Dukungan Android 8.0 hingga 14** — `minSdk 26`, `targetSdk 34`, dengan penanganan izin penyimpanan dan notifikasi per versi.
 
 ## Teknologi
 
-- Kotlin
-- Jetpack Compose
+- Kotlin dan Jetpack Compose
 - Media3 ExoPlayer
 - Coil 3
-- OkHttp
-- jsoup
-- Room, DataStore, dan WorkManager/JobScheduler untuk unduhan
+- OkHttp dan jsoup
+- Room, DataStore, JobScheduler, dan WorkManager
 
 ## Cara Build
 
 ### Termux
 
-Prasyarat: JDK 17, Android SDK, dan Gradle wrapper sudah tersedia.
+Prasyarat: JDK 17, Android SDK, dan Gradle wrapper.
 
 ```bash
 git clone https://github.com/prasetyoaldo188-dev/MediaRo.git
@@ -44,9 +43,10 @@ APK debug berada di `app/build/outputs/apk/debug/app-debug.apk`.
 
 ### GitHub Actions
 
-Workflow `.github/workflows/android_build.yml` berjalan otomatis pada setiap push ke branch `main` dan dapat dijalankan manual melalui `workflow_dispatch`.
+- `.github/workflows/android_build.yml` menjalankan `./gradlew assembleDebug` pada setiap push ke `main` atau lewat `workflow_dispatch`, lalu mengunggah artifact **MediaRo-Debug-APK**.
+- `.github/workflows/android-release.yml` membuat APK release bertanda tangan dengan empat secret keystore dan memverifikasi identitas APK sebelum diunggah.
 
-Workflow menggunakan JDK 17 Temurin, Gradle setup action, menjalankan `./gradlew assembleDebug`, lalu mengunggah APK sebagai artifact bernama **MediaRo-Debug-APK**.
+Kedua workflow memakai JDK 17, `platforms;android-37.1`, dan `build-tools;37.0.0`.
 
 ## Struktur Singkat
 
@@ -54,8 +54,7 @@ Workflow menggunakan JDK 17 Temurin, Gradle setup action, menjalankan `./gradlew
 MediaRo/
 ├── .github/workflows/
 │   ├── android_build.yml
-│   ├── android-release.yml
-│   └── codeql.yml
+│   └── android-release.yml
 ├── app/
 │   └── src/main/
 │       ├── java/id/my/mediaro/
@@ -68,4 +67,4 @@ MediaRo/
 
 ## Lisensi
 
-Proyek ini dibuat untuk penggunaan pribadi. Pastikan Anda mematuhi hak cipta dan ketentuan layanan platform sumber media.
+Proyek ini dibuat untuk penggunaan pribadi. Patuhi hak cipta dan ketentuan layanan platform sumber media.

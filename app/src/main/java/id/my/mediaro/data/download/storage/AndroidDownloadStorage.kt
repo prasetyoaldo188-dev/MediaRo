@@ -9,6 +9,7 @@ import android.os.StatFs
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
+import androidx.documentfile.provider.DocumentFile
 import id.my.mediaro.data.download.DownloadFileNameSanitizer
 import id.my.mediaro.domain.model.DownloadTask
 import id.my.mediaro.domain.model.MediaFormat
@@ -27,6 +28,7 @@ class AndroidDownloadStorage internal constructor(
     private val mediaStore: MediaStoreGateway,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val saveToGallery: () -> Boolean = { true },
+    private val saveTreeUri: suspend () -> String? = { null },
 ) : DownloadStorage {
     constructor(context: Context) : this(
         context = context,
@@ -42,11 +44,36 @@ class AndroidDownloadStorage internal constructor(
         saveToGallery = saveToGallery,
     )
 
+    constructor(
+        context: Context,
+        saveToGallery: () -> Boolean,
+        saveTreeUri: suspend () -> String?,
+    ) : this(
+        context = context,
+        mediaStore = ContentResolverMediaStoreGateway(context.contentResolver),
+        saveToGallery = saveToGallery,
+        saveTreeUri = saveTreeUri,
+    )
+
     private val fileExporter = DownloadFileExporter(context)
     private val prepareMutex = Mutex()
 
     private fun usesMediaStore(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && saveToGallery()
+
+    private suspend fun resolvedTreeUri(): Uri? =
+        saveTreeUri()
+            ?.takeIf { it.isNotBlank() }
+            ?.let { value -> runCatching { Uri.parse(value) }.getOrNull() }
+
+    private fun isMediaStoreUri(uri: Uri): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == MediaStore.AUTHORITY
+
+    private fun isFileProviderUri(uri: Uri): Boolean =
+        uri.authority == "${context.packageName}.fileprovider"
+
+    private fun isDocumentUri(uri: Uri): Boolean =
+        uri.scheme == "content" && !isMediaStoreUri(uri) && !isFileProviderUri(uri)
 
     @Suppress("DEPRECATION")
     override suspend fun availableBytes(): Long = withContext(ioDispatcher) {
@@ -63,10 +90,11 @@ class AndroidDownloadStorage internal constructor(
         proposedDisplayName: String?,
     ): DownloadStorageTarget = withContext(ioDispatcher) {
         prepareMutex.withLock {
-            if (usesMediaStore()) {
-                prepareMediaStore(task, proposedDisplayName)
-            } else {
-                prepareLegacyFile(task, proposedDisplayName)
+            val treeUri = resolvedTreeUri()
+            when {
+                treeUri != null -> prepareDocument(treeUri, task, proposedDisplayName)
+                usesMediaStore() -> prepareMediaStore(task, proposedDisplayName)
+                else -> prepareLegacyFile(task, proposedDisplayName)
             }
         }
     }
@@ -123,13 +151,12 @@ class AndroidDownloadStorage internal constructor(
         sizeBytes: Long,
     ): StoredDownload = withContext(ioDispatcher) {
         val destinationUri = target.destinationUri?.let { value -> Uri.parse(value) }
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            destinationUri?.authority == MediaStore.AUTHORITY
-        ) {
-            finalizeMediaStore(target, sizeBytes)
-        } else {
-            finalizeLegacyFile(target, task, sizeBytes)
+        when {
+            destinationUri == null -> finalizeLegacyFile(target, task, sizeBytes)
+            isMediaStoreUri(destinationUri) -> finalizeMediaStore(target, sizeBytes)
+            isFileProviderUri(destinationUri) -> finalizeLegacyFile(target, task, sizeBytes)
+            isDocumentUri(destinationUri) -> finalizeDocument(target, sizeBytes)
+            else -> finalizeLegacyFile(target, task, sizeBytes)
         }
     }
 
@@ -139,7 +166,7 @@ class AndroidDownloadStorage internal constructor(
     ): Long? = withContext(ioDispatcher) {
         val uri = target.destinationUri?.let { value -> Uri.parse(value) }
             ?: return@withContext null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == MediaStore.AUTHORITY) {
+        if (isMediaStoreUri(uri)) {
             val pending = try {
                 mediaStore.isPending(uri)
             } catch (error: Exception) {
@@ -157,7 +184,7 @@ class AndroidDownloadStorage internal constructor(
             }
             return@withContext size?.takeIf { it > 0L }
         }
-        if (uri.authority == "${context.packageName}.fileprovider") {
+        if (isFileProviderUri(uri)) {
             val file = fileExporter.resolve(uri) ?: return@withContext null
             if (!file.exists()) return@withContext null
             val length = file.length()
@@ -165,6 +192,11 @@ class AndroidDownloadStorage internal constructor(
             if (length == expectedSize) return@withContext length
             val partialExists = target.partialPath?.let { path -> File(path).exists() } == true
             return@withContext if (partialExists) null else length
+        }
+        if (isDocumentUri(uri)) {
+            val partialExists = target.partialPath?.let { path -> File(path).exists() } == true
+            if (partialExists) return@withContext null
+            return@withContext documentSize(uri)?.takeIf { it > 0L }
         }
         return@withContext null
     }
@@ -190,6 +222,23 @@ class AndroidDownloadStorage internal constructor(
                 fallbackBase = task.displayName,
                 format = task.format,
             )
+            val treeUri = resolvedTreeUri()
+            if (treeUri != null) {
+                val parent = DocumentFile.fromTreeUri(context, treeUri)
+                    ?.takeIf { it.exists() }
+                val document = parent?.findFile(name)
+                    ?.takeIf { it.exists() && it.isFile }
+                    ?: return@withContext null
+                val size = documentSize(document.uri) ?: return@withContext null
+                if (size <= 0L || (expected != null && expected != size)) {
+                    return@withContext null
+                }
+                return@withContext StoredDownload(
+                    contentUri = document.uri.toString(),
+                    displayName = document.name ?: name,
+                    sizeBytes = size,
+                )
+            }
             if (usesMediaStore()) {
                 val collectionUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI
                 val uri = mediaStore.findByName(
@@ -238,10 +287,11 @@ class AndroidDownloadStorage internal constructor(
             val destinationCleared = target.destinationUri
                 ?.let { value -> Uri.parse(value) }
                 ?.let { uri ->
-                    if (uri.authority == "${context.packageName}.fileprovider") {
-                        fileExporter.delete(uri)
-                    } else {
-                        deleteMediaStore(uri)
+                    when {
+                        isFileProviderUri(uri) -> fileExporter.delete(uri)
+                        isMediaStoreUri(uri) -> deleteMediaStore(uri)
+                        isDocumentUri(uri) -> deleteDocument(uri)
+                        else -> deleteMediaStore(uri)
                     }
                 } ?: true
 
@@ -249,13 +299,142 @@ class AndroidDownloadStorage internal constructor(
         }
 
     private fun existingSize(uri: Uri): Long? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == MediaStore.AUTHORITY) {
+        if (isMediaStoreUri(uri)) {
             val pending = runCatching { mediaStore.isPending(uri) }.getOrNull()
             if (pending != false) return null
         }
         return runCatching { mediaStore.openFileDescriptorSize(uri) }
             .getOrNull()
             ?: runCatching { mediaStore.querySize(uri) }.getOrNull()
+    }
+
+    private fun documentSize(uri: Uri): Long? =
+        runCatching { mediaStore.openFileDescriptorSize(uri) }.getOrNull()
+            ?: runCatching { mediaStore.querySize(uri) }.getOrNull()
+            ?: runCatching { DocumentFile.fromSingleUri(context, uri)?.length() }
+                .getOrNull()
+                ?.takeIf { it > 0L }
+
+    private fun deleteDocument(uri: Uri): Boolean {
+        val document = DocumentFile.fromSingleUri(context, uri)
+        if (document == null) return false
+        if (!document.exists()) return true
+        val deleted = runCatching { document.delete() }.getOrDefault(false)
+        return deleted && !document.exists()
+    }
+
+    private fun prepareDocument(
+        treeUri: Uri,
+        task: DownloadTask,
+        proposedDisplayName: String?,
+    ): DownloadStorageTarget {
+        val parent = DocumentFile.fromTreeUri(context, treeUri)
+            ?.takeIf { it.exists() && it.canWrite() }
+            ?: throw IOException("Folder simpan tidak dapat diakses.")
+        val baseName = DownloadFileNameSanitizer.sanitize(
+            rawName = task.displayName,
+            fallbackBase = proposedDisplayName ?: task.displayName,
+            format = task.format,
+        )
+        val existingDestination = task.destinationUri
+            ?.let { value -> Uri.parse(value) }
+            ?.takeIf(::isDocumentUri)
+            ?.let { uri -> DocumentFile.fromSingleUri(context, uri) }
+            ?.takeIf { it.exists() }
+        val destination = when {
+            existingDestination != null && existingDestination.length() == 0L ->
+                existingDestination
+
+            existingDestination != null -> {
+                runCatching { existingDestination.delete() }
+                createUniqueDocument(parent, baseName, mimeTypeFor(task))
+            }
+
+            else -> createUniqueDocument(parent, baseName, mimeTypeFor(task))
+        }
+        val partialDirectory = partialDirectory()
+        runCatching { partialDirectory.mkdirs() }
+        val existingPartial = task.partialPath?.let(::File)
+        val partial = if (existingPartial != null && existingPartial.exists()) {
+            existingPartial
+        } else {
+            File(partialDirectory, "${task.id}.part").also { candidate ->
+                runCatching { candidate.parentFile?.mkdirs() }
+                if (!candidate.exists() && !candidate.createNewFile()) {
+                    throw IOException("Tidak dapat membuat file sementara.")
+                }
+            }
+        }
+        return DownloadStorageTarget(
+            destinationUri = destination.uri.toString(),
+            partialPath = partial.absolutePath,
+            displayName = destination.name ?: baseName,
+            existingBytes = partial.length().coerceAtLeast(0L),
+        )
+    }
+
+    private fun createUniqueDocument(
+        parent: DocumentFile,
+        baseName: String,
+        mimeType: String,
+    ): DocumentFile {
+        val dotIndex = baseName.lastIndexOf('.')
+        val stem = if (dotIndex > 0) baseName.substring(0, dotIndex) else baseName
+        val extension = if (dotIndex > 0) baseName.substring(dotIndex) else ""
+        for (index in 0 until MAX_UNIQUE_NAME_ATTEMPTS) {
+            val candidate = if (index == 0) baseName else "$stem ($index)$extension"
+            if (parent.findFile(candidate) != null) continue
+            parent.createFile(mimeType, candidate)?.let { return it }
+        }
+        throw IOException("Tidak dapat membuat file unduhan.")
+    }
+
+    private fun finalizeDocument(
+        target: DownloadStorageTarget,
+        sizeBytes: Long,
+    ): StoredDownload {
+        val uri = target.destinationUri?.let { value -> Uri.parse(value) }
+            ?: throw IOException("URI unduhan tidak tersedia.")
+        if (sizeBytes <= 0L) {
+            runCatching { deleteDocument(uri) }
+            throw IOException("Ukuran file unduhan tidak valid.")
+        }
+        val partialPath = target.partialPath
+            ?: throw IOException("File sementara tidak tersedia.")
+        val partial = File(partialPath)
+        if (!partial.exists()) {
+            val existing = documentSize(uri)
+            if (existing != null && existing == sizeBytes) {
+                return StoredDownload(
+                    contentUri = uri.toString(),
+                    displayName = target.displayName,
+                    sizeBytes = existing,
+                )
+            }
+            runCatching { deleteDocument(uri) }
+            throw IOException("File sementara tidak ditemukan.")
+        }
+        try {
+            val output = mediaStore.openOutputStream(uri, "wt")
+                ?: throw IOException("Tidak dapat membuka tujuan penyimpanan.")
+            output.use { destination ->
+                partial.inputStream().use { source -> source.copyTo(destination) }
+            }
+        } catch (error: IOException) {
+            runCatching { deleteDocument(uri) }
+            throw error
+        }
+        val finalSize = documentSize(uri) ?: 0L
+        if (finalSize <= 0L || finalSize != sizeBytes) {
+            runCatching { deleteDocument(uri) }
+            throw IOException("Ukuran file unduhan tidak cocok setelah disimpan.")
+        }
+        runCatching { partial.delete() }
+        return StoredDownload(
+            contentUri = uri.toString(),
+            displayName = target.displayName,
+            sizeBytes = finalSize,
+        )
     }
 
     private fun deleteMediaStore(uri: Uri): Boolean {
@@ -580,5 +759,6 @@ class AndroidDownloadStorage internal constructor(
         const val DIRECTORY_NAME = "MediaRo"
         const val PARTIAL_DIRECTORY = ".partial"
         const val COUNT_BUFFER_SIZE = 64 * 1024
+        const val MAX_UNIQUE_NAME_ATTEMPTS = 100
     }
 }

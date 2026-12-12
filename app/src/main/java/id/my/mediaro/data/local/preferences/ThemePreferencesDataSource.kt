@@ -26,6 +26,7 @@ internal val SMART_QUALITY_KEY = booleanPreferencesKey("smart_quality")
 internal val CLIPBOARD_DETECTION_ENABLED_KEY = booleanPreferencesKey("clipboard_detection_enabled")
 internal val SAVE_TO_GALLERY_KEY = booleanPreferencesKey("save_to_gallery")
 internal val DOWNLOAD_QUALITY_KEY = stringPreferencesKey("download_quality")
+internal val SAVE_TREE_URI_KEY = stringPreferencesKey("save_tree_uri")
 internal val LAST_UPDATE_CHECK_EPOCH_MILLIS_KEY = longPreferencesKey("last_update_check_epoch_millis")
 internal val TIKTOK_THIRD_PARTY_NOTICE_ACKNOWLEDGED_KEY =
     booleanPreferencesKey("tiktok_third_party_notice_acknowledged")
@@ -66,6 +67,10 @@ class ThemePreferencesDataSource(
         DownloadQuality.fromStorageValue(values[DOWNLOAD_QUALITY_KEY])
     }
 
+    val saveTreeUri: Flow<String?> = preferences.map { values ->
+        values[SAVE_TREE_URI_KEY]?.takeIf { it.isNotBlank() }
+    }
+
     suspend fun setThemeMode(themeMode: ThemeMode) {
         dataStore.edit { preferences ->
             preferences[THEME_MODE_KEY] = themeMode.storageValue
@@ -99,6 +104,17 @@ class ThemePreferencesDataSource(
     suspend fun setDownloadQuality(quality: DownloadQuality) {
         dataStore.edit { preferences ->
             preferences[DOWNLOAD_QUALITY_KEY] = quality.storageValue
+        }
+    }
+
+    suspend fun setSaveTreeUri(uri: String?) {
+        dataStore.edit { preferences ->
+            val value = uri?.takeIf { it.isNotBlank() }
+            if (value == null) {
+                preferences.remove(SAVE_TREE_URI_KEY)
+            } else {
+                preferences[SAVE_TREE_URI_KEY] = value
+            }
         }
     }
 

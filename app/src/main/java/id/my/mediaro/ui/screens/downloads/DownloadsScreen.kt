@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,6 +99,7 @@ fun DownloadsScreen(
     coordinator: DownloadCoordinator,
     onOpenHome: () -> Unit,
     onOpenTask: (DownloadTask) -> Unit,
+    resetSignal: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: DownloadsViewModel = viewModel(
@@ -117,6 +119,7 @@ fun DownloadsScreen(
         onRetry = viewModel::retry,
         onCancel = viewModel::cancel,
         onDelete = viewModel::delete,
+        resetSignal = resetSignal,
         modifier = modifier,
     )
 }
@@ -133,10 +136,19 @@ private fun DownloadsScreenContent(
     onRetry: (String) -> Unit,
     onCancel: (String) -> Unit,
     onDelete: (String) -> Unit,
+    resetSignal: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     var filterName by rememberSaveable { mutableStateOf(DownloadFilter.ALL.name) }
     var pendingDelete by remember { mutableStateOf<DownloadTask?>(null) }
+    var handledResetSignal by remember { mutableStateOf(resetSignal) }
+    LaunchedEffect(resetSignal) {
+        if (resetSignal != handledResetSignal) {
+            handledResetSignal = resetSignal
+            filterName = DownloadFilter.ALL.name
+            pendingDelete = null
+        }
+    }
     val filter = DownloadFilter.entries.firstOrNull { it.name == filterName }
         ?: DownloadFilter.ALL
     val filtered = tasks.filter { task -> filter.matches(task.status) }

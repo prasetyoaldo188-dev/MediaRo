@@ -134,7 +134,7 @@ class DownloadTaskRepositoryTest {
     }
 
     @Test
-    fun completedTaskAllowsSameRequestAgain() = runTest {
+    fun completedTaskIsReturnedForTheSameRequest() = runTest {
         val first = repository.create(request())
         repository.updateStatus(
             id = first.id,
@@ -156,7 +156,8 @@ class DownloadTaskRepositoryTest {
 
         val second = repository.create(request())
 
-        assertFalse(first.id == second.id)
+        assertEquals(first.id, second.id)
+        assertEquals(1, repository.observeAll().first().size)
     }
 
     @Test

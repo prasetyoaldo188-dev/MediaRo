@@ -403,6 +403,11 @@
     <string name="settings_smart_quality_desc">Pilih otomatis kualitas terbaik yang bisa diunduh.</string>
     <string name="settings_gallery_title">Simpan ke Galeri</string>
     <string name="settings_gallery_desc">File baru muncul di Galeri. Nonaktifkan untuk menyimpan di folder aplikasi.</string>
+    <string name="settings_save_location_title">Lokasi Simpan</string>
+    <string name="settings_save_location_choose">Pilih folder</string>
+    <string name="settings_save_location_default">Default (Download/MediaRo)</string>
+    <string name="settings_save_location_reset">Kembali ke lokasi default</string>
+    <string name="settings_save_location_reset_desc">Unduhan berikutnya memakai Download/MediaRo.</string>
     <string name="settings_default_quality_title">Kualitas default unduhan</string>
     <string name="settings_default_quality_desc">Kualitas yang dipilih otomatis saat tautan selesai diperiksa.</string>
     <string name="settings_quality_best">Terbaik</string>

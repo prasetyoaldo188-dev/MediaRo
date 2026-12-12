@@ -55,6 +55,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -86,8 +87,9 @@ class AppContainer(context: Context) {
     @Volatile
     private var saveToGalleryEnabled = true
     private val downloadStorage = AndroidDownloadStorage(
-        applicationContext,
+        context = applicationContext,
         saveToGallery = { saveToGalleryEnabled },
+        saveTreeUri = { settingsRepository.observeSaveTreeUri().first() },
     )
 
     init {

@@ -24,6 +24,8 @@ class SettingsRepositoryImpl(
     override fun observeDownloadQuality(): Flow<DownloadQuality> =
         themePreferences.downloadQuality
 
+    override fun observeSaveTreeUri(): Flow<String?> = themePreferences.saveTreeUri
+
     override suspend fun setThemeMode(themeMode: ThemeMode) {
         themePreferences.setThemeMode(themeMode)
     }
@@ -46,6 +48,10 @@ class SettingsRepositoryImpl(
 
     override suspend fun setDownloadQuality(quality: DownloadQuality) {
         themePreferences.setDownloadQuality(quality)
+    }
+
+    override suspend fun setSaveTreeUri(uri: String?) {
+        themePreferences.setSaveTreeUri(uri)
     }
 
     override suspend fun isTikTokThirdPartyNoticeAcknowledged(): Boolean =

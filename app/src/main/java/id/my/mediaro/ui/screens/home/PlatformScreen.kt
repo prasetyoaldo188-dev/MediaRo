@@ -120,6 +120,7 @@ import id.my.mediaro.ui.theme.MediaRoOnMediaScrim
 import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import id.my.mediaro.util.ByteSizeFormatter
+import kotlinx.coroutines.delay
 
 private const val MAX_INPUT_LENGTH = 2_048
 private const val MAX_BATCH_INPUT_LENGTH = 8_192
@@ -724,6 +725,13 @@ private fun ResultSection(
     downloadInProgress: Boolean,
 ) {
     val haptics = LocalHapticFeedback.current
+    var submitting by remember { mutableStateOf(false) }
+    LaunchedEffect(submitting, downloadInProgress) {
+        if (submitting && !downloadInProgress) {
+            delay(750)
+            submitting = false
+        }
+    }
     val metadata = buildList {
         media.platform?.let { add(platformLabel(it)) }
         selectedCandidate?.let { candidate ->
@@ -778,14 +786,15 @@ private fun ResultSection(
         MediaRoPrimaryButton(
             text = stringResource(R.string.home_quality_continue),
             onClick = {
-                if (!downloadInProgress) {
+                if (!downloadInProgress && !submitting) {
+                    submitting = true
                     selectedCandidate?.let { candidate ->
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onDownload(candidate)
                     }
                 }
             },
-            enabled = selectedCandidate != null && !downloadInProgress,
+            enabled = selectedCandidate != null && !downloadInProgress && !submitting,
             iconRes = R.drawable.ic_download,
             modifier = Modifier
                 .fillMaxWidth()

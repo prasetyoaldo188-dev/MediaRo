@@ -119,6 +119,7 @@ fun FilesScreen(
     onOpenHome: () -> Unit,
     onOpenFile: (DownloadedMedia) -> Unit,
     onDeleteFile: suspend (DownloadedMedia) -> Boolean,
+    resetSignal: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val filesFlow = remember(historyRepository) { historyRepository.observeAll() }
@@ -292,6 +293,7 @@ fun FilesScreen(
             exportLauncher.launch(media.displayName)
         },
         onDelete = { media -> deleteTarget = media },
+        resetSignal = resetSignal,
         modifier = modifier,
     )
 }
@@ -307,12 +309,23 @@ private fun FilesScreenContent(
     onShare: (DownloadedMedia) -> Unit,
     onExport: (DownloadedMedia) -> Unit,
     onDelete: (DownloadedMedia) -> Unit,
+    resetSignal: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     var filterName by rememberSaveable { mutableStateOf(FileFilter.ALL.name) }
     var sortName by rememberSaveable { mutableStateOf(FileSort.NEWEST.name) }
     var query by rememberSaveable { mutableStateOf("") }
     var previewTarget by remember { mutableStateOf<DownloadedMedia?>(null) }
+    var handledResetSignal by remember { mutableStateOf(resetSignal) }
+    LaunchedEffect(resetSignal) {
+        if (resetSignal != handledResetSignal) {
+            handledResetSignal = resetSignal
+            filterName = FileFilter.ALL.name
+            sortName = FileSort.NEWEST.name
+            query = ""
+            previewTarget = null
+        }
+    }
     val filter = FileFilter.entries.firstOrNull { it.name == filterName }
         ?: FileFilter.ALL
     val sort = FileSort.entries.firstOrNull { it.name == sortName }

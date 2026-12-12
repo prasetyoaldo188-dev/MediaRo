@@ -117,7 +117,6 @@ interface DownloadTaskDao {
             "lastModified = :lastModified, " +
             "status = 'COMPLETED', " +
             "error = NULL, " +
-            "dedupKey = NULL, " +
             "encryptedSourceUrl = '', " +
             "urlIv = '', " +
             "encryptionVersion = 0, " +

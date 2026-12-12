@@ -1,9 +1,12 @@
 package id.my.mediaro.ui.screens.settings
 
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
@@ -35,6 +38,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.documentfile.provider.DocumentFile
 import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
 import id.my.mediaro.domain.model.DownloadQuality
@@ -115,11 +120,14 @@ fun SettingsScreen(
     clipboardDetectionEnabled: Boolean,
     saveToGallery: Boolean,
     downloadQuality: DownloadQuality,
+    saveTreeUri: String? = null,
+    resetSignal: Int = 0,
     onThemeModeChange: (ThemeMode) -> Unit,
     onSmartQualityChange: (Boolean) -> Unit,
     onClipboardDetectionChange: (Boolean) -> Unit,
     onSaveToGalleryChange: (Boolean) -> Unit,
     onDownloadQualityChange: (DownloadQuality) -> Unit,
+    onSaveTreeUriChange: (String?) -> Unit = {},
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -133,6 +141,51 @@ fun SettingsScreen(
     }
     val context = LocalContext.current
     val batteryUnavailableMessage = stringResource(R.string.settings_battery_unavailable)
+    val saveLocationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            onSaveTreeUriChange(uri.toString())
+        }
+    }
+    val saveLocationLabel = saveTreeUri
+        ?.let { value ->
+            runCatching {
+                DocumentFile.fromTreeUri(context, Uri.parse(value))?.name
+            }.getOrNull()
+        }
+        ?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.settings_save_location_default)
+    val saveLocationTitle = stringResource(R.string.settings_save_location_title)
+
+    fun resetSaveLocation() {
+        saveTreeUri?.let { value ->
+            runCatching {
+                context.contentResolver.releasePersistableUriPermission(
+                    Uri.parse(value),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+        }
+        onSaveTreeUriChange(null)
+    }
+
+    var handledResetSignal by remember { mutableStateOf(resetSignal) }
+    LaunchedEffect(resetSignal) {
+        if (resetSignal != handledResetSignal) {
+            handledResetSignal = resetSignal
+            dialogName = null
+            categoryName = null
+        }
+    }
 
     fun openBatterySettings() {
         val intents = listOf(
@@ -209,6 +262,11 @@ fun SettingsScreen(
                             onSaveToGalleryChange = onSaveToGalleryChange,
                             downloadQuality = downloadQuality,
                             onDownloadQualityChange = onDownloadQualityChange,
+                            saveLocationLabel = saveLocationLabel,
+                            saveLocationTitle = saveLocationTitle,
+                            isCustomSaveLocation = saveTreeUri != null,
+                            onChooseSaveLocation = { saveLocationLauncher.launch(null) },
+                            onResetSaveLocation = ::resetSaveLocation,
                             onOpenBatterySettings = ::openBatterySettings,
                         )
 
@@ -413,6 +471,11 @@ private fun LinksSettings(
     onSaveToGalleryChange: (Boolean) -> Unit,
     downloadQuality: DownloadQuality,
     onDownloadQualityChange: (DownloadQuality) -> Unit,
+    saveLocationLabel: String,
+    saveLocationTitle: String,
+    isCustomSaveLocation: Boolean,
+    onChooseSaveLocation: () -> Unit,
+    onResetSaveLocation: () -> Unit,
     onOpenBatterySettings: () -> Unit,
 ) {
     MediaRoSectionHeader(title = stringResource(R.string.settings_links_detection_title))
@@ -465,6 +528,21 @@ private fun LinksSettings(
         quality = downloadQuality,
         onQualityChange = onDownloadQualityChange,
     )
+    Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
+    MediaRoSectionHeader(title = saveLocationTitle)
+    Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+    SettingsActionRow(
+        title = stringResource(R.string.settings_save_location_choose),
+        description = saveLocationLabel,
+        onClick = onChooseSaveLocation,
+    )
+    if (isCustomSaveLocation) {
+        SettingsActionRow(
+            title = stringResource(R.string.settings_save_location_reset),
+            description = stringResource(R.string.settings_save_location_reset_desc),
+            onClick = onResetSaveLocation,
+        )
+    }
     Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
     SettingsActionRow(
         title = stringResource(R.string.settings_battery_title),

@@ -17,7 +17,7 @@ android {
     defaultConfig {
         applicationId = "id.my.mediaro"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 34
         versionCode = 4
         versionName = "0.3.1"
 
@@ -123,6 +123,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.documentfile)
     implementation(libs.okhttp.core)
     implementation(libs.jsoup)
     implementation(libs.coil)

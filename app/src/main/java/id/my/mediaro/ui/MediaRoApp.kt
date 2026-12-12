@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -100,6 +99,9 @@ fun MediaRoApp(
 ) {
     var destinationName by rememberSaveable { mutableStateOf(MediaRoDestination.HOME.name) }
     var selectedPlatform by rememberSaveable { mutableStateOf<UrlPlatform?>(null) }
+    var settingsResetSignal by rememberSaveable { mutableStateOf(0) }
+    var downloadsResetSignal by rememberSaveable { mutableStateOf(0) }
+    var filesResetSignal by rememberSaveable { mutableStateOf(0) }
     var pendingClipboardUrl by rememberSaveable { mutableStateOf<String?>(null) }
     val themeModeFlow = remember(settingsRepository) { settingsRepository.observeThemeMode() }
     val themeMode by themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
@@ -117,6 +119,10 @@ fun MediaRoApp(
         settingsRepository.observeDownloadQuality()
     }
     val downloadQuality by downloadQualityFlow.collectAsState(initial = DownloadQuality.BEST)
+    val saveTreeUriFlow = remember(settingsRepository) {
+        settingsRepository.observeSaveTreeUri()
+    }
+    val saveTreeUri by saveTreeUriFlow.collectAsState(initial = null)
     val networkStatus by networkConnectivityRepository.status.collectAsState()
     val allTasksFlow = remember(downloadTaskRepository) { downloadTaskRepository.observeAll() }
     val allTasks by allTasksFlow.collectAsState(initial = emptyList())
@@ -378,13 +384,6 @@ fun MediaRoApp(
     }
 
     MediaRoTheme(themeMode = themeMode) {
-        BackHandler(
-            enabled = destination != MediaRoDestination.HOME &&
-                destination != MediaRoDestination.SETTINGS,
-        ) {
-            destinationName = MediaRoDestination.HOME.name
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -396,7 +395,24 @@ fun MediaRoApp(
                 bottomBar = {
                     MediaRoBottomBar(
                         selected = destination,
-                        onSelect = { destinationName = it.name },
+                        onSelect = { target ->
+                            val alreadySelected = target == destination
+                            when (target) {
+                                MediaRoDestination.HOME -> selectedPlatform = null
+                                MediaRoDestination.DOWNLOADS -> {
+                                    if (alreadySelected) downloadsResetSignal += 1
+                                }
+
+                                MediaRoDestination.FILES -> {
+                                    if (alreadySelected) filesResetSignal += 1
+                                }
+
+                                MediaRoDestination.SETTINGS -> {
+                                    if (alreadySelected) settingsResetSignal += 1
+                                }
+                            }
+                            destinationName = target.name
+                        },
                         reducedMotion = reducedMotion,
                     )
                 },
@@ -504,6 +520,7 @@ fun MediaRoApp(
                                                 ?: task.mimeType,
                                         )
                                     },
+                                    resetSignal = downloadsResetSignal,
                                 )
 
                                 MediaRoDestination.FILES -> FilesScreen(
@@ -529,6 +546,7 @@ fun MediaRoApp(
                                             }
                                         }
                                     },
+                                    resetSignal = filesResetSignal,
                                 )
 
                                 MediaRoDestination.SETTINGS -> SettingsScreen(
@@ -537,6 +555,8 @@ fun MediaRoApp(
                                     clipboardDetectionEnabled = clipboardDetectionEnabled,
                                     saveToGallery = saveToGallery,
                                     downloadQuality = downloadQuality,
+                                    saveTreeUri = saveTreeUri,
+                                    resetSignal = settingsResetSignal,
                                     onThemeModeChange = { requestedMode ->
                                         scope.launch { settingsRepository.setThemeMode(requestedMode) }
                                     },
@@ -553,6 +573,9 @@ fun MediaRoApp(
                                     },
                                     onDownloadQualityChange = { quality ->
                                         scope.launch { settingsRepository.setDownloadQuality(quality) }
+                                    },
+                                    onSaveTreeUriChange = { uri ->
+                                        scope.launch { settingsRepository.setSaveTreeUri(uri) }
                                     },
                                     onBack = { destinationName = MediaRoDestination.HOME.name },
                                 )
