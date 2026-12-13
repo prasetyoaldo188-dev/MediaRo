@@ -145,10 +145,18 @@ class DownloadEngine(
         )
     }
 
+    private suspend fun finalizeStorage(
+        target: DownloadStorageTarget,
+        task: DownloadTask,
+        sizeBytes: Long,
+    ): StoredDownload = withContext(ioDispatcher) {
+        storage.finalize(target, task, sizeBytes)
+    }
+
     private suspend fun finishDownload(
         taskId: String,
         artifact: DownloadArtifact,
-    ) {
+    ) = withContext(ioDispatcher) {
         val completedAt = currentTimeMillis()
         val destinationSaved = repository.updateDestination(
             id = taskId,
@@ -277,7 +285,7 @@ class DownloadEngine(
             return null
         }
         val stored = try {
-            storage.finalize(
+            finalizeStorage(
                 target = target,
                 task = task.copy(displayName = target.displayName),
                 sizeBytes = actual,
@@ -814,7 +822,7 @@ class DownloadEngine(
         )
 
         val stored = try {
-            storage.finalize(
+            finalizeStorage(
                 target = target,
                 task = task.copy(displayName = target.displayName),
                 sizeBytes = finalSize,

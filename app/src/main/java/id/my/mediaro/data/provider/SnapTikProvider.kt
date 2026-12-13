@@ -61,7 +61,7 @@ class SnapTikProvider(
         }
     }
 
-    private fun scrapeInternal(rawUrl: String): MediaResponse {
+    private suspend fun scrapeInternal(rawUrl: String): MediaResponse {
         val cleanUrl = normalize(rawUrl)
             ?: throw IOException("Tautan TikTok tidak valid.")
 
@@ -126,7 +126,7 @@ class SnapTikProvider(
         return toResponse(info)
     }
 
-    private fun toResponse(info: JSONObject): MediaResponse {
+    private suspend fun toResponse(info: JSONObject): MediaResponse {
         val streams = mutableListOf<MediaStream>()
         val seen = mutableSetOf<String>()
 
@@ -145,11 +145,17 @@ class SnapTikProvider(
         if (streams.isEmpty()) {
             throw IOException("SnapTik tidak menemukan tautan unduhan.")
         }
+        val deduped = dropDuplicateLowerQualityStreams(
+            streams = streams,
+            client = client,
+            userAgent = USER_AGENT,
+            referer = BASE_URL.toString(),
+        )
         return MediaResponse(
             platform = PlatformType.TIKTOK,
             title = info.optString("title").trim().takeIf { it.isNotEmpty() },
             thumbnailUrl = absoluteMediaUrl(info.optString("thumbnail")),
-            media = streams,
+            media = deduped,
         )
     }
 

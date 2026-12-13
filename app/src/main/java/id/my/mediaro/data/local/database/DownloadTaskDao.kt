@@ -4,18 +4,24 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+data class DedupCreateOutcome(
+    val entity: DownloadTaskEntity,
+    val created: Boolean,
+)
+
 @Dao
-interface DownloadTaskDao {
+abstract class DownloadTaskDao {
     @Query("SELECT * FROM download_tasks ORDER BY createdAtEpochMillis DESC")
-    fun observeAll(): Flow<List<DownloadTaskEntity>>
+    abstract fun observeAll(): Flow<List<DownloadTaskEntity>>
 
     @Query("SELECT id FROM download_tasks WHERE status = 'COMPLETED'")
-    fun observeCompletedIds(): Flow<List<String>>
+    abstract fun observeCompletedIds(): Flow<List<String>>
 
     @Query("SELECT * FROM download_tasks WHERE id = :id LIMIT 1")
-    suspend fun getById(id: String): DownloadTaskEntity?
+    abstract suspend fun getById(id: String): DownloadTaskEntity?
 
     @Query(
         "SELECT * FROM download_tasks " +
@@ -23,7 +29,7 @@ interface DownloadTaskDao {
             "'DOWNLOADING', 'RETRY_WAIT') " +
             "ORDER BY createdAtEpochMillis ASC",
     )
-    suspend fun getInterrupted(): List<DownloadTaskEntity>
+    abstract suspend fun getInterrupted(): List<DownloadTaskEntity>
 
     @Query(
         "SELECT * FROM download_tasks " +
@@ -31,13 +37,38 @@ interface DownloadTaskDao {
             "AND (destinationUri IS NOT NULL OR partialPath IS NOT NULL) " +
             "ORDER BY updatedAtEpochMillis ASC",
     )
-    suspend fun getCancelledWithArtifacts(): List<DownloadTaskEntity>
+    abstract suspend fun getCancelledWithArtifacts(): List<DownloadTaskEntity>
 
     @Query("SELECT * FROM download_tasks WHERE dedupKey = :dedupKey LIMIT 1")
-    suspend fun findByDedupKey(dedupKey: String): DownloadTaskEntity?
+    abstract suspend fun findByDedupKey(dedupKey: String): DownloadTaskEntity?
+
+    @Query(
+        "SELECT * FROM download_tasks " +
+            "WHERE dedupKey = :dedupKey " +
+            "AND status IN ('QUEUED', 'VALIDATING', 'WAITING_FOR_NETWORK', " +
+            "'DOWNLOADING', 'PAUSED', 'RETRY_WAIT', 'COMPLETED') " +
+            "LIMIT 1",
+    )
+    abstract suspend fun findReusableByDedupKey(dedupKey: String): DownloadTaskEntity?
+
+    @Transaction
+    open suspend fun insertIfAbsent(
+        entity: DownloadTaskEntity,
+        dedupKey: String,
+        updatedAtEpochMillis: Long,
+    ): DedupCreateOutcome {
+        findReusableByDedupKey(dedupKey)?.let { existing ->
+            return DedupCreateOutcome(existing, created = false)
+        }
+        findByDedupKey(dedupKey)?.let { stale ->
+            clearDedupKey(stale.id, updatedAtEpochMillis)
+        }
+        insert(entity)
+        return DedupCreateOutcome(entity, created = true)
+    }
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insert(entity: DownloadTaskEntity)
+    abstract suspend fun insert(entity: DownloadTaskEntity)
 
     @Query(
         "UPDATE download_tasks SET " +
@@ -49,7 +80,7 @@ interface DownloadTaskDao {
             "updatedAtEpochMillis = :updatedAtEpochMillis " +
             "WHERE id = :id",
     )
-    suspend fun updateProgress(
+    abstract suspend fun updateProgress(
         id: String,
         downloadedBytes: Long,
         totalBytes: Long?,
@@ -67,7 +98,7 @@ interface DownloadTaskDao {
             "updatedAtEpochMillis = :updatedAtEpochMillis " +
             "WHERE id = :id AND status = :fromStatus",
     )
-    suspend fun transitionStatus(
+    abstract suspend fun transitionStatus(
         id: String,
         fromStatus: String,
         status: String,
@@ -84,7 +115,7 @@ interface DownloadTaskDao {
             "updatedAtEpochMillis = :updatedAtEpochMillis " +
             "WHERE id = :id",
     )
-    suspend fun updateDestination(
+    abstract suspend fun updateDestination(
         id: String,
         destinationUri: String?,
         partialPath: String?,
@@ -100,7 +131,7 @@ interface DownloadTaskDao {
             "updatedAtEpochMillis = :updatedAtEpochMillis " +
             "WHERE id = :id",
     )
-    suspend fun updateFallbackUrls(
+    abstract suspend fun updateFallbackUrls(
         id: String,
         encryptedFallbackUrls: String,
         fallbackUrlsIv: String,
@@ -120,7 +151,7 @@ interface DownloadTaskDao {
             "updatedAtEpochMillis = :updatedAtEpochMillis " +
             "WHERE id = :id",
     )
-    suspend fun updateSource(
+    abstract suspend fun updateSource(
         id: String,
         encryptedSourceUrl: String,
         urlIv: String,
@@ -154,7 +185,7 @@ interface DownloadTaskDao {
             "completedAtEpochMillis = :completedAtEpochMillis " +
             "WHERE id = :id AND status = :fromStatus",
     )
-    suspend fun complete(
+    abstract suspend fun complete(
         id: String,
         fromStatus: String,
         destinationUri: String,
@@ -178,11 +209,19 @@ interface DownloadTaskDao {
             "updatedAtEpochMillis = :updatedAtEpochMillis " +
             "WHERE id = :id",
     )
-    suspend fun clearSourceUrl(id: String, updatedAtEpochMillis: Long): Int
+    abstract suspend fun clearSourceUrl(id: String, updatedAtEpochMillis: Long): Int
+
+    @Query(
+        "UPDATE download_tasks SET " +
+            "dedupKey = NULL, " +
+            "updatedAtEpochMillis = :updatedAtEpochMillis " +
+            "WHERE id = :id",
+    )
+    abstract suspend fun clearDedupKey(id: String, updatedAtEpochMillis: Long): Int
 
     @Query("DELETE FROM download_tasks WHERE id = :id")
-    suspend fun deleteById(id: String): Int
+    abstract suspend fun deleteById(id: String): Int
 
     @Query("DELETE FROM download_tasks")
-    suspend fun clear()
+    abstract suspend fun clear()
 }

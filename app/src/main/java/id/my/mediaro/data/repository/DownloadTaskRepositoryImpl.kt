@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import id.my.mediaro.data.download.DownloadDeduplicationKey
 import id.my.mediaro.data.download.DownloadFileNameSanitizer
 import id.my.mediaro.data.download.crypto.UrlCipher
+import id.my.mediaro.data.local.database.DedupCreateOutcome
 import id.my.mediaro.data.local.database.DownloadTaskDao
 import id.my.mediaro.data.local.database.DownloadTaskEntity
 import id.my.mediaro.domain.model.DownloadError
@@ -21,12 +22,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class DownloadTaskRepositoryImpl(
     private val dao: DownloadTaskDao,
     private val urlCipher: UrlCipher,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
 ) : DownloadTaskRepository {
+    private val createMutex = Mutex()
     override fun observeAll(): Flow<List<DownloadTask>> =
         dao.observeAll()
             .map { entities -> entities.map { entity -> entity.toDomain(urlCipher) } }
@@ -47,73 +51,67 @@ class DownloadTaskRepositoryImpl(
     override suspend fun create(request: DownloadRequest): DownloadTask =
         createIfAbsent(request).task
 
-    override suspend fun createIfAbsent(request: DownloadRequest): DownloadCreateResult {
-        val dedupKey = DownloadDeduplicationKey.fromRequest(request)
-        dao.findByDedupKey(dedupKey)?.let { existing ->
-            return DownloadCreateResult(
-                task = mergeFallbackUrls(existing, request),
-                created = false,
+    override suspend fun createIfAbsent(request: DownloadRequest): DownloadCreateResult =
+        createMutex.withLock {
+            val dedupKey = DownloadDeduplicationKey.fromRequest(request)
+            val now = currentTimeMillis()
+            val id = UUID.randomUUID().toString()
+            val displayName = DownloadFileNameSanitizer.sanitize(
+                rawName = request.displayName,
+                fallbackBase = "MediaRo-media",
+                format = request.format,
             )
-        }
-
-        val now = currentTimeMillis()
-        val id = UUID.randomUUID().toString()
-        val displayName = DownloadFileNameSanitizer.sanitize(
-            rawName = request.displayName,
-            fallbackBase = "MediaRo-media",
-            format = request.format,
-        )
-        val encrypted = urlCipher.encrypt(request.sourceUrl)
-        val fallbackUrls = normalizeFallbackUrls(
-            raw = request.fallbackUrls,
-            excluded = setOf(request.sourceUrl.trim()),
-        )
-        val encryptedFallbacks = if (fallbackUrls.isEmpty()) {
-            null
-        } else {
-            urlCipher.encrypt(fallbackUrls.joinToString(FALLBACK_SEPARATOR))
-        }
-        val entity = DownloadTaskEntity(
-            id = id,
-            dedupKey = dedupKey,
-            displayName = displayName,
-            sourceHost = request.sourceHost?.takeIf { it.isNotBlank() },
-            mediaType = request.mediaType,
-            format = request.format.name,
-            mimeType = request.mimeType?.takeIf { it.isNotBlank() },
-            encryptedSourceUrl = encrypted.ciphertext,
-            urlIv = encrypted.iv,
-            encryptionVersion = encrypted.version,
-            encryptedFallbackUrls = encryptedFallbacks?.ciphertext.orEmpty(),
-            fallbackUrlsIv = encryptedFallbacks?.iv.orEmpty(),
-            fallbackEncryptionVersion = encryptedFallbacks?.version ?: 0,
-            status = DownloadStatus.QUEUED.name,
-            totalBytes = null,
-            downloadedBytes = 0L,
-            destinationUri = null,
-            partialPath = null,
-            etag = null,
-            lastModified = null,
-            contentType = null,
-            error = null,
-            retryCount = 0,
-            createdAtEpochMillis = now,
-            updatedAtEpochMillis = now,
-            completedAtEpochMillis = null,
-            coverUrl = request.coverUrl?.takeIf { it.isNotBlank() },
-            pageUrl = request.pageUrl?.takeIf { it.isNotBlank() },
-        )
-        return try {
-            dao.insert(entity)
-            DownloadCreateResult(entity.toDomain(urlCipher), created = true)
-        } catch (error: SQLiteConstraintException) {
-            val existing = dao.findByDedupKey(dedupKey) ?: throw error
+            val encrypted = urlCipher.encrypt(request.sourceUrl)
+            val fallbackUrls = normalizeFallbackUrls(
+                raw = request.fallbackUrls,
+                excluded = setOf(request.sourceUrl.trim()),
+            )
+            val encryptedFallbacks = if (fallbackUrls.isEmpty()) {
+                null
+            } else {
+                urlCipher.encrypt(fallbackUrls.joinToString(FALLBACK_SEPARATOR))
+            }
+            val entity = DownloadTaskEntity(
+                id = id,
+                dedupKey = dedupKey,
+                displayName = displayName,
+                sourceHost = request.sourceHost?.takeIf { it.isNotBlank() },
+                mediaType = request.mediaType,
+                format = request.format.name,
+                mimeType = request.mimeType?.takeIf { it.isNotBlank() },
+                encryptedSourceUrl = encrypted.ciphertext,
+                urlIv = encrypted.iv,
+                encryptionVersion = encrypted.version,
+                encryptedFallbackUrls = encryptedFallbacks?.ciphertext.orEmpty(),
+                fallbackUrlsIv = encryptedFallbacks?.iv.orEmpty(),
+                fallbackEncryptionVersion = encryptedFallbacks?.version ?: 0,
+                status = DownloadStatus.QUEUED.name,
+                totalBytes = null,
+                downloadedBytes = 0L,
+                destinationUri = null,
+                partialPath = null,
+                etag = null,
+                lastModified = null,
+                contentType = null,
+                error = null,
+                retryCount = 0,
+                createdAtEpochMillis = now,
+                updatedAtEpochMillis = now,
+                completedAtEpochMillis = null,
+                coverUrl = request.coverUrl?.takeIf { it.isNotBlank() },
+                pageUrl = request.pageUrl?.takeIf { it.isNotBlank() },
+            )
+            val outcome = try {
+                dao.insertIfAbsent(entity, dedupKey, now)
+            } catch (error: SQLiteConstraintException) {
+                val existing = dao.findByDedupKey(dedupKey) ?: throw error
+                DedupCreateOutcome(existing, created = false)
+            }
             DownloadCreateResult(
-                task = mergeFallbackUrls(existing, request),
-                created = false,
+                task = mergeFallbackUrls(outcome.entity, request),
+                created = outcome.created,
             )
         }
-    }
 
     override suspend fun updateProgress(
         id: String,

@@ -56,7 +56,7 @@ class TikDownloaderProvider(
         }
     }
 
-    private fun scrapeInternal(rawUrl: String): MediaResponse {
+    private suspend fun scrapeInternal(rawUrl: String): MediaResponse {
         val cleanUrl = normalize(rawUrl)
             ?: throw IOException("Tautan TikTok tidak valid.")
         val payload = FormBody.Builder()
@@ -93,7 +93,7 @@ class TikDownloaderProvider(
         return parseData(html)
     }
 
-    private fun parseData(html: String): MediaResponse {
+    private suspend fun parseData(html: String): MediaResponse {
         val document = Jsoup.parse(html, BASE_URL.toString())
         val title = document.selectFirst(".clearfix h3")?.text()?.trim()
             ?.takeIf { it.isNotEmpty() }
@@ -145,11 +145,17 @@ class TikDownloaderProvider(
         if (streams.isEmpty()) {
             throw IOException("TikDownloader tidak menemukan tautan unduhan.")
         }
+        val deduped = dropDuplicateLowerQualityStreams(
+            streams = streams,
+            client = client,
+            userAgent = USER_AGENT,
+            referer = REFERER,
+        )
         return MediaResponse(
             platform = PlatformType.TIKTOK,
             title = title,
             thumbnailUrl = thumbnail?.let(::absoluteOrNull),
-            media = streams,
+            media = deduped,
         )
     }
 
