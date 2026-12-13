@@ -346,6 +346,7 @@
     <string name="download_error_manifest">Manifest HLS/DASH tidak didukung untuk unduhan langsung.</string>
     <string name="download_error_interrupted">Unduhan terhenti dan dapat dilanjutkan.</string>
     <string name="download_error_provider">Layanan pengambil tautan sedang tidak bisa dijangkau atau membatasi permintaan. Coba lagi nanti.</string>
+    <string name="download_error_quality">Kualitas yang dipilih tidak tersedia dari server. Coba unduh kualitas lain.</string>
     <string name="download_error_unknown">Unduhan gagal karena kesalahan yang tidak dikenali.</string>
 
     <string name="media_section_download">Unduh</string>

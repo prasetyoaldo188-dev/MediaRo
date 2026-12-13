@@ -11,6 +11,7 @@ data class DownloadRequest(
     val platform: UrlPlatform? = null,
     val pageUrl: String? = null,
     val coverUrl: String? = null,
+    val qualityLabel: String? = null,
 ) {
     init {
         require(sourceUrl.isNotBlank()) { "URL sumber tidak boleh kosong." }

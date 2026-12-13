@@ -421,12 +421,14 @@ class DownloadEngine(
                     limitedRetried = false
                     continue
                 }
+                val requestedQuality = requestedVideoQualityRank(task)
                 if (!refreshAttempted) {
                     refreshAttempted = true
                     val refreshed = refreshSourceAfterAccessRestriction(
                         task = task,
                         target = existingTarget,
                         currentPlan = urlPlan,
+                        requestedQuality = requestedQuality,
                     )
                     if (refreshed != null) {
                         task = refreshed
@@ -437,6 +439,13 @@ class DownloadEngine(
                         limitedRetried = false
                         continue
                     }
+                }
+                if (refreshAttempted && requestedQuality != null) {
+                    throw DownloadFailure(
+                        error = DownloadError.QUALITY_UNAVAILABLE,
+                        message = "Kualitas video yang dipilih tidak tersedia dari server.",
+                        httpStatus = code,
+                    )
                 }
                 throw DownloadFailure(
                     error = DownloadError.ACCESS_RESTRICTED,
@@ -945,6 +954,7 @@ class DownloadEngine(
         task: DownloadTask,
         target: DownloadStorageTarget?,
         currentPlan: List<HttpUrl>,
+        requestedQuality: Int?,
     ): DownloadTask? {
         val pageUrl = task.pageUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val scraper = scraperRepository ?: return null
@@ -972,7 +982,8 @@ class DownloadEngine(
                 candidate.url.trim() !in planned &&
                 runCatching { validateInitialUrl(candidate.url) }.isSuccess
         }
-        val chosen = selectRefreshedCandidate(task.mediaType, eligible) ?: return null
+        val chosen = selectRefreshedCandidate(task.mediaType, eligible, requestedQuality)
+            ?: return null
         val newSource = chosen.url.trim()
         if (newSource.isEmpty() || newSource in planned) return null
 
@@ -1006,28 +1017,51 @@ class DownloadEngine(
     private fun selectRefreshedCandidate(
         mediaType: MediaType,
         candidates: List<MediaCandidate>,
-    ): MediaCandidate? = when (mediaType) {
-        MediaType.VIDEO -> candidates.maxWithOrNull(
-            compareBy<MediaCandidate> { videoQualityRank(it) }
-                .thenBy { it.height ?: 0 }
-                .thenBy { it.width ?: 0 }
-                .thenBy { it.fileSizeBytes ?: 0L },
-        )
+        requestedQuality: Int?,
+    ): MediaCandidate? {
+        return when (mediaType) {
+            MediaType.VIDEO -> {
+                val matched = if (requestedQuality == null) {
+                    candidates
+                } else {
+                    candidates.filter { videoQualityRank(it) == requestedQuality }
+                }
+                if (matched.isEmpty()) return null
+                matched.maxWithOrNull(
+                    compareBy<MediaCandidate> { videoQualityRank(it) }
+                        .thenBy { it.height ?: 0 }
+                        .thenBy { it.width ?: 0 }
+                        .thenBy { it.fileSizeBytes ?: 0L },
+                )
+            }
 
-        MediaType.AUDIO -> candidates.maxWithOrNull(
-            compareBy<MediaCandidate> { it.bitrateKbps ?: 0 }
-                .thenBy { it.fileSizeBytes ?: 0L },
-        )
+            MediaType.AUDIO -> candidates.maxWithOrNull(
+                compareBy<MediaCandidate> { it.bitrateKbps ?: 0 }
+                    .thenBy { it.fileSizeBytes ?: 0L },
+            )
 
-        else -> candidates.firstOrNull()
+            else -> candidates.firstOrNull()
+        }
     }
 
     private fun videoQualityRank(candidate: MediaCandidate): Int {
         val label = candidate.qualityLabel?.lowercase().orEmpty()
         return when {
-            label.contains("1080") -> 2
-            label.contains("720") -> 1
+            label.contains("1080") || label == "hd" -> 2
+            label.contains("720") || label.contains("sd") -> 1
             else -> 0
+        }
+    }
+
+    private fun requestedVideoQualityRank(task: DownloadTask): Int? {
+        if (task.mediaType != MediaType.VIDEO) return null
+        if (task.pageUrl?.contains("tiktok.com", ignoreCase = true) != true) return null
+        val label = QUALITY_LABEL.find(task.displayName.lowercase())?.groupValues?.getOrNull(1)
+            ?: return null
+        return when (label) {
+            "1080p" -> 2
+            "720p" -> 1
+            else -> null
         }
     }
 
@@ -1110,7 +1144,8 @@ class DownloadEngine(
         val current = repository.getById(task.id) ?: return
         val targetStatus = when (error) {
             DownloadError.ACCESS_RESTRICTED,
-            DownloadError.EXPIRED_LINK -> DownloadStatus.NEEDS_USER_ACTION
+            DownloadError.EXPIRED_LINK,
+            DownloadError.QUALITY_UNAVAILABLE -> DownloadStatus.NEEDS_USER_ACTION
 
             DownloadError.INSUFFICIENT_STORAGE -> DownloadStatus.INSUFFICIENT_STORAGE
             else -> DownloadStatus.FAILED
@@ -1297,6 +1332,7 @@ class DownloadEngine(
         const val MIN_UNKNOWN_LENGTH_RESERVE_BYTES = 8L * 1024L * 1024L
         const val MAX_REFRESH_FALLBACKS = 4
         val REDIRECT_CODES = setOf(300, 301, 302, 303, 307, 308)
+        val QUALITY_LABEL = Regex("""(?:^|[\s._-])(1080p|720p)(?:[\s._-]|$)""")
     }
 }
 

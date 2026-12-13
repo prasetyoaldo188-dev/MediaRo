@@ -72,6 +72,7 @@ object DownloadEligibility {
                 platform = candidate.platform,
                 pageUrl = candidate.pageUrl,
                 coverUrl = candidate.coverUrl?.takeIf { it.isNotBlank() },
+                qualityLabel = candidate.qualityLabel?.takeIf { it.isNotBlank() },
             )
         }.getOrNull()
     }

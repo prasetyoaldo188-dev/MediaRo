@@ -652,6 +652,7 @@ private fun errorRes(error: DownloadError): Int = when (error) {
     DownloadError.UNSUPPORTED_MANIFEST -> R.string.download_error_manifest
     DownloadError.INTERRUPTED -> R.string.download_error_interrupted
     DownloadError.PROVIDER_UNAVAILABLE -> R.string.download_error_provider
+    DownloadError.QUALITY_UNAVAILABLE -> R.string.download_error_quality
     DownloadError.UNKNOWN -> R.string.download_error_unknown
 }
 

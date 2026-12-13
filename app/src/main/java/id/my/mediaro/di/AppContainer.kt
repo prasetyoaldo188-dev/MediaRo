@@ -31,6 +31,7 @@ import id.my.mediaro.data.provider.ScraperProviderTikTokResolver
 import id.my.mediaro.data.provider.SnapTikProvider
 import id.my.mediaro.data.provider.SsstikProvider
 import id.my.mediaro.data.provider.TikDownloaderProvider
+import id.my.mediaro.data.provider.TikWmProvider
 import id.my.mediaro.data.repository.DownloadCleanupRepositoryImpl
 import id.my.mediaro.data.repository.DownloadHistoryRepositoryImpl
 import id.my.mediaro.data.repository.DownloadTaskRepositoryImpl
@@ -105,10 +106,12 @@ class AppContainer(context: Context) {
     private val downloadScheduler = AndroidDownloadScheduler(applicationContext)
     val downloadCleanupRepository = DownloadCleanupRepositoryImpl(database.downloadCleanupDao())
 
+    private val tikWmProvider = TikWmProvider()
     private val ssstikProvider = SsstikProvider()
     private val tikDownloaderProvider = TikDownloaderProvider()
     private val snapTikProvider = SnapTikProvider()
     private val tikTokProviderChain = listOf(
+        tikWmProvider,
         snapTikProvider,
         tikDownloaderProvider,
         ssstikProvider,
@@ -117,8 +120,13 @@ class AppContainer(context: Context) {
         servers = listOf(
             ScraperServer(
                 id = ScraperProviderFactory.DEFAULT_SERVER_ID,
-                label = ssstikProvider.displayName,
-                provider = ssstikProvider,
+                label = tikWmProvider.displayName,
+                provider = tikWmProvider,
+            ),
+            ScraperServer(
+                id = "server-snaptik",
+                label = snapTikProvider.displayName,
+                provider = snapTikProvider,
             ),
             ScraperServer(
                 id = "server-tikdownloader",
@@ -126,9 +134,9 @@ class AppContainer(context: Context) {
                 provider = tikDownloaderProvider,
             ),
             ScraperServer(
-                id = "server-snaptik",
-                label = snapTikProvider.displayName,
-                provider = snapTikProvider,
+                id = "server-ssstik",
+                label = ssstikProvider.displayName,
+                provider = ssstikProvider,
             ),
         ),
     )

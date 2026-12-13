@@ -105,7 +105,13 @@ class SsstikProvider(
                         add(MediaStream(it, MediaType.AUDIO, MediaFormat.MP3, QUALITY_AUDIO))
                     }
                 }
-                if (streams.isEmpty()) {
+                val filtered = dropDuplicateLowerQualityStreams(
+                    streams = streams,
+                    client = client,
+                    userAgent = DESKTOP_USER_AGENT,
+                    referer = baseUrl.toString(),
+                )
+                if (filtered.isEmpty()) {
                     Result.failure(
                         SsstikProviderException(
                             reason = SsstikFailureReason.UNEXPECTED_RESPONSE,
@@ -117,7 +123,7 @@ class SsstikProvider(
                         MediaResponse(
                             platform = PlatformType.TIKTOK,
                             thumbnailUrl = result.coverUrl,
-                            media = streams,
+                            media = filtered,
                         ),
                     )
                 }
@@ -432,9 +438,9 @@ class SsstikProvider(
         private const val CLASS_SD_VIDEO = "without_watermark"
         private const val CLASS_AUDIO = "music"
         private const val HD_TARGET = "hd_download"
-        private const val QUALITY_HD = "HD"
-        private const val QUALITY_SD = "Tanpa Watermark"
-        private const val QUALITY_VIDEO = "Tanpa Watermark"
+        private const val QUALITY_HD = "1080p"
+        private const val QUALITY_SD = "720p"
+        private const val QUALITY_VIDEO = "720p"
         private const val QUALITY_AUDIO = "Audio MP3"
         private val CLASS_SEPARATOR = Regex("\\s+")
         private const val TRIGGER_LIMIT = "ssslimitexceed"

@@ -355,7 +355,12 @@ class DownloadCoordinator(
             return PreparedRequest(request, failure.reason.toProviderDownloadError())
         }
         val primary = when (request.mediaType) {
-            MediaType.VIDEO -> success.videoUrl
+            MediaType.VIDEO -> when (requestedVideoQualityRank(request.qualityLabel)) {
+                2 -> success.videoHdUrl
+                1 -> success.videoSdUrl
+                else -> success.videoUrl
+            }
+
             MediaType.AUDIO -> success.audioUrl
             else -> null
         } ?: return PreparedRequest(request)
@@ -384,6 +389,15 @@ class DownloadCoordinator(
             retryCount = task.retryCount,
             updatedAtEpochMillis = currentTimeMillis(),
         )
+    }
+
+    private fun requestedVideoQualityRank(label: String?): Int? {
+        val value = label?.trim()?.lowercase() ?: return null
+        return when {
+            value.contains("1080") || value == "hd" -> 2
+            value.contains("720") -> 1
+            else -> null
+        }
     }
 
     private fun SsstikFailureReason.toProviderDownloadError(): DownloadError? = when (this) {

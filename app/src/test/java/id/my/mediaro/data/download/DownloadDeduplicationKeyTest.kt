@@ -17,6 +17,19 @@ class DownloadDeduplicationKeyTest {
     }
 
     @Test
+    fun includesQualityLabel() {
+        val video = "https://cdn.example.com/media"
+        val hd = DownloadDeduplicationKey.from(video, MediaFormat.MP4, MediaType.VIDEO, "1080p")
+        val sd = DownloadDeduplicationKey.from(video, MediaFormat.MP4, MediaType.VIDEO, "720p")
+
+        assertNotEquals(hd, sd)
+        assertEquals(
+            hd,
+            DownloadDeduplicationKey.from(video, MediaFormat.MP4, MediaType.VIDEO, " 1080P "),
+        )
+    }
+
+    @Test
     fun includesFormatAndMediaType() {
         assertNotEquals(
             DownloadDeduplicationKey.from(

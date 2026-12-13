@@ -19,6 +19,7 @@ enum class DownloadError {
     UNSUPPORTED_MANIFEST,
     INTERRUPTED,
     PROVIDER_UNAVAILABLE,
+    QUALITY_UNAVAILABLE,
     UNKNOWN,
     ;
 
