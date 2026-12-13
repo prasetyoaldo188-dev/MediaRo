@@ -51,6 +51,13 @@ class PlatformCatalogTest {
             ),
         )
         assertEquals(
+            UrlContentKind.POST,
+            PlatformCatalog.classify(
+                UrlPlatform.TIKTOK,
+                "https://www.tiktok.com/@user/photo/123".toHttpUrl(),
+            ),
+        )
+        assertEquals(
             UrlContentKind.PROFILE,
             PlatformCatalog.classify(
                 UrlPlatform.INSTAGRAM,

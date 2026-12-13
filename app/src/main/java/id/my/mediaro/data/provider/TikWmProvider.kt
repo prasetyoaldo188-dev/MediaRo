@@ -76,11 +76,28 @@ class TikWmProvider(
         val hd = absoluteMediaUrl(data.optString("hdplay"))
         val play = absoluteMediaUrl(data.optString("play"))
         val audio = absoluteMediaUrl(data.optString("music"))
+        val images = data.optJSONArray("images")
+            ?.let { array ->
+                (0 until array.length()).mapNotNull { index ->
+                    absoluteMediaUrl(array.optString(index))
+                }
+            }
+            .orEmpty()
 
         val streams = buildList {
             hd?.let { add(MediaStream(it, MediaType.VIDEO, MediaFormat.MP4, LABEL_1080P)) }
             play?.takeIf { it != hd }?.let {
                 add(MediaStream(it, MediaType.VIDEO, MediaFormat.MP4, LABEL_720P))
+            }
+            images.forEachIndexed { index, image ->
+                add(
+                    MediaStream(
+                        image,
+                        MediaType.IMAGE,
+                        MediaFormat.JPEG,
+                        "$LABEL_PHOTO_PREFIX${index + 1}",
+                    ),
+                )
             }
             audio?.let { add(MediaStream(it, MediaType.AUDIO, MediaFormat.MP3, LABEL_AUDIO)) }
         }
@@ -160,6 +177,7 @@ class TikWmProvider(
         const val LABEL_1080P = "1080p"
         const val LABEL_720P = "720p"
         const val LABEL_AUDIO = "Audio"
+        const val LABEL_PHOTO_PREFIX = "Foto "
         const val MAX_RESPONSE_BYTES = 2L * 1024L * 1024L
         const val BODY_BUFFER_BYTES = 16 * 1024
         val API_URL: HttpUrl = "https://www.tikwm.com/api/".toHttpUrl()

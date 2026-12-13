@@ -173,6 +173,7 @@ object PlatformCatalog {
         return when (platform) {
             UrlPlatform.TIKTOK -> when {
                 segments.contains("video") -> UrlContentKind.VIDEO
+                segments.contains("photo") -> UrlContentKind.POST
                 first?.startsWith("@") == true -> UrlContentKind.PROFILE
                 else -> UrlContentKind.UNKNOWN
             }
