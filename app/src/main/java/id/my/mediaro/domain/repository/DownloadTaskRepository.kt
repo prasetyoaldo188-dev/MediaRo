@@ -68,6 +68,14 @@ interface DownloadTaskRepository {
 
     suspend fun clearSourceUrl(id: String, updatedAtEpochMillis: Long): Boolean
 
+    suspend fun updateSource(
+        id: String,
+        sourceUrl: String,
+        fallbackUrls: List<String>,
+        coverUrl: String?,
+        updatedAtEpochMillis: Long,
+    ): Boolean = false
+
     suspend fun delete(id: String): Boolean
 
     suspend fun recoverInterrupted(updatedAtEpochMillis: Long): List<DownloadTask>

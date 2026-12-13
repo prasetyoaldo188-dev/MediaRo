@@ -51,6 +51,7 @@ class ProviderMediaMapper(
         }
 
         var rejected = 0
+        val coverUrl = response.thumbnailUrl?.trim()?.takeIf { it.isNotEmpty() }
         val candidates = rawCandidates.mapNotNull { raw ->
             when (
                 val creation = candidateFactory.create(
@@ -60,7 +61,10 @@ class ProviderMediaMapper(
                     drmDetected = false,
                 )
             ) {
-                is MediaCandidateCreation.Valid -> creation.candidate
+                is MediaCandidateCreation.Valid -> creation.candidate.copy(
+                    coverUrl = coverUrl ?: creation.candidate.coverUrl,
+                )
+
                 is MediaCandidateCreation.Rejected -> {
                     rejected++
                     null

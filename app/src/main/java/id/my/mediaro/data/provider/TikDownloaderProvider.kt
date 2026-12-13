@@ -67,7 +67,7 @@ class TikDownloaderProvider(
             .url(API_URL)
             .post(payload)
             .header("User-Agent", USER_AGENT)
-            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
             .header("X-Requested-With", "XMLHttpRequest")
             .header("Origin", ORIGIN)
             .header("Referer", REFERER)
@@ -116,6 +116,13 @@ class TikDownloaderProvider(
                     mediaType = MediaType.VIDEO,
                     format = MediaFormat.MP4,
                     label = LABEL_1080P,
+                )
+
+                text.contains("mp4 [2]") -> streams += MediaStream(
+                    url = url,
+                    mediaType = MediaType.VIDEO,
+                    format = MediaFormat.MP4,
+                    label = LABEL_720P,
                 )
 
                 text.contains("mp4 [1]") ||

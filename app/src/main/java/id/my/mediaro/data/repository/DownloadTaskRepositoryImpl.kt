@@ -101,6 +101,7 @@ class DownloadTaskRepositoryImpl(
             updatedAtEpochMillis = now,
             completedAtEpochMillis = null,
             coverUrl = request.coverUrl?.takeIf { it.isNotBlank() },
+            pageUrl = request.pageUrl?.takeIf { it.isNotBlank() },
         )
         return try {
             dao.insert(entity)
@@ -214,6 +215,39 @@ class DownloadTaskRepositoryImpl(
         return dao.clearSourceUrl(id, updatedAtEpochMillis) > 0
     }
 
+    override suspend fun updateSource(
+        id: String,
+        sourceUrl: String,
+        fallbackUrls: List<String>,
+        coverUrl: String?,
+        updatedAtEpochMillis: Long,
+    ): Boolean {
+        require(id.isNotBlank()) { "ID unduhan tidak boleh kosong." }
+        val normalizedSource = sourceUrl.trim()
+        require(normalizedSource.isNotEmpty()) { "URL sumber tidak boleh kosong." }
+        val normalizedFallbacks = normalizeFallbackUrls(
+            raw = fallbackUrls,
+            excluded = setOf(normalizedSource),
+        )
+        val encryptedSource = urlCipher.encrypt(normalizedSource)
+        val encryptedFallbacks = if (normalizedFallbacks.isEmpty()) {
+            null
+        } else {
+            urlCipher.encrypt(normalizedFallbacks.joinToString(FALLBACK_SEPARATOR))
+        }
+        return dao.updateSource(
+            id = id,
+            encryptedSourceUrl = encryptedSource.ciphertext,
+            urlIv = encryptedSource.iv,
+            encryptionVersion = encryptedSource.version,
+            encryptedFallbackUrls = encryptedFallbacks?.ciphertext.orEmpty(),
+            fallbackUrlsIv = encryptedFallbacks?.iv.orEmpty(),
+            fallbackEncryptionVersion = encryptedFallbacks?.version ?: 0,
+            coverUrl = coverUrl?.takeIf { it.isNotBlank() },
+            updatedAtEpochMillis = updatedAtEpochMillis,
+        ) > 0
+    }
+
     override suspend fun delete(id: String): Boolean {
         require(id.isNotBlank()) { "ID unduhan tidak boleh kosong." }
         return dao.deleteById(id) > 0
@@ -318,6 +352,7 @@ private fun DownloadTaskEntity.toDomain(urlCipher: UrlCipher): DownloadTask {
         completedAtEpochMillis = completedAtEpochMillis,
         fallbackUrls = decryptedFallbacks,
         coverUrl = coverUrl,
+        pageUrl = pageUrl,
     )
 }
 

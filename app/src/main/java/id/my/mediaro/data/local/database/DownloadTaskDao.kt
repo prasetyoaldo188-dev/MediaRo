@@ -110,6 +110,30 @@ interface DownloadTaskDao {
 
     @Query(
         "UPDATE download_tasks SET " +
+            "encryptedSourceUrl = :encryptedSourceUrl, " +
+            "urlIv = :urlIv, " +
+            "encryptionVersion = :encryptionVersion, " +
+            "encryptedFallbackUrls = :encryptedFallbackUrls, " +
+            "fallbackUrlsIv = :fallbackUrlsIv, " +
+            "fallbackEncryptionVersion = :fallbackEncryptionVersion, " +
+            "coverUrl = :coverUrl, " +
+            "updatedAtEpochMillis = :updatedAtEpochMillis " +
+            "WHERE id = :id",
+    )
+    suspend fun updateSource(
+        id: String,
+        encryptedSourceUrl: String,
+        urlIv: String,
+        encryptionVersion: Int,
+        encryptedFallbackUrls: String,
+        fallbackUrlsIv: String,
+        fallbackEncryptionVersion: Int,
+        coverUrl: String?,
+        updatedAtEpochMillis: Long,
+    ): Int
+
+    @Query(
+        "UPDATE download_tasks SET " +
             "destinationUri = :destinationUri, " +
             "displayName = :displayName, " +
             "partialPath = NULL, " +

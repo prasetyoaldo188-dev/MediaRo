@@ -67,6 +67,7 @@ class MediaRoDatabaseTest {
                     MediaRoDatabase.MIGRATION_3_4,
                     MediaRoDatabase.MIGRATION_4_5,
                     MediaRoDatabase.MIGRATION_5_6,
+                    MediaRoDatabase.MIGRATION_6_7,
                 )
                 .build()
             val task = kotlinx.coroutines.runBlocking {
@@ -98,6 +99,7 @@ class MediaRoDatabaseTest {
                     MediaRoDatabase.MIGRATION_3_4,
                     MediaRoDatabase.MIGRATION_4_5,
                     MediaRoDatabase.MIGRATION_5_6,
+                    MediaRoDatabase.MIGRATION_6_7,
                 )
                 .build()
             val result = kotlinx.coroutines.runBlocking {

@@ -23,6 +23,7 @@ data class DownloadTask(
     val completedAtEpochMillis: Long?,
     val fallbackUrls: List<String> = emptyList(),
     val coverUrl: String? = null,
+    val pageUrl: String? = null,
 ) {
     init {
         require(id.isNotBlank()) { "ID unduhan tidak boleh kosong." }

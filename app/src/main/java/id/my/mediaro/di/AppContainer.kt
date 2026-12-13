@@ -137,58 +137,7 @@ class AppContainer(context: Context) {
         providerChain = tikTokProviderChain,
     )
 
-    private val downloadEngine = DownloadEngine(
-        repository = downloadTaskRepository,
-        historyRepository = downloadHistoryRepository,
-        storage = downloadStorage,
-        transport = OkHttpDownloadTransport(DownloadHttpClient.create()),
-        notifier = downloadNotificationManager,
-        cleanupRepository = downloadCleanupRepository,
-    )
-
-    val downloadCoordinator = DownloadCoordinator(
-        repository = downloadTaskRepository,
-        historyRepository = downloadHistoryRepository,
-        storage = downloadStorage,
-        scheduler = downloadScheduler,
-        notifier = downloadNotificationManager,
-        executor = downloadEngine,
-        cleanupRepository = downloadCleanupRepository,
-        tikTokLinkResolver = tikTokLinkResolver,
-    )
-
-    fun recoverDownloads() {
-        applicationScope.launch {
-            runCatching { downloadCoordinator.recoverInterrupted() }
-        }
-    }
-
-    val networkConnectivityRepository: NetworkConnectivityRepository =
-        NetworkConnectivityRepositoryImpl(networkMonitor, applicationScope)
-
     val urlDetectionRepository: UrlDetectionRepository = UrlDetectionRepositoryImpl()
-
-    private val httpClient by lazy { MediaRoHttpClient.create() }
-
-    private val appUpdateChecker by lazy {
-        GitHubUpdateChecker(
-            client = httpClient,
-            userAgent = "MediaRo/${BuildConfig.VERSION_NAME} (+https://github.com/prasetyoaldo188-dev/MediaRo)",
-        )
-    }
-
-    suspend fun checkForUpdateIfDue(
-        currentVersion: String,
-        nowMillis: Long = System.currentTimeMillis(),
-    ): AppUpdate? = withContext(Dispatchers.IO) {
-        val lastChecked = themePreferences.readLastUpdateCheckEpochMillis()
-        val elapsed = lastChecked?.let { nowMillis - it }
-        if (elapsed != null && elapsed >= 0 && elapsed < UPDATE_CHECK_INTERVAL_MILLIS) {
-            return@withContext null
-        }
-        themePreferences.setLastUpdateCheckEpochMillis(nowMillis)
-        appUpdateChecker.checkForUpdate(currentVersion)
-    }
 
     private val scraperHttpClient = ScraperHttpClient.create()
     private val htmlMetadataParser = HtmlMetadataParser()
@@ -216,6 +165,58 @@ class AppContainer(context: Context) {
         providers = scraperProviderFactory,
         providerChain = tikTokProviderChain,
     )
+
+    private val downloadEngine = DownloadEngine(
+        repository = downloadTaskRepository,
+        historyRepository = downloadHistoryRepository,
+        storage = downloadStorage,
+        transport = OkHttpDownloadTransport(DownloadHttpClient.create()),
+        notifier = downloadNotificationManager,
+        scraperRepository = scraperRepository,
+        cleanupRepository = downloadCleanupRepository,
+    )
+
+    val downloadCoordinator = DownloadCoordinator(
+        repository = downloadTaskRepository,
+        historyRepository = downloadHistoryRepository,
+        storage = downloadStorage,
+        scheduler = downloadScheduler,
+        notifier = downloadNotificationManager,
+        executor = downloadEngine,
+        cleanupRepository = downloadCleanupRepository,
+        tikTokLinkResolver = tikTokLinkResolver,
+    )
+
+    fun recoverDownloads() {
+        applicationScope.launch {
+            runCatching { downloadCoordinator.recoverInterrupted() }
+        }
+    }
+
+    val networkConnectivityRepository: NetworkConnectivityRepository =
+        NetworkConnectivityRepositoryImpl(networkMonitor, applicationScope)
+
+    private val httpClient by lazy { MediaRoHttpClient.create() }
+
+    private val appUpdateChecker by lazy {
+        GitHubUpdateChecker(
+            client = httpClient,
+            userAgent = "MediaRo/${BuildConfig.VERSION_NAME} (+https://github.com/prasetyoaldo188-dev/MediaRo)",
+        )
+    }
+
+    suspend fun checkForUpdateIfDue(
+        currentVersion: String,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): AppUpdate? = withContext(Dispatchers.IO) {
+        val lastChecked = themePreferences.readLastUpdateCheckEpochMillis()
+        val elapsed = lastChecked?.let { nowMillis - it }
+        if (elapsed != null && elapsed >= 0 && elapsed < UPDATE_CHECK_INTERVAL_MILLIS) {
+            return@withContext null
+        }
+        themePreferences.setLastUpdateCheckEpochMillis(nowMillis)
+        appUpdateChecker.checkForUpdate(currentVersion)
+    }
 
     private companion object {
         const val UPDATE_CHECK_INTERVAL_MILLIS = 6L * 60L * 60L * 1000L

@@ -22,8 +22,11 @@ import id.my.mediaro.domain.model.DownloadError
 import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadTask
 import id.my.mediaro.domain.model.DownloadedMedia
+import id.my.mediaro.domain.model.MediaCandidate
+import id.my.mediaro.domain.model.MediaType
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import id.my.mediaro.domain.repository.DownloadTaskRepository
+import id.my.mediaro.domain.repository.ScraperRepository
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.IOException
@@ -48,6 +51,7 @@ class DownloadEngine(
     private val storage: DownloadStorage,
     private val transport: DownloadHttpTransport,
     private val notifier: DownloadNotifier,
+    private val scraperRepository: ScraperRepository? = null,
     private val urlValidator: DownloadUrlValidator = DownloadUrlValidator(),
     private val redirectResolver: DownloadRedirectResolver = DownloadRedirectResolver(urlValidator),
     private val contentValidator: DownloadContentValidator = DownloadContentValidator(),
@@ -347,6 +351,7 @@ class DownloadEngine(
         var redirectCount = 0
         var restartAttempted = false
         var limitedRetried = false
+        var refreshAttempted = false
 
         while (true) {
             val existingTarget = targetFor(task)
@@ -407,6 +412,23 @@ class DownloadEngine(
                     redirectCount = 0
                     limitedRetried = false
                     continue
+                }
+                if (!refreshAttempted) {
+                    refreshAttempted = true
+                    val refreshed = refreshSourceAfterAccessRestriction(
+                        task = task,
+                        target = existingTarget,
+                        currentPlan = urlPlan,
+                    )
+                    if (refreshed != null) {
+                        task = refreshed
+                        urlPlan = buildUrlPlan(task)
+                        urlIndex = 0
+                        currentUrl = urlPlan[urlIndex]
+                        redirectCount = 0
+                        limitedRetried = false
+                        continue
+                    }
                 }
                 throw DownloadFailure(
                     error = DownloadError.ACCESS_RESTRICTED,
@@ -911,6 +933,96 @@ class DownloadEngine(
         resetDestination(task)
     }
 
+    private suspend fun refreshSourceAfterAccessRestriction(
+        task: DownloadTask,
+        target: DownloadStorageTarget?,
+        currentPlan: List<HttpUrl>,
+    ): DownloadTask? {
+        val pageUrl = task.pageUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val scraper = scraperRepository ?: return null
+        val result = try {
+            scraper.scrape(pageUrl)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            return null
+        }
+        if (!result.isSuccess) return null
+        val candidates = result.mediaExtraction?.candidates.orEmpty()
+        if (candidates.isEmpty()) return null
+
+        val planned = buildSet {
+            currentPlan.forEach { add(it.toString()) }
+            add(task.sourceUrl.trim())
+            task.fallbackUrls.forEach { add(it.trim()) }
+        }
+        val eligible = candidates.filter { candidate ->
+            candidate.mediaType == task.mediaType &&
+                !candidate.isPreview &&
+                !candidate.isManifest &&
+                candidate.url.isNotBlank() &&
+                candidate.url.trim() !in planned &&
+                runCatching { validateInitialUrl(candidate.url) }.isSuccess
+        }
+        val chosen = selectRefreshedCandidate(task.mediaType, eligible) ?: return null
+        val newSource = chosen.url.trim()
+        if (newSource.isEmpty() || newSource in planned) return null
+
+        val fallbacks = buildList {
+            eligible.forEach { candidate ->
+                val url = candidate.url.trim()
+                if (url != newSource) add(url)
+            }
+            add(task.sourceUrl.trim())
+            addAll(task.fallbackUrls.map(String::trim))
+        }
+            .filter { it.isNotEmpty() && it != newSource }
+            .distinct()
+            .take(MAX_REFRESH_FALLBACKS)
+
+        val cover = result.metadata.previewImageUrl?.takeIf { it.isNotBlank() }
+            ?: task.coverUrl
+        val updated = repository.updateSource(
+            id = task.id,
+            sourceUrl = newSource,
+            fallbackUrls = fallbacks,
+            coverUrl = cover,
+            updatedAtEpochMillis = currentTimeMillis(),
+        )
+        if (!updated) return null
+
+        resetForFallback(task, target)
+        return repository.getById(task.id)
+    }
+
+    private fun selectRefreshedCandidate(
+        mediaType: MediaType,
+        candidates: List<MediaCandidate>,
+    ): MediaCandidate? = when (mediaType) {
+        MediaType.VIDEO -> candidates.maxWithOrNull(
+            compareBy<MediaCandidate> { videoQualityRank(it) }
+                .thenBy { it.height ?: 0 }
+                .thenBy { it.width ?: 0 }
+                .thenBy { it.fileSizeBytes ?: 0L },
+        )
+
+        MediaType.AUDIO -> candidates.maxWithOrNull(
+            compareBy<MediaCandidate> { it.bitrateKbps ?: 0 }
+                .thenBy { it.fileSizeBytes ?: 0L },
+        )
+
+        else -> candidates.firstOrNull()
+    }
+
+    private fun videoQualityRank(candidate: MediaCandidate): Int {
+        val label = candidate.qualityLabel?.lowercase().orEmpty()
+        return when {
+            label.contains("1080") -> 2
+            label.contains("720") -> 1
+            else -> 0
+        }
+    }
+
     private fun validateInitialUrl(value: String): HttpUrl {
         return when (val validation = urlValidator.validate(value)) {
             is DownloadUrlValidation.Valid ->
@@ -1175,6 +1287,7 @@ class DownloadEngine(
         const val STORAGE_RECHECK_BYTES = 8L * 1024L * 1024L
         const val STORAGE_SAFETY_MARGIN_BYTES = 64L * 1024L * 1024L
         const val MIN_UNKNOWN_LENGTH_RESERVE_BYTES = 8L * 1024L * 1024L
+        const val MAX_REFRESH_FALLBACKS = 4
         val REDIRECT_CODES = setOf(300, 301, 302, 303, 307, 308)
     }
 }
