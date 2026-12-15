@@ -82,6 +82,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import id.my.mediaro.R
 import id.my.mediaro.data.url.UrlDetectionRepositoryImpl
+import id.my.mediaro.data.utils.DiagnosticLogger
 import id.my.mediaro.domain.model.DetectedUrl
 import id.my.mediaro.domain.model.DownloadEligibility
 import id.my.mediaro.domain.model.DownloadQuality
@@ -779,6 +780,14 @@ private fun ResultSection(
                 if (!downloadInProgress && !submitting) {
                     submitting = true
                     selectedCandidate?.let { candidate ->
+                        DiagnosticLogger.log("M2_SELECT", buildString {
+                            append("url=${candidate.url.takeLast(40)} ")
+                            append("mediaType=${candidate.mediaType} ")
+                            append("qualityLabel=${candidate.qualityLabel} ")
+                            append("height=${candidate.height} ")
+                            append("format=${candidate.format} ")
+                            append("id=${candidate.id}")
+                        })
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onDownload(candidate)
                     }
@@ -964,18 +973,45 @@ private fun buildQualityOptions(
     candidates: List<MediaCandidate>,
     qualityLabels: List<String>,
 ): List<QualityOption> {
-    val available = candidates.filter { candidate ->
-        !candidate.isManifest &&
-            !candidate.isPreview &&
-            DownloadEligibility.isEligible(candidate)
-    }
+    val available = candidates
+        .filter { candidate ->
+            !candidate.isManifest &&
+                !candidate.isPreview &&
+                DownloadEligibility.isEligible(candidate)
+        }
+        .sortedWith(
+            compareBy<MediaCandidate> { mediaTypePriority(it.mediaType) }
+                .thenByDescending { qualityScore(it) }
+                .thenBy { qualityLabelFor(it) },
+        )
     val orderedLabels = buildList {
-        addAll(qualityLabels.filter { it.isNotBlank() })
         available.forEach { candidate -> add(qualityLabelFor(candidate)) }
+        addAll(qualityLabels.filter { it.isNotBlank() })
     }.distinct()
     return orderedLabels.mapNotNull { label ->
         available.firstOrNull { candidate -> qualityLabelFor(candidate) == label }
             ?.let { candidate -> QualityOption(label = label, candidate = candidate) }
+    }
+}
+
+private fun mediaTypePriority(mediaType: MediaType): Int = when (mediaType) {
+    MediaType.VIDEO -> 0
+    MediaType.IMAGE -> 1
+    MediaType.AUDIO -> 2
+    else -> 3
+}
+
+private fun qualityScore(candidate: MediaCandidate): Int {
+    candidate.height?.let { return it }
+    val label = candidate.qualityLabel?.lowercase().orEmpty()
+    return when {
+        label.contains("2160") || label.contains("4k") -> 2160
+        label.contains("1440") -> 1440
+        label.contains("1080") || label == "hd" -> 1080
+        label.contains("720") || label.contains("sd") -> 720
+        label.contains("480") -> 480
+        label.contains("360") -> 360
+        else -> 0
     }
 }
 

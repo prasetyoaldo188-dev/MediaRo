@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DownloadHistoryEntity::class,
         DownloadTaskEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -140,6 +140,42 @@ abstract class MediaRoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE `download_history` ADD COLUMN `rowId` TEXT",
+                )
+                val rows = mutableListOf<Pair<String, String>>()
+                database.query(
+                    "SELECT `id`, `contentUri` FROM `download_history`",
+                ).use { cursor ->
+                    val idIndex = cursor.getColumnIndexOrThrow("id")
+                    val uriIndex = cursor.getColumnIndexOrThrow("contentUri")
+                    while (cursor.moveToNext()) {
+                        rows += cursor.getString(idIndex) to cursor.getString(uriIndex)
+                    }
+                }
+                for ((id, contentUri) in rows) {
+                    val rowId = mediaStoreRowId(contentUri) ?: continue
+                    database.execSQL(
+                        "UPDATE `download_history` SET `rowId` = ? WHERE `id` = ?",
+                        arrayOf(rowId, id),
+                    )
+                }
+                database.execSQL(
+                    "DELETE FROM `download_history` " +
+                        "WHERE `rowId` IS NOT NULL AND rowid NOT IN (" +
+                        "SELECT MAX(rowid) FROM `download_history` " +
+                        "WHERE `rowId` IS NOT NULL GROUP BY `rowId`)",
+                )
+                database.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                        "`index_download_history_rowId` " +
+                        "ON `download_history` (`rowId`)",
+                )
+            }
+        }
+
         fun create(
             context: Context,
             name: String = DATABASE_NAME,
@@ -155,6 +191,7 @@ abstract class MediaRoDatabase : RoomDatabase() {
                 MIGRATION_4_5,
                 MIGRATION_5_6,
                 MIGRATION_6_7,
+                MIGRATION_7_8,
             )
             .build()
     }

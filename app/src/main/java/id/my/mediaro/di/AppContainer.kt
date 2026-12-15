@@ -111,10 +111,10 @@ class AppContainer(context: Context) {
     private val tikDownloaderProvider = TikDownloaderProvider()
     private val snapTikProvider = SnapTikProvider()
     private val tikTokProviderChain = listOf(
+        ssstikProvider,
         tikWmProvider,
         snapTikProvider,
         tikDownloaderProvider,
-        ssstikProvider,
     )
     private val scraperProviderFactory = ScraperProviderFactory(
         servers = listOf(

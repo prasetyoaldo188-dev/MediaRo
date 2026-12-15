@@ -2,6 +2,7 @@ package id.my.mediaro.data.download.storage
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -677,11 +678,19 @@ class AndroidDownloadStorage internal constructor(
             throw IOException("Ukuran file unduhan tidak cocok setelah disimpan.")
         }
         runCatching { partial.delete() }
+        runCatching { requestLegacyScan(finalFile) }
         return StoredDownload(
             contentUri = finalUri.toString(),
             displayName = finalFile.name,
             sizeBytes = finalSize,
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun requestLegacyScan(file: File) {
+        val publicDirectory = publicDownloadDirectory().absolutePath
+        if (!file.absolutePath.startsWith(publicDirectory)) return
+        MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), null, null)
     }
 
     private fun legacyBaseName(

@@ -2,6 +2,7 @@ package id.my.mediaro.data.repository
 
 import id.my.mediaro.data.local.database.DownloadHistoryDao
 import id.my.mediaro.data.local.database.DownloadHistoryEntity
+import id.my.mediaro.data.local.database.mediaStoreRowId
 import id.my.mediaro.domain.model.DownloadedMedia
 import id.my.mediaro.domain.repository.DownloadHistoryRepository
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +28,15 @@ class DownloadHistoryRepositoryImpl(
     }
 
     override suspend fun insert(item: DownloadedMedia) {
-        dao.insert(item.toEntity())
+        val entity = item.toEntity()
+        val rowId = entity.rowId
+        if (rowId != null) {
+            val existing = dao.getByRowId(rowId)
+            if (existing != null && existing.id != entity.id) {
+                dao.deleteById(existing.id)
+            }
+        }
+        dao.insert(entity)
     }
 
     override suspend fun update(item: DownloadedMedia): Boolean =
@@ -64,5 +73,6 @@ private fun DownloadedMedia.toEntity(): DownloadHistoryEntity = DownloadHistoryE
     contentUri = contentUri,
     sizeBytes = sizeBytes,
     createdAtEpochMillis = createdAtEpochMillis,
+    rowId = mediaStoreRowId(contentUri),
     coverUrl = coverUrl,
 )

@@ -644,6 +644,7 @@ private fun errorRes(error: DownloadError): Int = when (error) {
     DownloadError.ACCESS_RESTRICTED -> R.string.download_error_access
     DownloadError.CONTENT_TYPE_REJECTED -> R.string.download_error_content_type
     DownloadError.CONTENT_SIGNATURE_MISMATCH -> R.string.download_error_signature
+    DownloadError.TYPE_MISMATCH -> R.string.download_error_type_mismatch
     DownloadError.CONTENT_ENCODING_REJECTED -> R.string.download_error_encoding
     DownloadError.STORAGE_ERROR -> R.string.download_error_storage
     DownloadError.INSUFFICIENT_STORAGE -> R.string.download_error_insufficient_storage

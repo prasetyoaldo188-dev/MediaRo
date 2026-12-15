@@ -1,5 +1,7 @@
 package id.my.mediaro.ui.screens.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -29,8 +31,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -61,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import id.my.mediaro.BuildConfig
 import id.my.mediaro.R
+import id.my.mediaro.data.utils.DiagnosticLogger
 import id.my.mediaro.domain.model.DownloadQuality
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.ui.components.MediaRoIconTile
@@ -133,6 +138,7 @@ fun SettingsScreen(
 ) {
     var dialogName by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     val dialog = dialogName?.let { name ->
         SettingsDialog.entries.firstOrNull { it.name == name }
     }
@@ -184,6 +190,7 @@ fun SettingsScreen(
             handledResetSignal = resetSignal
             dialogName = null
             categoryName = null
+            showDiagnostics = false
         }
     }
 
@@ -206,6 +213,7 @@ fun SettingsScreen(
 
     BackHandler {
         when {
+            showDiagnostics -> showDiagnostics = false
             dialogName != null -> dialogName = null
             categoryName != null -> categoryName = null
             else -> onBack()
@@ -280,6 +288,7 @@ fun SettingsScreen(
                             onOpenDialog = { selected ->
                                 dialogName = selected.name
                             },
+                            onOpenDiagnostics = { showDiagnostics = true },
                         )
                     }
                 }
@@ -319,6 +328,10 @@ fun SettingsScreen(
         )
 
         null -> Unit
+    }
+
+    if (showDiagnostics) {
+        DiagnosticLogDialog(onClose = { showDiagnostics = false })
     }
 }
 
@@ -571,7 +584,10 @@ private fun PrivacySettings(onOpenDialog: (SettingsDialog) -> Unit) {
 }
 
 @Composable
-private fun HelpSettings(onOpenDialog: (SettingsDialog) -> Unit) {
+private fun HelpSettings(
+    onOpenDialog: (SettingsDialog) -> Unit,
+    onOpenDiagnostics: () -> Unit,
+) {
     SettingsActionRow(
         title = stringResource(R.string.settings_help),
         description = stringResource(R.string.settings_help_description),
@@ -581,6 +597,11 @@ private fun HelpSettings(onOpenDialog: (SettingsDialog) -> Unit) {
         title = stringResource(R.string.settings_about),
         description = stringResource(R.string.settings_about_description),
         onClick = { onOpenDialog(SettingsDialog.ABOUT) },
+    )
+    SettingsActionRow(
+        title = stringResource(R.string.settings_diagnostics),
+        description = stringResource(R.string.settings_diagnostics_description),
+        onClick = onOpenDiagnostics,
     )
     Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -825,6 +846,64 @@ private fun MediaRoInfoDialog(
                     .heightIn(max = 360.dp)
                     .verticalScroll(rememberScrollState()),
             )
+        },
+        shape = MaterialTheme.shapes.large,
+    )
+}
+
+@Composable
+private fun DiagnosticLogDialog(onClose: () -> Unit) {
+    val context = LocalContext.current
+    var logText by remember { mutableStateOf<String?>(null) }
+    val copiedMessage = stringResource(R.string.settings_diagnostics_copied)
+    LaunchedEffect(Unit) {
+        logText = DiagnosticLogger.read(context)
+    }
+    val text = logText
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            TextButton(
+                onClick = onClose,
+                modifier = Modifier.heightIn(min = MediaRoSpacing.xxl),
+            ) {
+                Text(stringResource(R.string.dialog_close))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    val content = text ?: return@TextButton
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("mediaro_log", content))
+                    Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
+                },
+                enabled = !text.isNullOrBlank(),
+                modifier = Modifier.heightIn(min = MediaRoSpacing.xxl),
+            ) {
+                Text(stringResource(R.string.settings_diagnostics_copy))
+            }
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.settings_diagnostics_dialog_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            when {
+                text == null -> CircularProgressIndicator(modifier = Modifier.size(MediaRoSpacing.xxl))
+                text.isBlank() -> Text(stringResource(R.string.settings_diagnostics_empty))
+                else -> SelectionContainer {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState()),
+                    )
+                }
+            }
         },
         shape = MaterialTheme.shapes.large,
     )

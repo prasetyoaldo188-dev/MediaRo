@@ -3,6 +3,7 @@ package id.my.mediaro.data.provider
 import id.my.mediaro.data.download.network.DownloadUrlValidation
 import id.my.mediaro.data.download.network.DownloadUrlValidator
 import id.my.mediaro.data.network.http.MediaRoHttpClient
+import id.my.mediaro.data.utils.DiagnosticLogger
 import id.my.mediaro.domain.model.MediaFormat
 import id.my.mediaro.domain.model.MediaResponse
 import id.my.mediaro.domain.model.MediaStream
@@ -50,8 +51,13 @@ class TikDownloaderProvider(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: InterruptedIOException) {
+            DiagnosticLogger.log(TAG, "TikDownloader TIMEOUT: ${error.message}")
             Result.failure(IOException("TikDownloader timeout.", error))
         } catch (error: Exception) {
+            DiagnosticLogger.log(
+                TAG,
+                "TikDownloader ERROR: ${error.javaClass.simpleName}: ${error.message}",
+            )
             Result.failure(error)
         }
     }
@@ -79,6 +85,7 @@ class TikDownloaderProvider(
             }
             readBody(response, MAX_RESPONSE_BYTES)
         }
+        DiagnosticLogger.log(TAG, "TikDownloader RAW: ${body.take(RAW_LOG_CHARS)}")
         val trimmed = body.trimStart()
         if (trimmed.startsWith("<")) {
             throw IOException("TikDownloader diblokir Cloudflare.")
@@ -94,6 +101,7 @@ class TikDownloaderProvider(
     }
 
     private suspend fun parseData(html: String): MediaResponse {
+        DiagnosticLogger.log(TAG, "TikDownloader HTML: ${html.take(RAW_LOG_CHARS)}")
         val document = Jsoup.parse(html, BASE_URL.toString())
         val title = document.selectFirst(".clearfix h3")?.text()?.trim()
             ?.takeIf { it.isNotEmpty() }
@@ -141,6 +149,11 @@ class TikDownloaderProvider(
                     label = LABEL_AUDIO,
                 )
             }
+        }
+        val videoCount = streams.count { it.mediaType == MediaType.VIDEO }
+        DiagnosticLogger.log(TAG, "TikDownloader VIDEO candidates: $videoCount")
+        if (videoCount == 0 && streams.any { it.mediaType == MediaType.AUDIO }) {
+            DiagnosticLogger.log(TAG, "TikDownloader AUDIO only")
         }
         if (streams.isEmpty()) {
             throw IOException("TikDownloader tidak menemukan tautan unduhan.")
@@ -213,6 +226,8 @@ class TikDownloaderProvider(
     }
 
     private companion object {
+        const val TAG = "TikDownloader"
+        const val RAW_LOG_CHARS = 500
         const val API_URL = "https://tikdownloader.io/api/ajaxSearch"
         const val ORIGIN = "https://tikdownloader.io"
         const val REFERER = "https://tikdownloader.io/id"

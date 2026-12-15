@@ -32,7 +32,10 @@ object SmartQualitySelector {
         if (limit <= 0) return emptyList()
         return candidates
             .filter(DownloadEligibility::isEligible)
-            .sortedWith(QUALITY_COMPARATOR.reversed())
+            .sortedWith(
+                compareBy<MediaCandidate> { mediaTypePriority(it.mediaType) }
+                    .then(QUALITY_COMPARATOR.reversed()),
+            )
             .distinctBy { it.mediaType }
             .take(limit)
     }
@@ -55,4 +58,11 @@ object SmartQualitySelector {
         { it.bitrateKbps ?: 0 },
         { it.fileSizeBytes ?: 0L },
     )
+
+    private fun mediaTypePriority(mediaType: MediaType): Int = when (mediaType) {
+        MediaType.VIDEO -> 0
+        MediaType.IMAGE -> 1
+        MediaType.AUDIO -> 2
+        else -> 3
+    }
 }

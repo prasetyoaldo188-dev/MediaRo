@@ -3,6 +3,7 @@ package id.my.mediaro.data.provider
 import id.my.mediaro.data.download.network.DownloadUrlValidation
 import id.my.mediaro.data.download.network.DownloadUrlValidator
 import id.my.mediaro.data.network.http.MediaRoHttpClient
+import id.my.mediaro.data.utils.DiagnosticLogger
 import id.my.mediaro.domain.model.MediaFormat
 import id.my.mediaro.domain.model.MediaResponse
 import id.my.mediaro.domain.model.MediaStream
@@ -40,8 +41,10 @@ class TikWmProvider(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: InterruptedIOException) {
+            DiagnosticLogger.log(TAG, "TikWM TIMEOUT: ${error.message}")
             Result.failure(IOException("TikWM timeout.", error))
         } catch (error: Exception) {
+            DiagnosticLogger.log(TAG, "TikWM ERROR: ${error.javaClass.simpleName}: ${error.message}")
             Result.failure(error)
         }
     }
@@ -62,6 +65,7 @@ class TikWmProvider(
             }
             readBody(response, MAX_RESPONSE_BYTES)
         }
+        DiagnosticLogger.log(TAG, "TikWM RAW: ${body.take(RAW_LOG_CHARS)}")
         val trimmed = body.trimStart()
         if (trimmed.startsWith("<")) {
             throw IOException("TikWM diblokir Cloudflare.")
@@ -100,6 +104,11 @@ class TikWmProvider(
                 )
             }
             audio?.let { add(MediaStream(it, MediaType.AUDIO, MediaFormat.MP3, LABEL_AUDIO)) }
+        }
+        val videoCount = streams.count { it.mediaType == MediaType.VIDEO }
+        DiagnosticLogger.log(TAG, "TikWM VIDEO candidates: $videoCount")
+        if (videoCount == 0 && streams.any { it.mediaType == MediaType.AUDIO }) {
+            DiagnosticLogger.log(TAG, "TikWM AUDIO only")
         }
         if (streams.isEmpty()) {
             throw IOException("TikWM tidak menemukan tautan unduhan.")
@@ -168,6 +177,8 @@ class TikWmProvider(
     }
 
     private companion object {
+        const val TAG = "TikWM"
+        const val RAW_LOG_CHARS = 500
         const val REFERER = "https://www.tikwm.com/"
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +

@@ -1,7 +1,6 @@
 package id.my.mediaro.data.download.http
 
 import java.io.IOException
-import id.my.mediaro.data.network.http.MediaCdnHeaderPolicy
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -20,16 +19,11 @@ class OkHttpDownloadTransport(
         rangeStart: Long?,
         userAgent: String,
     ): DownloadHttpResponse {
-        val requestBuilder = Request.Builder()
-            .url(url)
-            .get()
-            .header("User-Agent", userAgent)
-            .header(
-                "Referer",
-                MediaCdnHeaderPolicy.refererFor(url.host) ?: DownloadHttpClient.TIKTOK_REFERER,
-            )
-            .header("Accept", "*/*")
-            .header("Accept-Encoding", "identity")
+        val requestBuilder = DownloadHttpClient.applyBrowserHeaders(
+            Request.Builder().url(url).get(),
+            url,
+            DownloadHttpClient.ACCEPT_ANY,
+        ).header("Accept-Encoding", DownloadHttpClient.ACCEPT_ENCODING_IDENTITY)
         if (rangeStart != null && rangeStart > 0L) {
             requestBuilder.header("Range", "bytes=$rangeStart-")
         }

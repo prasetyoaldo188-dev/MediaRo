@@ -35,6 +35,10 @@ class ProviderFirstScraperRepository(
         }
         val response = scrapeWithChain(normalized, PlatformType.TIKTOK)
             ?: return fallback.scrape(url)
+        if (response.isAudioOnlyWithoutImage()) {
+            val recovered = fallback.scrape(url)
+            if (recovered.hasVideoCandidate()) return recovered
+        }
         val mapped = mapper.toScraperResult(
             pageUrl = normalized,
             platform = platform,
@@ -42,6 +46,15 @@ class ProviderFirstScraperRepository(
         )
         return if (mapped.isSuccess) mapped else fallback.scrape(url)
     }
+
+    private fun MediaResponse.isAudioOnlyWithoutImage(): Boolean =
+        media.isNotEmpty() &&
+            media.none { it.mediaType == MediaType.VIDEO || it.mediaType == MediaType.IMAGE } &&
+            media.any { it.mediaType == MediaType.AUDIO }
+
+    private fun ScraperResult.hasVideoCandidate(): Boolean =
+        isSuccess &&
+            mediaExtraction?.candidates?.any { it.mediaType == MediaType.VIDEO } == true
 
     private suspend fun scrapeWithChain(
         url: String,
@@ -89,17 +102,24 @@ class ProviderFirstScraperRepository(
                 thumbnailUrl = response.thumbnailUrl
                 thumbnailFromVideo = responseHasVideo
             }
+            val hasHdVideo = media.any {
+                it.mediaType == MediaType.VIDEO && it.label == "1080p"
+            }
             val hasVideo = MediaType.VIDEO in mergedTypes
             val hasImageOrAudio =
                 MediaType.IMAGE in mergedTypes || MediaType.AUDIO in mergedTypes
-            if (hasVideo && hasImageOrAudio) break
+            if (hasHdVideo) break
+            if (hasVideo && hasImageOrAudio && provider == chain.last()) break
         }
         if (media.isEmpty()) return null
         return MediaResponse(
             platform = platform,
             title = title,
             thumbnailUrl = thumbnailUrl,
-            media = media.sortedBy { mediaTypeOrder(it.mediaType) },
+            media = media.sortedWith(
+                compareBy<MediaStream> { mediaTypeOrder(it.mediaType) }
+                    .thenByDescending { streamQuality(it) },
+            ),
         )
     }
 
@@ -108,6 +128,19 @@ class ProviderFirstScraperRepository(
         MediaType.IMAGE -> 1
         MediaType.AUDIO -> 2
         else -> 3
+    }
+
+    private fun streamQuality(stream: MediaStream): Int {
+        val label = stream.label?.lowercase().orEmpty()
+        return when {
+            label.contains("2160") || label.contains("4k") -> 2160
+            label.contains("1440") -> 1440
+            label.contains("1080") || label == "hd" -> 1080
+            label.contains("720") || label.contains("sd") -> 720
+            label.contains("480") -> 480
+            label.contains("360") -> 360
+            else -> 0
+        }
     }
 
     private fun normalizeUrl(url: String): String {

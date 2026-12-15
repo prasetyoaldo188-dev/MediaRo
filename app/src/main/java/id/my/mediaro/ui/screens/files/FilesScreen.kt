@@ -334,6 +334,9 @@ private fun FilesScreenContent(
     val filtered = files
         .filter { media -> filter.matches(media.mediaType) && media.matches(query) }
         .sortedWith(sort.comparator())
+    val distinctItems = filtered.distinctBy {
+        Uri.parse(it.contentUri).lastPathSegment ?: it.contentUri
+    }
     val totalBytes = files.sumOf { it.sizeBytes ?: 0L }
     val summary = when {
         files.isEmpty() -> stringResource(R.string.files_subtitle)
@@ -480,7 +483,7 @@ private fun FilesScreenContent(
                     }
                 }
 
-                filtered.isEmpty() -> {
+                distinctItems.isEmpty() -> {
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -523,7 +526,7 @@ private fun FilesScreenContent(
                             bottom = MediaRoSpacing.lg,
                         ),
                     ) {
-                        items(filtered, key = { it.contentUri }) { media ->
+                        items(distinctItems, key = { it.contentUri }) { media ->
                             FileGridItem(
                                 media = media,
                                 onClick = {

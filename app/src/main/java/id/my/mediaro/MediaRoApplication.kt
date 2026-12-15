@@ -7,6 +7,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import id.my.mediaro.crash.AnrExitReporter
 import id.my.mediaro.crash.CrashHandler
+import id.my.mediaro.data.utils.DiagnosticLogger
 import id.my.mediaro.di.AppContainer
 import id.my.mediaro.di.ImageLoaderConfig
 
@@ -17,6 +18,7 @@ class MediaRoApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         if (isCrashProcess()) return
+        DiagnosticLogger.install(this)
         CrashHandler.install(this)
         container = AppContainer(this)
         container.recoverDownloads()

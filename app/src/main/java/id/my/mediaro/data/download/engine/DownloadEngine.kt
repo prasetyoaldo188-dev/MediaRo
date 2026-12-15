@@ -10,6 +10,7 @@ import id.my.mediaro.data.download.MediaSignatureResult
 import id.my.mediaro.data.download.MediaSignatureValidator
 import id.my.mediaro.data.download.http.DownloadHttpTransport
 import id.my.mediaro.data.download.http.DownloadHttpClient
+import id.my.mediaro.data.download.http.DownloadHttpResponse
 import id.my.mediaro.data.download.http.DownloadRedirectResolver
 import id.my.mediaro.data.download.network.DownloadUrlValidation
 import id.my.mediaro.data.download.network.DownloadUrlValidator
@@ -18,6 +19,7 @@ import id.my.mediaro.data.download.notification.DownloadNotifier
 import id.my.mediaro.data.download.storage.DownloadStorage
 import id.my.mediaro.data.download.storage.DownloadStorageTarget
 import id.my.mediaro.data.download.storage.StoredDownload
+import id.my.mediaro.data.utils.DiagnosticLogger
 import id.my.mediaro.domain.model.DownloadError
 import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadTask
@@ -91,6 +93,11 @@ class DownloadEngine(
 
         try {
             val task = repository.getById(taskId) ?: initial
+            DiagnosticLogger.log("M2_EXECUTE", buildString {
+                append("taskId=${task.id} ")
+                append("sourceUrl=${task.sourceUrl.takeLast(40)} ")
+                append("mediaType=${task.mediaType}")
+            })
             val artifact = finalizedArtifact(task)
                 ?: reusableExistingArtifact(task)
                 ?: run {
@@ -107,11 +114,20 @@ class DownloadEngine(
             if (!currentCoroutineContext().isActive) {
                 throw CancellationException("Unduhan dihentikan.")
             }
+            DiagnosticLogger.log(
+                TAG,
+                "DOWNLOAD FAILED: error=${failure.error}, http=${failure.httpStatus}, " +
+                    "message=${failure.message}",
+            )
             markFailed(initial, failure.error)
         } catch (error: Throwable) {
             if (!currentCoroutineContext().isActive) {
                 throw CancellationException("Unduhan dihentikan.")
             }
+            DiagnosticLogger.log(
+                TAG,
+                "DOWNLOAD ERROR: ${error.javaClass.simpleName}: ${error.message}",
+            )
             markFailed(initial, mapError(error))
         }
     }
@@ -150,7 +166,23 @@ class DownloadEngine(
         task: DownloadTask,
         sizeBytes: Long,
     ): StoredDownload = withContext(ioDispatcher) {
-        storage.finalize(target, task, sizeBytes)
+        val startedAt = currentTimeMillis()
+        val stored = try {
+            storage.finalize(target, task, sizeBytes)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            DiagnosticLogger.log(
+                TAG,
+                "FINALIZATION ERROR: ${error.javaClass.simpleName}: ${error.message}",
+            )
+            throw error
+        }
+        val elapsed = currentTimeMillis() - startedAt
+        if (elapsed > SLOW_FINALIZATION_MILLIS) {
+            DiagnosticLogger.log(TAG, "SLOW FINALIZATION: ${elapsed}ms")
+        }
+        stored
     }
 
     private suspend fun finishDownload(
@@ -387,6 +419,10 @@ class DownloadEngine(
                 task = task.copy(downloadedBytes = offset)
             }
 
+            DiagnosticLogger.log(
+                TAG,
+                "REQUEST: url=$currentUrl, quality=${diagnosticQualityLabel(task)}",
+            )
             val response = try {
                 transport.execute(currentUrl, offset, userAgent)
             } catch (cancellation: CancellationException) {
@@ -399,9 +435,17 @@ class DownloadEngine(
                     message = error.message ?: "Permintaan unduhan gagal.",
                 )
             }
+            DiagnosticLogger.log(
+                TAG,
+                "RESPONSE: code=${response.code}, " +
+                    "content-type=${response.header("Content-Type")}, " +
+                    "content-length=${response.header("Content-Length")}",
+            )
 
             if (response.code == 403 || response.code == 429) {
                 val code = response.code
+                val oldUrl = currentUrl.toString()
+                logErrorBody(response)
                 response.close()
                 if (!limitedRetried) {
                     limitedRetried = true
@@ -419,6 +463,10 @@ class DownloadEngine(
                     currentUrl = urlPlan[urlIndex]
                     redirectCount = 0
                     limitedRetried = false
+                    DiagnosticLogger.log(
+                        TAG,
+                        "ACCESS RESTRICTED: code=$code, oldUrl=$oldUrl, newUrl=$currentUrl",
+                    )
                     continue
                 }
                 val requestedQuality = requestedVideoQualityRank(task)
@@ -437,13 +485,18 @@ class DownloadEngine(
                         currentUrl = urlPlan[urlIndex]
                         redirectCount = 0
                         limitedRetried = false
+                        DiagnosticLogger.log(
+                            TAG,
+                            "ACCESS RESTRICTED: code=$code, oldUrl=$oldUrl, newUrl=$currentUrl",
+                        )
                         continue
                     }
                 }
                 if (refreshAttempted && requestedQuality != null) {
                     throw DownloadFailure(
                         error = DownloadError.QUALITY_UNAVAILABLE,
-                        message = "Kualitas video yang dipilih tidak tersedia dari server.",
+                        message = "Kualitas video yang dipilih tidak tersedia dari server " +
+                            "(HTTP $code). Coba lagi nanti.",
                         httpStatus = code,
                     )
                 }
@@ -455,8 +508,10 @@ class DownloadEngine(
             }
 
             if (response.code == 401) {
+                val code = response.code
+                val oldUrl = currentUrl.toString()
+                logErrorBody(response)
                 if (urlIndex >= urlPlan.lastIndex) {
-                    val code = response.code
                     response.close()
                     throw DownloadFailure(
                         error = DownloadError.ACCESS_RESTRICTED,
@@ -474,7 +529,15 @@ class DownloadEngine(
                 urlIndex += 1
                 currentUrl = urlPlan[urlIndex]
                 redirectCount = 0
+                DiagnosticLogger.log(
+                    TAG,
+                    "ACCESS RESTRICTED: code=$code, oldUrl=$oldUrl, newUrl=$currentUrl",
+                )
                 continue
+            }
+
+            if (response.code !in REDIRECT_CODES && response.code !in 200..299) {
+                logErrorBody(response)
             }
 
             response.use {
@@ -504,6 +567,18 @@ class DownloadEngine(
                     }
 
                     200, 206 -> {
+                        val responseContentType = response.header("Content-Type")
+                            ?.lowercase()
+                            .orEmpty()
+                        if (responseContentType.startsWith("audio/") &&
+                            task.mediaType == MediaType.VIDEO
+                        ) {
+                            throw DownloadFailure(
+                                error = DownloadError.TYPE_MISMATCH,
+                                message = "Server mengirim audio padahal diminta video",
+                                httpStatus = code,
+                            )
+                        }
                         try {
                             return handleSuccess(
                                 task = task,
@@ -861,7 +936,7 @@ class DownloadEngine(
         if (cleared) return true
         val manager = cleanup ?: return false
         val owner = task ?: return false
-        return withContext(NonCancellable) {
+        return withContext(NonCancellable + ioDispatcher) {
             val queued = try {
                 manager.enqueue(
                     task = owner.copy(
@@ -904,7 +979,7 @@ class DownloadEngine(
         throw RestartDownloadException(reason)
     }
 
-    private suspend fun resetDestination(task: DownloadTask) {
+    private suspend fun resetDestination(task: DownloadTask) = withContext(ioDispatcher) {
         val now = currentTimeMillis()
         repository.updateDestination(
             id = task.id,
@@ -1046,9 +1121,10 @@ class DownloadEngine(
 
     private fun videoQualityRank(candidate: MediaCandidate): Int {
         val label = candidate.qualityLabel?.lowercase().orEmpty()
+        val height = candidate.height ?: 0
         return when {
-            label.contains("1080") || label == "hd" -> 2
-            label.contains("720") || label.contains("sd") -> 1
+            label.contains("1080") || label == "hd" || height >= 1080 -> 2
+            label.contains("720") || label.contains("sd") || height >= 720 -> 1
             else -> 0
         }
     }
@@ -1064,6 +1140,13 @@ class DownloadEngine(
             else -> null
         }
     }
+
+    private fun diagnosticQualityLabel(task: DownloadTask): String =
+        when (requestedVideoQualityRank(task)) {
+            2 -> "1080p"
+            1 -> "720p"
+            else -> task.mediaType.name.lowercase()
+        }
 
     private fun validateInitialUrl(value: String): HttpUrl {
         return when (val validation = urlValidator.validate(value)) {
@@ -1141,6 +1224,12 @@ class DownloadEngine(
         )
 
     private suspend fun markFailed(task: DownloadTask, error: DownloadError) {
+        withContext(ioDispatcher) {
+            markFailedOnIo(task, error)
+        }
+    }
+
+    private suspend fun markFailedOnIo(task: DownloadTask, error: DownloadError) {
         val current = repository.getById(task.id) ?: return
         val targetStatus = when (error) {
             DownloadError.ACCESS_RESTRICTED,
@@ -1161,7 +1250,7 @@ class DownloadEngine(
 
         val manager = cleanup
         if (manager != null) {
-            val queued = withContext(NonCancellable) {
+            val queued = withContext(NonCancellable + ioDispatcher) {
                 try {
                     manager.enqueue(
                         task = current,
@@ -1175,7 +1264,7 @@ class DownloadEngine(
                 }
             }
             if (queued) {
-                withContext(NonCancellable) {
+                withContext(NonCancellable + ioDispatcher) {
                     try {
                         manager.process(task.id)
                     } catch (cancellation: CancellationException) {
@@ -1189,7 +1278,7 @@ class DownloadEngine(
             }
         }
 
-        withContext(NonCancellable) {
+        withContext(NonCancellable + ioDispatcher) {
             val target = targetFor(current)
             val storageCleared = target?.let { storageTarget ->
                 try {
@@ -1278,6 +1367,23 @@ class DownloadEngine(
         }
     }
 
+    private fun logErrorBody(response: DownloadHttpResponse) {
+        DiagnosticLogger.log(TAG, "RESPONSE BODY (jika error): ${errorBodySnippet(response)}")
+    }
+
+    private fun errorBodySnippet(response: DownloadHttpResponse): String = runCatching {
+        response.body.byteStream().use { input ->
+            val buffer = ByteArray(ERROR_BODY_SNIPPET_BYTES)
+            var total = 0
+            while (total < buffer.size) {
+                val read = input.read(buffer, total, buffer.size - total)
+                if (read == -1) break
+                total += read
+            }
+            String(buffer, 0, total, Charsets.UTF_8)
+        }
+    }.getOrDefault("")
+
     private fun mapError(error: Throwable): DownloadError = when (error) {
         is DownloadFailure -> error.error
         is UnsafeDownloadHostException -> DownloadError.DNS_REJECTED
@@ -1321,8 +1427,11 @@ class DownloadEngine(
     private class RestartDownloadException(message: String) : Exception(message)
 
     private companion object {
+        const val TAG = "Download"
         const val BUFFER_SIZE = 64 * 1024
         const val SIGNATURE_PREFIX_BYTES = 64
+        const val SLOW_FINALIZATION_MILLIS = 5_000L
+        const val ERROR_BODY_SNIPPET_BYTES = 100
         const val PROGRESS_PERSIST_INTERVAL_MILLIS = 500L
         const val PROGRESS_PERSIST_STEP = 1
         const val STATUS_CHECK_INTERVAL_MILLIS = 1_000L

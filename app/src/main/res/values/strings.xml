@@ -277,6 +277,12 @@
     <string name="settings_help_description">Pertanyaan umum tentang MediaRo.</string>
     <string name="settings_about">Tentang MediaRo</string>
     <string name="settings_about_description">Versi dan informasi aplikasi.</string>
+    <string name="settings_diagnostics">Lihat Log Diagnostik</string>
+    <string name="settings_diagnostics_description">Catatan kesalahan unduhan dan pengambil tautan terakhir.</string>
+    <string name="settings_diagnostics_dialog_title">Log Diagnostik</string>
+    <string name="settings_diagnostics_empty">Belum ada log tersimpan.</string>
+    <string name="settings_diagnostics_copy">Salin</string>
+    <string name="settings_diagnostics_copied">Log disalin.</string>
     <string name="settings_version_format">Versi %1$s</string>
     <string name="settings_privacy_dialog_title">Kebijakan privasi</string>
     <string name="settings_privacy_dialog_body">MediaRo tidak membuat akun, tidak memakai backend privat, tidak mengunggah file ke cloud, dan tidak menyimpan database cloud. Pengenalan platform serta validasi awal tautan berjalan di perangkat. Saat kamu memeriksa tautan, MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.\n\nUntuk unduhan TikTok, MediaRo mengirim tautan halaman TikTok ke layanan pengambil tautan agar memperoleh tautan media tanpa watermark. Layanan tersebut memproses tautan dan alamat IP kamu sesuai kebijakan privasinya. Tautan media yang dikembalikan berada di CDN layanan tersebut dan diunduh langsung ke perangkatmu. MediaRo tidak mengirim cookie akun, kredensial, atau data pengguna lain; cookie sesi hanya disimpan di memori selama permintaan. Cek pembaruan aplikasi memakai api.github.com dan hanya mengirim User-Agent versi aplikasi.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Referensi media tidak disimpan setelah pemeriksaan. Pilihan tema disimpan secara lokal di perangkat. Saat kamu memulai unduhan, URL sumber aktif disimpan dalam bentuk terenkripsi di perangkat. Setelah selesai atau dibatalkan, URL tersebut dihapus dari basis data lokal. File disimpan di perangkat dan tidak diunggah ke cloud.</string>
@@ -338,6 +344,7 @@
     <string name="download_error_access">Server membatasi akses unduhan (HTTP 403/429). Coba lagi nanti.</string>
     <string name="download_error_content_type">Server mengirim jenis konten yang bukan media.</string>
     <string name="download_error_signature">Isi file tidak cocok dengan format media.</string>
+    <string name="download_error_type_mismatch">Kualitas video tidak cocok dengan yang dikirim server.</string>
     <string name="download_error_encoding">Server mengirim encoding konten yang tidak didukung.</string>
     <string name="download_error_storage">File tidak dapat disimpan di perangkat.</string>
     <string name="download_error_insufficient_storage">Ruang penyimpanan tidak mencukupi.</string>

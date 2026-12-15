@@ -3,6 +3,7 @@ package id.my.mediaro.data.provider
 import id.my.mediaro.data.download.network.DownloadUrlValidation
 import id.my.mediaro.data.download.network.DownloadUrlValidator
 import id.my.mediaro.data.network.http.MediaRoHttpClient
+import id.my.mediaro.data.utils.DiagnosticLogger
 import id.my.mediaro.domain.model.MediaFormat
 import id.my.mediaro.domain.model.MediaResponse
 import id.my.mediaro.domain.model.MediaStream
@@ -55,8 +56,10 @@ class SnapTikProvider(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: InterruptedIOException) {
+            DiagnosticLogger.log(TAG, "SnapTik TIMEOUT: ${error.message}")
             Result.failure(IOException("SnapTik timeout.", error))
         } catch (error: Exception) {
+            DiagnosticLogger.log(TAG, "SnapTik ERROR: ${error.javaClass.simpleName}: ${error.message}")
             Result.failure(error)
         }
     }
@@ -65,24 +68,24 @@ class SnapTikProvider(
         val cleanUrl = normalize(rawUrl)
             ?: throw IOException("Tautan TikTok tidak valid.")
 
-        val tokenJson = JSONObject(
-            execute(
-                Request.Builder()
-                    .url(tokenUrl())
-                    .post(EMPTY_JSON.toRequestBody(JSON_MEDIA_TYPE))
-                    .header("User-Agent", USER_AGENT)
-                    .header("Referer", BASE_URL.toString())
-                    .header("Origin", ORIGIN)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .header("Content-Type", "application/json")
-                    .build(),
-            ) { response ->
-                if (response.code != 200) {
-                    throw IOException("SnapTik token gagal: ${response.code}.")
-                }
-                readBody(response, MAX_RESPONSE_BYTES)
-            },
-        )
+        val tokenBody = execute(
+            Request.Builder()
+                .url(tokenUrl())
+                .post(EMPTY_JSON.toRequestBody(JSON_MEDIA_TYPE))
+                .header("User-Agent", USER_AGENT)
+                .header("Referer", BASE_URL.toString())
+                .header("Origin", ORIGIN)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("Content-Type", "application/json")
+                .build(),
+        ) { response ->
+            if (response.code != 200) {
+                throw IOException("SnapTik token gagal: ${response.code}.")
+            }
+            readBody(response, MAX_RESPONSE_BYTES)
+        }
+        DiagnosticLogger.log(TAG, "SnapTik TOKEN RAW: ${tokenBody.take(RAW_LOG_CHARS)}")
+        val tokenJson = JSONObject(tokenBody)
         val id = tokenJson.optString("id")
         val encrypted = tokenJson.optString("p")
         if (id.isBlank() || encrypted.isBlank()) {
@@ -98,24 +101,24 @@ class SnapTikProvider(
         val verify = "$id:$answer:$extra:$header"
 
         val extractUrl = extractUrl(cleanUrl)
-        val extractJson = JSONObject(
-            execute(
-                Request.Builder()
-                    .url(extractUrl)
-                    .get()
-                    .header("User-Agent", USER_AGENT)
-                    .header("Referer", BASE_URL.toString())
-                    .header("Origin", ORIGIN)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .header("X-Verify", verify)
-                    .build(),
-            ) { response ->
-                if (response.code != 200) {
-                    throw IOException("SnapTik extract gagal: ${response.code}.")
-                }
-                readBody(response, MAX_RESPONSE_BYTES)
-            },
-        )
+        val extractBody = execute(
+            Request.Builder()
+                .url(extractUrl)
+                .get()
+                .header("User-Agent", USER_AGENT)
+                .header("Referer", BASE_URL.toString())
+                .header("Origin", ORIGIN)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("X-Verify", verify)
+                .build(),
+        ) { response ->
+            if (response.code != 200) {
+                throw IOException("SnapTik extract gagal: ${response.code}.")
+            }
+            readBody(response, MAX_RESPONSE_BYTES)
+        }
+        DiagnosticLogger.log(TAG, "SnapTik EXTRACT RAW: ${extractBody.take(RAW_LOG_CHARS)}")
+        val extractJson = JSONObject(extractBody)
         if (!extractJson.optBoolean("success")) {
             throw IOException(
                 extractJson.optString("message").ifBlank { "SnapTik tidak menemukan media." },
@@ -141,6 +144,11 @@ class SnapTikProvider(
             ?.let(::absoluteMediaUrl)
         if (normal != null && seen.add(normal)) {
             streams += MediaStream(normal, MediaType.VIDEO, MediaFormat.MP4, LABEL_720P)
+        }
+        val videoCount = streams.count { it.mediaType == MediaType.VIDEO }
+        DiagnosticLogger.log(TAG, "SnapTik VIDEO candidates: $videoCount")
+        if (videoCount == 0 && streams.any { it.mediaType == MediaType.AUDIO }) {
+            DiagnosticLogger.log(TAG, "SnapTik AUDIO only")
         }
         if (streams.isEmpty()) {
             throw IOException("SnapTik tidak menemukan tautan unduhan.")
@@ -260,6 +268,8 @@ class SnapTikProvider(
     }
 
     private companion object {
+        const val TAG = "SnapTik"
+        const val RAW_LOG_CHARS = 500
         const val SALT = "sn4pt1k_v3r1fy2026"
         const val ORIGIN = "https://snaptik.app"
         const val EMPTY_JSON = "{}"

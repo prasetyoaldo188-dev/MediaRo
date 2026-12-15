@@ -7,6 +7,7 @@ import id.my.mediaro.data.download.storage.DownloadStorage
 import id.my.mediaro.data.provider.SsstikFailureReason
 import id.my.mediaro.data.provider.SsstikResult
 import id.my.mediaro.data.provider.TikTokDownloadLinkResolver
+import id.my.mediaro.data.utils.DiagnosticLogger
 import id.my.mediaro.domain.model.DownloadError
 import id.my.mediaro.domain.model.DownloadRequest
 import id.my.mediaro.domain.model.DownloadStatus
@@ -342,6 +343,12 @@ class DownloadCoordinator(
             return PreparedRequest(request)
         }
         val pageUrl = request.pageUrl?.takeIf { it.isNotBlank() } ?: return PreparedRequest(request)
+        DiagnosticLogger.log("M2_PREPARE", buildString {
+            append("url=${request.sourceUrl.takeLast(40)} ")
+            append("mediaType=${request.mediaType} ")
+            append("qualityLabel=${request.qualityLabel} ")
+            append("format=${request.format}")
+        })
         val result = try {
             resolver.resolve(pageUrl, tikTokLocale)
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
@@ -354,6 +361,21 @@ class DownloadCoordinator(
             val failure = result as SsstikResult.Failure
             return PreparedRequest(request, failure.reason.toProviderDownloadError())
         }
+        DiagnosticLogger.log("M2_RESOLVED", buildString {
+            val resolvedUrl = success.videoHdUrl
+                ?: success.videoSdUrl
+                ?: success.videoFallbackUrl
+                ?: success.audioUrl
+            append("resolvedUrl=${resolvedUrl?.takeLast(40)} ")
+            append(
+                "resolvedType=" +
+                    if (success.audioUrl != null && success.videoUrl == null) {
+                        MediaType.AUDIO
+                    } else {
+                        MediaType.VIDEO
+                    },
+            )
+        })
         val primary = when (request.mediaType) {
             MediaType.VIDEO -> when (requestedVideoQualityRank(request.qualityLabel)) {
                 2 -> success.videoHdUrl
@@ -374,6 +396,20 @@ class DownloadCoordinator(
             .distinct()
             .take(MAX_PROVIDER_FALLBACKS)
             .toList()
+        val audioUrl = sequenceOf(request.sourceUrl, primary)
+            .firstOrNull { url ->
+                val lower = url.lowercase()
+                lower.endsWith(".mp3") ||
+                    lower.endsWith(".m4a") ||
+                    lower.endsWith(".aac")
+            }
+        if (request.mediaType == MediaType.VIDEO && audioUrl != null) {
+            throw DownloadFailure(
+                error = DownloadError.TYPE_MISMATCH,
+                message = "URL audio (${audioUrl.takeLast(20)}) untuk mediaType VIDEO",
+                httpStatus = null,
+            )
+        }
         return PreparedRequest(request.copy(sourceUrl = primary, fallbackUrls = fallbacks))
     }
 

@@ -21,6 +21,9 @@ interface DownloadHistoryDao {
     @Query("SELECT * FROM download_history WHERE contentUri = :contentUri LIMIT 1")
     suspend fun getByContentUri(contentUri: String): DownloadHistoryEntity?
 
+    @Query("SELECT * FROM download_history WHERE rowId = :rowId LIMIT 1")
+    suspend fun getByRowId(rowId: String): DownloadHistoryEntity?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: DownloadHistoryEntity)
 

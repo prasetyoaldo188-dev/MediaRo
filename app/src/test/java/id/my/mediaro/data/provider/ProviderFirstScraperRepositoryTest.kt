@@ -88,6 +88,52 @@ class ProviderFirstScraperRepositoryTest {
         assertEquals(1, result.mediaExtraction?.candidates?.size)
     }
 
+    @Test
+    fun chainContinuesPast720pVideoWhenHdAvailableFromLaterProvider() = runTest {
+        val repository = repository(
+            fallback = CountingFallback(),
+            providers = listOf(
+                ResponseProvider(
+                    id = "tikwm",
+                    streams = listOf(
+                        MediaStream(
+                            "https://cdn.example.com/video-720.mp4",
+                            MediaType.VIDEO,
+                            MediaFormat.MP4,
+                            "720p",
+                        ),
+                        MediaStream(
+                            "https://cdn.example.com/audio.mp3",
+                            MediaType.AUDIO,
+                            MediaFormat.MP3,
+                            "Audio MP3",
+                        ),
+                    ),
+                ),
+                ResponseProvider(
+                    id = "ssstik",
+                    streams = listOf(
+                        MediaStream(
+                            "https://cdn.example.com/video-1080.mp4",
+                            MediaType.VIDEO,
+                            MediaFormat.MP4,
+                            "1080p",
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val result = repository.scrape(pageUrl)
+
+        val labels = result.mediaExtraction?.candidates
+            ?.mapNotNull { it.qualityLabel }
+            ?.toSet()
+            .orEmpty()
+        assertTrue("1080p" in labels)
+        assertTrue("720p" in labels)
+    }
+
     private fun repository(
         fallback: ScraperRepository,
         providers: List<ScraperProvider>,
@@ -108,6 +154,21 @@ class ProviderFirstScraperRepositoryTest {
             MediaResponse(
                 platform = PlatformType.TIKTOK,
                 media = listOf(stream()),
+            ),
+        )
+    }
+
+    private class ResponseProvider(
+        override val id: String,
+        private val streams: List<MediaStream>,
+    ) : ScraperProvider {
+        override val displayName: String = id
+        override val supportedPlatforms: Set<PlatformType> = setOf(PlatformType.TIKTOK)
+
+        override suspend fun scrape(url: String): Result<MediaResponse> = Result.success(
+            MediaResponse(
+                platform = PlatformType.TIKTOK,
+                media = streams,
             ),
         )
     }
