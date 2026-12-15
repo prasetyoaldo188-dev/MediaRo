@@ -826,6 +826,7 @@ class DownloadEngineTest {
         transport = transport,
         notifier = FakeNotifier(),
         currentTimeMillis = { 1_000L },
+        monotonicTimeMillis = { 1_000L },
     )
 
     private fun requeue(repository: FakeTaskRepository) {

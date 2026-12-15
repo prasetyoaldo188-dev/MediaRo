@@ -1,5 +1,6 @@
 package id.my.mediaro.data.download.engine
 
+import android.os.SystemClock
 import id.my.mediaro.data.download.DownloadCleanupManager
 import id.my.mediaro.data.download.DownloadCleanupRepository
 import id.my.mediaro.data.download.DownloadContentValidation
@@ -8,6 +9,7 @@ import id.my.mediaro.data.download.DownloadFileNameSanitizer
 import id.my.mediaro.data.download.DownloadTaskExecutor
 import id.my.mediaro.data.download.MediaSignatureResult
 import id.my.mediaro.data.download.MediaSignatureValidator
+import id.my.mediaro.data.download.ProgressTracker
 import id.my.mediaro.data.download.http.DownloadHttpTransport
 import id.my.mediaro.data.download.http.DownloadHttpClient
 import id.my.mediaro.data.download.http.DownloadHttpResponse
@@ -62,6 +64,7 @@ class DownloadEngine(
     private val userAgent: String = DownloadHttpClient.CHROME_ANDROID_USER_AGENT,
     cleanupRepository: DownloadCleanupRepository? = null,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
+    private val monotonicTimeMillis: () -> Long = SystemClock::elapsedRealtime,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : DownloadTaskExecutor {
     private val cleanup = cleanupRepository?.let { cleanupStore ->
@@ -79,6 +82,7 @@ class DownloadEngine(
 
     private suspend fun executeInternal(taskId: String) {
         val initial = repository.getById(taskId) ?: return
+        ProgressTracker.clear(taskId)
         if (initial.status != DownloadStatus.QUEUED) return
 
         val markedDownloading = repository.updateStatus(
@@ -240,6 +244,7 @@ class DownloadEngine(
             throw DownloadFailure(DownloadError.STORAGE_ERROR, "Status unduhan tidak tersimpan.")
         }
         val completed = repository.getById(taskId) ?: completedTask
+        ProgressTracker.clear(taskId)
         notifier.notifyCompleted(completed)
     }
 
@@ -760,10 +765,10 @@ class DownloadEngine(
         val lastModified = response.header("Last-Modified")
         var downloaded = offset
         var nextStorageCheckAt = saturatingAdd(downloaded, STORAGE_RECHECK_BYTES)
-        var lastPersistAt = currentTimeMillis()
+        var lastBackupAt = monotonicTimeMillis()
         var lastNotifiedAt = 0L
         var lastNotifiedPercent = -1
-        var lastPersistedPercent = progressPercent(offset, totalBytes) ?: -1
+        var lastBackedUpPercent = progressPercent(offset, totalBytes) ?: -1
         var lastStatusCheckAt = currentTimeMillis()
 
         val rawOutput = try {
@@ -811,14 +816,16 @@ class DownloadEngine(
 
                     val now = currentTimeMillis()
                     val percent = progressPercent(downloaded, totalBytes)
-                    if (
-                        shouldPersistProgress(
-                            percent = percent,
-                            lastPersistedPercent = lastPersistedPercent,
-                            now = now,
-                            lastPersistAt = lastPersistAt,
-                        )
-                    ) {
+                    ProgressTracker.update(
+                        taskId = task.id,
+                        downloadedBytes = downloaded,
+                        totalBytes = totalBytes,
+                    )
+
+                    val backupNow = monotonicTimeMillis()
+                    val shouldBackup = backupNow - lastBackupAt >= PROGRESS_BACKUP_INTERVAL_MILLIS ||
+                        (percent != null && percent - lastBackedUpPercent >= PROGRESS_BACKUP_STEP)
+                    if (shouldBackup) {
                         try {
                             outputStream.flush()
                         } catch (error: IOException) {
@@ -833,22 +840,22 @@ class DownloadEngine(
                             contentType = contentType,
                             updatedAtEpochMillis = now,
                         )
-                        lastPersistAt = now
-                        if (percent != null) {
-                            lastPersistedPercent = percent
-                            if (
-                                shouldNotifyProgress(
-                                    percent,
-                                    lastNotifiedPercent,
-                                    now,
-                                    lastNotifiedAt,
-                                )
-                            ) {
-                                repository.getById(task.id)?.let(notifier::notifyProgress)
-                                lastNotifiedPercent = percent
-                                lastNotifiedAt = now
-                            }
-                        }
+                        lastBackupAt = backupNow
+                        if (percent != null) lastBackedUpPercent = percent
+                    }
+
+                    if (
+                        percent != null &&
+                        shouldNotifyProgress(
+                            percent,
+                            lastNotifiedPercent,
+                            now,
+                            lastNotifiedAt,
+                        )
+                    ) {
+                        repository.getById(task.id)?.let(notifier::notifyProgress)
+                        lastNotifiedPercent = percent
+                        lastNotifiedAt = now
                     }
                     if (now - lastStatusCheckAt >= STATUS_CHECK_INTERVAL_MILLIS) {
                         val status = repository.getById(task.id)?.status
@@ -997,6 +1004,7 @@ class DownloadEngine(
             contentType = null,
             updatedAtEpochMillis = now,
         )
+        ProgressTracker.clear(task.id)
     }
 
     private fun buildUrlPlan(task: DownloadTask): List<HttpUrl> {
@@ -1314,6 +1322,7 @@ class DownloadEngine(
                 contentType = null,
                 updatedAtEpochMillis = now,
             )
+            ProgressTracker.clear(task.id)
         }
         repository.getById(task.id)?.let(notifier::notifyFailed)
     }
@@ -1330,17 +1339,6 @@ class DownloadEngine(
 
     private fun saturatingAdd(value: Long, delta: Long): Long =
         if (value > Long.MAX_VALUE - delta) Long.MAX_VALUE else value + delta
-
-    private fun shouldPersistProgress(
-        percent: Int?,
-        lastPersistedPercent: Int,
-        now: Long,
-        lastPersistAt: Long,
-    ): Boolean {
-        if (now - lastPersistAt >= PROGRESS_PERSIST_INTERVAL_MILLIS) return true
-        if (percent == null || lastPersistedPercent < 0) return false
-        return percent - lastPersistedPercent >= PROGRESS_PERSIST_STEP
-    }
 
     private suspend fun ensureCapacity(requiredBytes: Long) {
         if (requiredBytes <= 0L) return
@@ -1432,8 +1430,8 @@ class DownloadEngine(
         const val SIGNATURE_PREFIX_BYTES = 64
         const val SLOW_FINALIZATION_MILLIS = 5_000L
         const val ERROR_BODY_SNIPPET_BYTES = 100
-        const val PROGRESS_PERSIST_INTERVAL_MILLIS = 500L
-        const val PROGRESS_PERSIST_STEP = 1
+        const val PROGRESS_BACKUP_INTERVAL_MILLIS = 30_000L
+        const val PROGRESS_BACKUP_STEP = 10
         const val STATUS_CHECK_INTERVAL_MILLIS = 1_000L
         const val LIMITED_RETRY_DELAY_MILLIS = 1_000L
         const val STORAGE_RECHECK_BYTES = 8L * 1024L * 1024L

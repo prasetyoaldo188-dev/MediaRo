@@ -6,31 +6,32 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import id.my.mediaro.data.download.DownloadCoordinator
+import id.my.mediaro.data.download.ProgressTracker
+import id.my.mediaro.data.download.TaskProgress
 import id.my.mediaro.domain.model.DownloadTask
 import id.my.mediaro.domain.repository.DownloadTaskRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-@OptIn(FlowPreview::class)
 class DownloadsViewModel(
     repository: DownloadTaskRepository,
     private val coordinator: DownloadCoordinator,
 ) : ViewModel() {
     val tasks: StateFlow<List<DownloadTask>> = repository.observeAll()
         .distinctUntilChanged()
-        .sample(PROGRESS_SAMPLE_MILLIS)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList(),
         )
+
+    val progress: StateFlow<Map<String, TaskProgress>> = ProgressTracker.progress
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _actionFailed = MutableStateFlow(false)
     val actionFailed: StateFlow<Boolean> = _actionFailed
@@ -62,8 +63,6 @@ class DownloadsViewModel(
     }
 
     companion object {
-        private const val PROGRESS_SAMPLE_MILLIS = 500L
-
         fun factory(
             repository: DownloadTaskRepository,
             coordinator: DownloadCoordinator,

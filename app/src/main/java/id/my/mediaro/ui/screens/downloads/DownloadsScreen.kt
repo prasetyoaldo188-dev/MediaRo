@@ -9,7 +9,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -69,6 +68,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import id.my.mediaro.R
 import id.my.mediaro.data.download.DownloadCoordinator
+import id.my.mediaro.data.download.TaskProgress
 import id.my.mediaro.domain.model.DownloadError
 import id.my.mediaro.domain.model.DownloadStatus
 import id.my.mediaro.domain.model.DownloadTask
@@ -109,10 +109,12 @@ fun DownloadsScreen(
         factory = DownloadsViewModel.factory(repository, coordinator),
     )
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val progressMap by viewModel.progress.collectAsStateWithLifecycle()
     val actionFailed by viewModel.actionFailed.collectAsStateWithLifecycle()
 
     DownloadsScreenContent(
         tasks = tasks,
+        progressMap = progressMap,
         actionFailed = actionFailed,
         onDismissActionFailure = viewModel::acknowledgeActionFailure,
         onOpenHome = onOpenHome,
@@ -130,6 +132,7 @@ fun DownloadsScreen(
 @Composable
 private fun DownloadsScreenContent(
     tasks: List<DownloadTask>,
+    progressMap: Map<String, TaskProgress>,
     actionFailed: Boolean,
     onDismissActionFailure: () -> Unit,
     onOpenHome: () -> Unit,
@@ -293,6 +296,7 @@ private fun DownloadsScreenContent(
                     items(filtered, key = { it.id }) { task ->
                         DownloadTaskRow(
                             task = task,
+                            taskProgress = progressMap[task.id],
                             modifier = Modifier.animateItem(),
                             onOpen = { onOpenTask(task) },
                             onPause = { onPause(task.id) },
@@ -312,6 +316,7 @@ private fun DownloadsScreenContent(
 @Composable
 private fun DownloadTaskRow(
     task: DownloadTask,
+    taskProgress: TaskProgress?,
     onOpen: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -332,12 +337,10 @@ private fun DownloadTaskRow(
             }
         },
     )
-    val progressStep = task.progressFraction
-        ?.let { ((it * 100).toInt()).coerceIn(0, 100) / 100f }
-        ?: 0f
+    val fraction = taskProgress?.fraction ?: task.progressFraction ?: 0f
     val animatedProgress by animateFloatAsState(
-        targetValue = progressStep,
-        animationSpec = tween(durationMillis = 450, easing = LinearEasing),
+        targetValue = fraction,
+        animationSpec = tween(durationMillis = 200),
         label = "download-progress-${task.id}",
     )
     val quickAction = when {
@@ -410,7 +413,7 @@ private fun DownloadTaskRow(
                 )
                 Spacer(modifier = Modifier.height(MediaRoSpacing.xxs))
                 Text(
-                    text = statusLine(task),
+                    text = statusLine(task, taskProgress),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -593,19 +596,27 @@ private fun openDownloadInBrowser(context: Context, url: String) {
 }
 
 @Composable
-private fun statusLine(task: DownloadTask): String {
+private fun statusLine(task: DownloadTask, taskProgress: TaskProgress?): String {
     val status = stringResource(statusLabelRes(task.status))
-    val percent = task.progressFraction
+    val fraction = taskProgress?.takeIf { it.totalBytes != null }?.fraction
+        ?: task.progressFraction
+    val percent = fraction
         ?.takeIf { task.status.isActive || task.status == DownloadStatus.PAUSED }
         ?.let { "${(it * 100).toInt()}%" }
-    val details = sizeDetails(task).takeIf { it.isNotBlank() }
+    val totalBytes = taskProgress?.totalBytes ?: task.totalBytes
+    val downloadedBytes = taskProgress?.downloadedBytes ?: task.downloadedBytes
+    val details = sizeDetails(task, downloadedBytes, totalBytes).takeIf { it.isNotBlank() }
     return listOfNotNull(status, percent, details).joinToString(" · ")
 }
 
 @Composable
-private fun sizeDetails(task: DownloadTask): String {
-    val total = task.totalBytes?.takeIf { it > 0L }
-    val downloaded = task.downloadedBytes.takeIf { it > 0L }
+private fun sizeDetails(
+    task: DownloadTask,
+    downloadedBytes: Long,
+    totalBytes: Long?,
+): String {
+    val total = totalBytes?.takeIf { it > 0L }
+    val downloaded = downloadedBytes.takeIf { it > 0L }
     return when {
         total != null && downloaded != null &&
             (task.status.isActive || task.status == DownloadStatus.PAUSED) ->
@@ -690,6 +701,7 @@ private fun DownloadsScreenLightPreview() {
     MediaRoTheme(themeMode = ThemeMode.LIGHT) {
         DownloadsScreenContent(
             tasks = previewTasks(),
+            progressMap = emptyMap(),
             actionFailed = false,
             onDismissActionFailure = {},
             onOpenHome = {},
@@ -709,6 +721,7 @@ private fun DownloadsScreenDarkPreview() {
     MediaRoTheme(themeMode = ThemeMode.DARK) {
         DownloadsScreenContent(
             tasks = previewTasks(),
+            progressMap = emptyMap(),
             actionFailed = false,
             onDismissActionFailure = {},
             onOpenHome = {},

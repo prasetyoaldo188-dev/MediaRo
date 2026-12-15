@@ -7,21 +7,22 @@ import androidx.annotation.RequiresApi
 import id.my.mediaro.MediaRoApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
 class DownloadJobService : JobService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onStartJob(params: JobParameters): Boolean {
         val taskId = params.extras.getString(EXTRA_TASK_ID)
             ?.takeIf { it.isNotBlank() }
             ?: return false
         val application = application as? MediaRoApplication ?: return false
-        val job = application.container.downloadCoordinator.startJob(taskId, scope)
-        scope.launch {
+        val job = application.container.downloadCoordinator.startJob(taskId, serviceScope)
+        serviceScope.launch {
             try {
                 job.join()
             } finally {
@@ -34,19 +35,16 @@ class DownloadJobService : JobService() {
     override fun onStopJob(params: JobParameters): Boolean {
         val taskId = params.extras.getString(EXTRA_TASK_ID)
             ?.takeIf { it.isNotBlank() }
-        if (taskId != null) {
-            val application = application as? MediaRoApplication
-            application?.let { app ->
-                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                    app.container.downloadCoordinator.pause(taskId)
-                }
-            }
+            ?: return false
+        val application = application as? MediaRoApplication ?: return false
+        serviceScope.launch(NonCancellable) {
+            application.container.downloadCoordinator.requeue(taskId, reason = "onStopJob")
         }
-        return false
+        return true
     }
 
     override fun onDestroy() {
-        scope.cancel()
+        serviceScope.cancel()
         super.onDestroy()
     }
 

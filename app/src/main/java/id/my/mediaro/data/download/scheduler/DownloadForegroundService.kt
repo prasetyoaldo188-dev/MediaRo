@@ -21,13 +21,14 @@ import id.my.mediaro.ui.navigation.MediaRoDestination
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class DownloadForegroundService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -64,9 +65,9 @@ class DownloadForegroundService : Service() {
         val coordinator = application.container.downloadCoordinator
         val notificationManager = application.container.downloadNotificationManager
 
-        val job = coordinator.startJob(taskId, scope)
+        val job = coordinator.startJob(taskId, serviceScope)
         activeJobs[taskId] = job
-        scope.launch {
+        serviceScope.launch {
             try {
                 runCatching {
                     application.container.downloadTaskRepository.getById(taskId)?.let {
@@ -89,12 +90,14 @@ class DownloadForegroundService : Service() {
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     override fun onTimeout(startId: Int, fgsType: Int) {
         val coordinator = (application as? MediaRoApplication)?.container?.downloadCoordinator
-        val taskIds = activeJobs.keys.toList()
+        val activeTaskIds = activeJobs.keys.toList()
         activeJobs.values.forEach { it.cancel() }
         activeJobs.clear()
         if (coordinator != null) {
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                taskIds.forEach { coordinator.pause(it) }
+            serviceScope.launch(NonCancellable) {
+                activeTaskIds.forEach { taskId ->
+                    coordinator.requeue(taskId, reason = "onTimeout")
+                }
             }
         }
         stopForegroundCompat()
@@ -103,7 +106,7 @@ class DownloadForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        scope.cancel()
+        serviceScope.cancel()
         releaseWakeLock()
         super.onDestroy()
     }

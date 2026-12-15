@@ -147,6 +147,7 @@ class DownloadCoordinator(
             jobs.remove(taskId)?.cancelAndJoin()
             val latest = repository.getById(taskId) ?: return@withTaskLock
             if (latest.status.isTerminal) return@withTaskLock
+            persistTrackedProgress(latest)
             repository.updateStatus(
                 id = taskId,
                 status = DownloadStatus.PAUSED,
@@ -157,6 +158,48 @@ class DownloadCoordinator(
             cancelSafely(taskId)
             repository.getById(taskId)?.let(notifier::notifyProgress)
         }
+    }
+
+    suspend fun requeue(taskId: String, reason: String) {
+        withTaskLock(taskId) {
+            val task = repository.getById(taskId) ?: return@withTaskLock
+            if (!task.status.canPause) return@withTaskLock
+            jobs.remove(taskId)?.cancelAndJoin()
+            val latest = repository.getById(taskId) ?: return@withTaskLock
+            if (!latest.status.canPause) return@withTaskLock
+            persistTrackedProgress(latest)
+            val updated = repository.updateStatus(
+                id = taskId,
+                status = DownloadStatus.QUEUED,
+                error = null,
+                retryCount = latest.retryCount,
+                updatedAtEpochMillis = currentTimeMillis(),
+            )
+            if (updated) {
+                repository.getById(taskId)?.let { queued ->
+                    if (!scheduleSafely(queued)) {
+                        failScheduling(queued)
+                    }
+                }
+            }
+            DiagnosticLogger.log("REQUEUE", "taskId=$taskId reason=$reason")
+        }
+    }
+
+    private suspend fun persistTrackedProgress(task: DownloadTask) {
+        val tracked = ProgressTracker.progress.value[task.id] ?: return
+        if (tracked.downloadedBytes == task.downloadedBytes && tracked.totalBytes == task.totalBytes) {
+            return
+        }
+        repository.updateProgress(
+            id = task.id,
+            downloadedBytes = tracked.downloadedBytes,
+            totalBytes = tracked.totalBytes,
+            etag = task.etag,
+            lastModified = task.lastModified,
+            contentType = task.contentType,
+            updatedAtEpochMillis = currentTimeMillis(),
+        )
     }
 
     suspend fun resume(taskId: String) {
@@ -246,6 +289,7 @@ class DownloadCoordinator(
                 return@withTaskLock
             }
             cancelSafely(taskId)
+            ProgressTracker.clear(taskId)
             val queued = cleanup.enqueue(
                 task = latest,
                 deleteTask = false,
@@ -272,6 +316,7 @@ class DownloadCoordinator(
             jobs.remove(taskId)?.cancelAndJoin()
             val latest = repository.getById(taskId) ?: task
             cancelSafely(taskId)
+            ProgressTracker.clear(taskId)
             if (latest != null) {
                 val queued = cleanup.enqueue(
                     task = latest,
