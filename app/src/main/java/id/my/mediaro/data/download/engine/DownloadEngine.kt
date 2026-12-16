@@ -169,7 +169,7 @@ class DownloadEngine(
         target: DownloadStorageTarget,
         task: DownloadTask,
         sizeBytes: Long,
-    ): StoredDownload = withContext(ioDispatcher) {
+    ): StoredDownload = withContext(NonCancellable + ioDispatcher) {
         val startedAt = currentTimeMillis()
         val stored = try {
             storage.finalize(target, task, sizeBytes)
@@ -192,7 +192,7 @@ class DownloadEngine(
     private suspend fun finishDownload(
         taskId: String,
         artifact: DownloadArtifact,
-    ) = withContext(ioDispatcher) {
+    ) = withContext(NonCancellable + ioDispatcher) {
         val completedAt = currentTimeMillis()
         val destinationSaved = repository.updateDestination(
             id = taskId,
@@ -244,6 +244,7 @@ class DownloadEngine(
             throw DownloadFailure(DownloadError.STORAGE_ERROR, "Status unduhan tidak tersimpan.")
         }
         val completed = repository.getById(taskId) ?: completedTask
+        ProgressTracker.flush(taskId)
         ProgressTracker.clear(taskId)
         notifier.notifyCompleted(completed)
     }

@@ -419,7 +419,10 @@ class AndroidDownloadStorage internal constructor(
             val output = mediaStore.openOutputStream(uri, "wt")
                 ?: throw IOException("Tidak dapat membuka tujuan penyimpanan.")
             output.use { destination ->
-                partial.inputStream().use { source -> source.copyTo(destination) }
+                partial.inputStream().use { source ->
+                    source.fd.sync()
+                    source.copyTo(destination)
+                }
             }
         } catch (error: IOException) {
             runCatching { deleteDocument(uri) }
@@ -666,6 +669,7 @@ class AndroidDownloadStorage internal constructor(
         }
         try {
             partial.inputStream().use { input ->
+                input.fd.sync()
                 finalFile.outputStream().use { output -> input.copyTo(output) }
             }
         } catch (error: IOException) {

@@ -147,7 +147,6 @@ class DownloadCoordinator(
             jobs.remove(taskId)?.cancelAndJoin()
             val latest = repository.getById(taskId) ?: return@withTaskLock
             if (latest.status.isTerminal) return@withTaskLock
-            persistTrackedProgress(latest)
             repository.updateStatus(
                 id = taskId,
                 status = DownloadStatus.PAUSED,
@@ -155,6 +154,8 @@ class DownloadCoordinator(
                 retryCount = latest.retryCount,
                 updatedAtEpochMillis = currentTimeMillis(),
             )
+            ProgressTracker.flush(taskId)
+            persistTrackedProgress(latest)
             cancelSafely(taskId)
             repository.getById(taskId)?.let(notifier::notifyProgress)
         }
@@ -163,10 +164,14 @@ class DownloadCoordinator(
     suspend fun requeue(taskId: String, reason: String) {
         withTaskLock(taskId) {
             val task = repository.getById(taskId) ?: return@withTaskLock
-            if (!task.status.canPause) return@withTaskLock
+            if (!task.status.canPause && task.status != DownloadStatus.PAUSED) {
+                return@withTaskLock
+            }
             jobs.remove(taskId)?.cancelAndJoin()
             val latest = repository.getById(taskId) ?: return@withTaskLock
-            if (!latest.status.canPause) return@withTaskLock
+            if (!latest.status.canPause && latest.status != DownloadStatus.PAUSED) {
+                return@withTaskLock
+            }
             persistTrackedProgress(latest)
             val updated = repository.updateStatus(
                 id = taskId,
@@ -176,13 +181,11 @@ class DownloadCoordinator(
                 updatedAtEpochMillis = currentTimeMillis(),
             )
             if (updated) {
-                repository.getById(taskId)?.let { queued ->
-                    if (!scheduleSafely(queued)) {
-                        failScheduling(queued)
-                    }
-                }
+                ProgressTracker.flush(taskId)
+                scheduler.schedule(latest.copy(status = DownloadStatus.QUEUED))
+            } else {
+                DiagnosticLogger.log("REQUEUE", "taskId=$taskId reason=$reason updateStatus=false")
             }
-            DiagnosticLogger.log("REQUEUE", "taskId=$taskId reason=$reason")
         }
     }
 
@@ -226,13 +229,17 @@ class DownloadCoordinator(
             if (!cleanupCleared) {
                 throw IOException("Pembersihan unduhan sebelumnya belum selesai.")
             }
-            repository.updateStatus(
+            val updated = repository.updateStatus(
                 id = taskId,
                 status = DownloadStatus.QUEUED,
                 error = null,
                 retryCount = latest.retryCount,
                 updatedAtEpochMillis = currentTimeMillis(),
             )
+            if (!updated) {
+                DiagnosticLogger.log("RESUME", "taskId=$taskId updateStatus=false")
+                return@withTaskLock
+            }
             val queued = repository.getById(taskId) ?: return@withTaskLock
             notifier.notifyProgress(queued)
             if (!scheduleSafely(queued)) {
