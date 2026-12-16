@@ -1,0 +1,48 @@
+# Review ANR 3 — 2026-12-16
+
+## Bagian A — Backup Room per 10%
+- Jawaban 1-3:
+  1. `PROGRESS_BACKUP_INTERVAL_MILLIS = 30_000L` (DownloadEngine.kt:1434) dan `PROGRESS_BACKUP_STEP = 10` (DownloadEngine.kt:1435).
+  2. `repository.updateProgress` untuk backup dipanggil di DownloadEngine.kt:835, di dalam blok `if (shouldBackup)` (829-846). Di luar loop baca, pemanggilan akhir ada di DownloadEngine.kt:906. Syarat backup di 827-828: `backupNow - lastBackupAt >= 30_000L` atau `percent - lastBackedUpPercent >= 10`.
+  3. File 22,3 MB pada 2,75 MB/s selesai dalam sekitar 8,1 detik. Interval 30_000 ms tidak tercapai, sehingga pemicu backup adalah step 10%. `lastBackedUpPercent` diinisialisasi dari persen offset awal (DownloadEngine.kt:772). Backup terjadi di 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90% (9 kali lewat baris 835), lalu satu update akhir di 100% lewat baris 906. Total 10 panggilan `repository.updateProgress` dalam 8 detik, 1 panggilan per 10%.
+- Temuan: Backup Room dikunci ke setiap kenaikan 10% progress, bukan ke interval waktu. Pada kecepatan uji, 1 backup terjadi setiap sekitar 0,8 detik.
+
+## Bagian B — Room Invalidation Dampak
+- Jawaban 4-7:
+  4. `observeAll()` di DownloadTaskDao.kt:17-18 memakai query `SELECT * FROM download_tasks ORDER BY createdAtEpochMillis DESC` yang mengembalikan `Flow<List<DownloadTaskEntity>>`.
+  5. Setiap `updateProgress` menginvalidasi `observeAll()`. DAO menulis ke tabel `download_tasks` lewat query UPDATE di DownloadTaskDao.kt:73-91; Room menginvalidasi seluruh query yang membaca tabel tersebut, termasuk `observeAll()` di 17-18. Repository mengamati flow itu di DownloadTaskRepositoryImpl.kt:38.
+  6. Cache ada di DownloadTaskRepositoryImpl.kt:35 (`decryptedCache: ConcurrentHashMap<String, DownloadTask>`), dipakai lewat `mapWithCache` di 43-44. Cache ini tidak mencegah decrypt ulang saat progress update: `updateProgress` menghapus entry `id` sebelum update (136) dan sesudah update (145). Akibatnya `observeAll()` memanggil `mapWithCache` (39), cache miss, lalu `mapEntity` (46) dan `toDomain` men-dekripsi ulang URL lewat `urlCipher.decrypt` (332-335) serta fallback URL (344-345). Cache juga menyimpan seluruh `DownloadTask` dengan kunci hanya `id`, sehingga entity baru tidak bisa dibedakan dari entity lama tanpa invalidasi manual.
+  7. `observeAll()` tetap emit seluruh list. `distinctUntilChanged` di DownloadTaskRepositoryImpl.kt:40 (dan ulang di DownloadsViewModel.kt:27) tidak bisa menyaring emisi karena `downloadedBytes` dan `updatedAtEpochMillis` berubah pada setiap backup. List baru berisi objek `DownloadTask` baru untuk task yang berubah. `distinctUntilChanged` baru efektif jika stream dipisah: metadata tanpa kolom progress di satu flow, progress di ProgressTracker.
+- Temuan: `PROGRESS_BACKUP_STEP = 10` menulis ke Room tiap 10%, Room menginvalidasi query seluruh tabel, dan cache URL dihapus pada setiap write progress. Setiap 10% memicu query ulang seluruh tabel, decrypt ulang URL task terkait lewat Android Keystore, dan emisi list baru ke UI.
+
+## Bagian C — UI Recomposition
+- Jawaban 8-12:
+  8. Saat `observeAll()` emit list baru, `tasks` di DownloadsScreen.kt:111 berubah, sehingga `DownloadsScreenContent` (133) recompose di root: header dihitung ulang dari `tasks.count` (233-234), `filtered` dihitung ulang (160), lalu `LazyColumn` (286) memperbarui item. `LazyColumn` mempertahankan identitas item lewat key, sehingga state item tidak dibuang; item task yang berubah mendapat objek `task` baru. `progressMap` juga menghasilkan map baru tiap emisi ProgressTracker (sample 100 ms di DownloadsViewModel.kt:34-36), dan seluruh baris yang terlihat membaca `progressMap[task.id]` di DownloadsScreen.kt:299.
+  9. Key `LazyColumn` adalah `{ it.id }` di DownloadsScreen.kt:296.
+  10. `Modifier.animateItem()` ada di DownloadsScreen.kt:300. Animasi ini mengatur placement dan kemunculan item berdasarkan key. Perubahan metadata atau progress pada key yang sama tidak mengubah posisi, sehingga tidak memicu animasi placement. Animasi placement berjalan saat urutan item berubah atau item masuk/keluar.
+  11. `animateFloatAsState` ada di DownloadsScreen.kt:341-345 dengan `targetValue = fraction` dan `tween(200)`. Saat Room emit list baru dengan fraction sama, `targetValue` sama dengan nilai saat ini, animasi tidak restart. Animasi berubah saat fraction dari ProgressTracker berubah.
+  12. `DownloadTaskRow` (DownloadsScreen.kt:317-488) tidak memiliki `LaunchedEffect` maupun `SideEffect`. `LaunchedEffect` hanya ada di `DownloadsScreenContent` baris 151 untuk `resetSignal`. State di row hanya `remember` untuk `menuOpen` (329) dan `rememberSwipeToDismissBoxState` (330).
+- Temuan: Komponen UI tidak memicu pekerjaan berat per recompose. Beban utama dari sisi UI adalah recomposition root `DownloadsScreenContent` dan seluruh item terlihat setiap list baru dari Room, ditambah recomposition periodik dari `progressMap` setiap 100 ms.
+
+## Bagian D — Sumber Beban Lain di Main Thread
+- Jawaban 13-15:
+  13. `notifyProgress` dipanggil di jalur `execute` yang dibungkus `withContext(ioDispatcher)` (DownloadEngine.kt:79) dengan default `Dispatchers.IO` (68), jadi berjalan di thread IO, bukan main thread. Pemanggilan di loop ada di DownloadEngine.kt:857, didahului `repository.getById` yang menjalankan query Room dan decrypt URL. Frekuensi dibatasi `shouldNotifyProgress` (848-856, 1456-1463): persen berubah dan `now - lastNotifiedAt >= 1000L`, sehingga maksimal sekitar 1 notifikasi per detik per task.
+  14. `DiagnosticLogger.log` (DiagnosticLogger.kt:28-34) memformat timestamp di caller thread, lalu menjalankan `scope.launch` di `Dispatchers.IO.limitedParallelism(1)` (17). Tulis file `appendText` (32) berjalan sinkron di dalam coroutine IO tersebut, bukan blocking I/O di caller thread. Penulisan diserialisasi oleh satu worker IO.
+  15. `DiagnosticLogger.log` tidak dipanggil di loop baca progress (DownloadEngine.kt:791-868). Pemanggilan ada di luar loop: eksekusi (100), kegagalan (121, 131), finalisasi (179, 187), request/response (428, 444), retry/error body (472, 494, 538), dan error body (1370).
+- Temuan: `DownloadNotificationManager` dan `DiagnosticLogger` bukan penyebab blokir main thread. Keduanya berjalan di dispatcher IO. Beban tambahan di jalur notifikasi adalah `repository.getById` di DownloadEngine.kt:857 yang melakukan query Room dan decrypt URL, dengan batas maksimal 1 kali per detik.
+
+## Root Cause ANR Setiap 10% (definitif, bukan dugaan)
+1. `PROGRESS_BACKUP_STEP = 10` (DownloadEngine.kt:1435) memicu backup Room di setiap kenaikan 10% (827-835). Untuk file uji, backup terjadi setiap sekitar 0,8 detik.
+2. Setiap backup memanggil `repository.updateProgress` (835), yang menghapus `decryptedCache` untuk task tersebut dua kali (DownloadTaskRepositoryImpl.kt:136 dan 145).
+3. Query DAO `observeAll()` membaca seluruh tabel `download_tasks` (DownloadTaskDao.kt:17-18). Update baris apa pun menginvalidasi query itu.
+4. Repository `observeAll()` (DownloadTaskRepositoryImpl.kt:37-41) memetakan seluruh list. Karena cache URL dihapus, task yang berubah di-decrypt ulang lewat Android Keystore (`Cipher` AES/GCM di KeystoreUrlCipher.kt:30-36), lalu `DownloadTask` baru dibuat. `distinctUntilChanged` di baris 40 tidak menyaring karena `downloadedBytes` dan `updatedAtEpochMillis` berubah.
+5. State `tasks` di DownloadsScreen.kt:111 menerima list baru di main thread. `DownloadsScreenContent` recompose di root, menghitung ulang `filtered`, header, dan seluruh item `LazyColumn` yang terlihat (160, 233-234, 286-308).
+6. Recomposition itu berulang tepat pada setiap batas 10%. Saat pause lalu resume, `lastBackedUpPercent` diinisialisasi ulang dari persen offset saat itu (772), sehingga batas 10% berikutnya kembali memicu siklus yang sama. Beban berulang di main thread ini yang menahan respons UI sampai memicu ANR setiap 10%.
+7. `DownloadNotificationManager` (thread IO, maksimal 1 notifikasi per detik) dan `DiagnosticLogger` (tulis file di IO single worker, tidak dipanggil di loop progress) bukan pemicu ANR. `animateItem`, `animateFloatAsState`, dan `DownloadTaskRow` juga tidak memicu pekerjaan per recompose.
+
+## File yang Harus Diubah untuk Fix
+- app/src/main/java/id/my/mediaro/data/download/engine/DownloadEngine.kt: naikkan atau hapus pemicu persentase `PROGRESS_BACKUP_STEP` (835, 1435) sehingga backup progress mengikuti interval 30 detik atau step yang jauh lebih besar, dan tetap simpan update akhir di 906. Progress real-time sudah ditangani ProgressTracker.
+- app/src/main/java/id/my/mediaro/data/repository/DownloadTaskRepositoryImpl.kt: ganti `decryptedCache` (35, 43-44) dari cache seluruh `DownloadTask` berbasis `id` menjadi cache URL terdekripsi berbasis sidik ciphertext atau versi URL, atau cache hanya hasil dekripsi URL. `updateProgress` (136, 145) tidak boleh menghapus cache URL. Mapping entity ke domain tetap membuat field progress baru dari entity.
+- app/src/main/java/id/my/mediaro/data/local/database/DownloadTaskDao.kt: ubah hanya jika progress tetap ditulis ke Room; pisahkan tabel atau query progress dari metadata agar update progress tidak menginvalidasi query daftar utama. Jika langkah pertama menghapus backup 10%, perubahan skema DAO tidak diperlukan.
+- app/src/main/java/id/my/mediaro/ui/screens/downloads/DownloadsScreen.kt: kurangi cakupan recomposition dengan mempertahankan daftar metadata dan progress sebagai dua sumber terpisah, menggunakan `derivedStateOf` untuk `filtered` dan hitungan header, serta membaca progress per item tanpa membuat ulang seluruh layar. Key `it.id` (296) dan `animateItem` (300) tetap.
+- Tidak perlu diubah: ProgressTracker.kt, DownloadNotificationManager.kt, DiagnosticLogger.kt.

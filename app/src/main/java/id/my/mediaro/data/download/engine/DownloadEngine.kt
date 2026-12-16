@@ -769,7 +769,6 @@ class DownloadEngine(
         var lastBackupAt = monotonicTimeMillis()
         var lastNotifiedAt = 0L
         var lastNotifiedPercent = -1
-        var lastBackedUpPercent = progressPercent(offset, totalBytes) ?: -1
         var lastStatusCheckAt = currentTimeMillis()
 
         val rawOutput = try {
@@ -824,8 +823,7 @@ class DownloadEngine(
                     )
 
                     val backupNow = monotonicTimeMillis()
-                    val shouldBackup = backupNow - lastBackupAt >= PROGRESS_BACKUP_INTERVAL_MILLIS ||
-                        (percent != null && percent - lastBackedUpPercent >= PROGRESS_BACKUP_STEP)
+                    val shouldBackup = backupNow - lastBackupAt >= PROGRESS_BACKUP_INTERVAL_MILLIS
                     if (shouldBackup) {
                         try {
                             outputStream.flush()
@@ -842,7 +840,6 @@ class DownloadEngine(
                             updatedAtEpochMillis = now,
                         )
                         lastBackupAt = backupNow
-                        if (percent != null) lastBackedUpPercent = percent
                     }
 
                     if (
@@ -1432,7 +1429,6 @@ class DownloadEngine(
         const val SLOW_FINALIZATION_MILLIS = 5_000L
         const val ERROR_BODY_SNIPPET_BYTES = 100
         const val PROGRESS_BACKUP_INTERVAL_MILLIS = 30_000L
-        const val PROGRESS_BACKUP_STEP = 10
         const val STATUS_CHECK_INTERVAL_MILLIS = 1_000L
         const val LIMITED_RETRY_DELAY_MILLIS = 1_000L
         const val STORAGE_RECHECK_BYTES = 8L * 1024L * 1024L

@@ -32,7 +32,15 @@ class DownloadTaskRepositoryImpl(
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
 ) : DownloadTaskRepository {
     private val createMutex = Mutex()
-    private val decryptedCache = ConcurrentHashMap<String, DownloadTask>()
+    private val taskCache = ConcurrentHashMap<String, DownloadTask>()
+    private val decryptedUrlCache = ConcurrentHashMap<String, String>()
+
+    private fun decryptUrlCached(ciphertext: String, iv: String, version: Int): String {
+        val key = "$version|$iv|$ciphertext"
+        return decryptedUrlCache.getOrPut(key) {
+            urlCipher.decrypt(ciphertext, iv, version)
+        }
+    }
 
     override fun observeAll(): Flow<List<DownloadTask>> =
         dao.observeAll()
@@ -41,9 +49,10 @@ class DownloadTaskRepositoryImpl(
             .flowOn(Dispatchers.IO)
 
     private fun mapWithCache(entity: DownloadTaskEntity): DownloadTask =
-        decryptedCache.getOrPut(entity.id) { mapEntity(entity) }
+        taskCache.getOrPut(entity.id) { mapEntity(entity) }
 
-    private fun mapEntity(entity: DownloadTaskEntity): DownloadTask = entity.toDomain(urlCipher)
+    private fun mapEntity(entity: DownloadTaskEntity): DownloadTask =
+        entity.toDomain(::decryptUrlCached)
 
     override fun observeCompletedIds(): Flow<Set<String>> =
         dao.observeCompletedIds()
@@ -53,7 +62,7 @@ class DownloadTaskRepositoryImpl(
 
     override suspend fun getById(id: String): DownloadTask? {
         require(id.isNotBlank()) { "ID unduhan tidak boleh kosong." }
-        return dao.getById(id)?.toDomain(urlCipher)
+        return dao.getById(id)?.let(::mapEntity)
     }
 
     override suspend fun create(request: DownloadRequest): DownloadTask =
@@ -133,7 +142,7 @@ class DownloadTaskRepositoryImpl(
         require(id.isNotBlank()) { "ID unduhan tidak boleh kosong." }
         require(downloadedBytes >= 0) { "Ukuran terunduh tidak boleh negatif." }
         require(totalBytes == null || totalBytes >= 0) { "Ukuran total tidak boleh negatif." }
-        decryptedCache.remove(id)
+        taskCache.remove(id)
         return dao.updateProgress(
             id = id,
             downloadedBytes = downloadedBytes,
@@ -142,7 +151,7 @@ class DownloadTaskRepositoryImpl(
             lastModified = lastModified,
             contentType = contentType,
             updatedAtEpochMillis = updatedAtEpochMillis,
-        ).also { updated -> if (updated > 0) decryptedCache.remove(id) } > 0
+        ) > 0
     }
 
     override suspend fun updateStatus(
@@ -157,7 +166,7 @@ class DownloadTaskRepositoryImpl(
         val current = dao.getById(id) ?: return false
         val currentStatus = DownloadStatus.fromStorageValue(current.status)
         if (!DownloadStateMachine.canTransition(currentStatus, status)) return false
-        decryptedCache.remove(id)
+        taskCache.remove(id)
         return dao.transitionStatus(
             id = id,
             fromStatus = current.status,
@@ -165,7 +174,7 @@ class DownloadTaskRepositoryImpl(
             error = error?.name,
             retryCount = retryCount,
             updatedAtEpochMillis = updatedAtEpochMillis,
-        ).also { updated -> if (updated > 0) decryptedCache.remove(id) } > 0
+        ).also { updated -> if (updated > 0) taskCache.remove(id) } > 0
     }
 
     override suspend fun updateDestination(
@@ -177,14 +186,14 @@ class DownloadTaskRepositoryImpl(
     ): Boolean {
         require(id.isNotBlank()) { "ID unduhan tidak boleh kosong." }
         require(displayName.isNotBlank()) { "Nama unduhan tidak boleh kosong." }
-        decryptedCache.remove(id)
+        taskCache.remove(id)
         return dao.updateDestination(
             id = id,
             destinationUri = destinationUri,
             partialPath = partialPath,
             displayName = displayName,
             updatedAtEpochMillis = updatedAtEpochMillis,
-        ).also { updated -> if (updated > 0) decryptedCache.remove(id) } > 0
+        ).also { updated -> if (updated > 0) taskCache.remove(id) } > 0
     }
 
     override suspend fun complete(
@@ -206,7 +215,7 @@ class DownloadTaskRepositoryImpl(
         if (!DownloadStateMachine.canTransition(currentStatus, DownloadStatus.COMPLETED)) {
             return false
         }
-        decryptedCache.remove(id)
+        taskCache.remove(id)
         return dao.complete(
             id = id,
             fromStatus = current.status,
@@ -218,15 +227,15 @@ class DownloadTaskRepositoryImpl(
             lastModified = lastModified,
             completedAtEpochMillis = completedAtEpochMillis,
         ).also { completed ->
-            if (completed > 0) decryptedCache.remove(id)
+            if (completed > 0) taskCache.remove(id)
         } > 0
     }
 
     override suspend fun clearSourceUrl(id: String, updatedAtEpochMillis: Long): Boolean {
         require(id.isNotBlank()) { "ID unduhan tidak boleh kosong." }
-        decryptedCache.remove(id)
+        taskCache.remove(id)
         return dao.clearSourceUrl(id, updatedAtEpochMillis)
-            .also { updated -> if (updated > 0) decryptedCache.remove(id) } > 0
+            .also { updated -> if (updated > 0) taskCache.remove(id) } > 0
     }
 
     override suspend fun updateSource(
@@ -249,7 +258,7 @@ class DownloadTaskRepositoryImpl(
         } else {
             urlCipher.encrypt(normalizedFallbacks.joinToString(FALLBACK_SEPARATOR))
         }
-        decryptedCache.remove(id)
+        taskCache.remove(id)
         return dao.updateSource(
             id = id,
             encryptedSourceUrl = encryptedSource.ciphertext,
@@ -260,32 +269,33 @@ class DownloadTaskRepositoryImpl(
             fallbackEncryptionVersion = encryptedFallbacks?.version ?: 0,
             coverUrl = coverUrl?.takeIf { it.isNotBlank() },
             updatedAtEpochMillis = updatedAtEpochMillis,
-        ).also { updated -> if (updated > 0) decryptedCache.remove(id) } > 0
+        ).also { updated -> if (updated > 0) taskCache.remove(id) } > 0
     }
 
     override suspend fun delete(id: String): Boolean {
         require(id.isNotBlank()) { "ID unduhan tidak boleh kosong." }
-        decryptedCache.remove(id)
+        taskCache.remove(id)
         return dao.deleteById(id)
-            .also { deleted -> if (deleted > 0) decryptedCache.remove(id) } > 0
+            .also { deleted -> if (deleted > 0) taskCache.remove(id) } > 0
     }
 
     override suspend fun recoverInterrupted(updatedAtEpochMillis: Long): List<DownloadTask> =
-        dao.getInterrupted().map { entity -> entity.toDomain(urlCipher) }
+        dao.getInterrupted().map(::mapEntity)
 
     override suspend fun getCancelledWithArtifacts(): List<DownloadTask> =
-        dao.getCancelledWithArtifacts().map { entity -> entity.toDomain(urlCipher) }
+        dao.getCancelledWithArtifacts().map(::mapEntity)
 
     override suspend fun clearAll() {
         dao.clear()
-        decryptedCache.clear()
+        taskCache.clear()
+        decryptedUrlCache.clear()
     }
 
     private suspend fun mergeFallbackUrls(
         existing: DownloadTaskEntity,
         request: DownloadRequest,
     ): DownloadTask {
-        val existingTask = existing.toDomain(urlCipher)
+        val existingTask = mapEntity(existing)
         val merged = normalizeFallbackUrls(
             raw = existingTask.fallbackUrls + request.fallbackUrls,
             excluded = setOf(existingTask.sourceUrl.trim(), request.sourceUrl.trim()),
@@ -297,7 +307,7 @@ class DownloadTaskRepositoryImpl(
         } else {
             urlCipher.encrypt(merged.joinToString(FALLBACK_SEPARATOR))
         }
-        decryptedCache.remove(existing.id)
+        taskCache.remove(existing.id)
         val updated = dao.updateFallbackUrls(
             id = existing.id,
             encryptedFallbackUrls = encrypted?.ciphertext.orEmpty(),
@@ -305,7 +315,7 @@ class DownloadTaskRepositoryImpl(
             fallbackEncryptionVersion = encrypted?.version ?: 0,
             updatedAtEpochMillis = currentTimeMillis(),
         )
-        if (updated > 0) decryptedCache.remove(existing.id)
+        if (updated > 0) taskCache.remove(existing.id)
         return if (updated > 0) existingTask.copy(fallbackUrls = merged) else existingTask
     }
 
@@ -323,14 +333,16 @@ class DownloadTaskRepositoryImpl(
         .toList()
 }
 
-private fun DownloadTaskEntity.toDomain(urlCipher: UrlCipher): DownloadTask {
+private fun DownloadTaskEntity.toDomain(
+    decryptUrl: (ciphertext: String, iv: String, version: Int) -> String,
+): DownloadTask {
     val downloadStatus = DownloadStatus.fromStorageValue(status)
     val storedError = DownloadError.fromStorageValue(error)
     val decryptedUrl = if (encryptedSourceUrl.isBlank()) {
         ""
     } else {
         runCatching {
-            urlCipher.decrypt(encryptedSourceUrl, urlIv, encryptionVersion)
+            decryptUrl(encryptedSourceUrl, urlIv, encryptionVersion)
         }.getOrNull().orEmpty()
     }
     val finalError = when {
@@ -342,7 +354,7 @@ private fun DownloadTaskEntity.toDomain(urlCipher: UrlCipher): DownloadTask {
         emptyList()
     } else {
         runCatching {
-            urlCipher.decrypt(encryptedFallbackUrls, fallbackUrlsIv, fallbackEncryptionVersion)
+            decryptUrl(encryptedFallbackUrls, fallbackUrlsIv, fallbackEncryptionVersion)
                 .split(FALLBACK_SEPARATOR)
                 .map(String::trim)
                 .filter { it.isNotEmpty() }
